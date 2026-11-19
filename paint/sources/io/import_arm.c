@@ -103,7 +103,10 @@ void import_arm_run_mesh(project_t *raw) {
 
 project_t *import_arm_decode_project(buffer_t *b) {
 	if (!import_arm_has_version(b)) { // Mesh only
-		scene_t   *scene = armpack_decode(b);
+		scene_t *scene = armpack_decode(b);
+		if (scene == NULL) { // Damaged data
+			return NULL;
+		}
 		project_t *proj  = calloc(1, sizeof(project_t));
 		proj->mesh_datas = scene->mesh_datas;
 		return proj;
@@ -1046,6 +1049,10 @@ void import_arm_run_mesh_append(char *path) {
 	}
 	project_t *project = import_arm_decode_project(b);
 	import_arm_close_blob(path, b, mapped);
+	if (project == NULL) { // Damaged data
+		console_error(string("Could not read %s.", path));
+		return;
+	}
 	import_arm_run_mesh_append_from_project(project, path, NULL, NULL);
 }
 
@@ -1135,10 +1142,13 @@ void import_arm_run_project(char *path) {
 	project_t *project;
 	bool       import_as_mesh = false;
 	if (!import_arm_has_version(b)) {
-		import_as_mesh      = true;
-		scene_t *scene_raw  = armpack_decode(b);
-		project             = calloc(1, sizeof(project_t));
-		project->mesh_datas = scene_raw->mesh_datas;
+		import_as_mesh     = true;
+		scene_t *scene_raw = armpack_decode(b);
+		project            = NULL;
+		if (scene_raw != NULL) {
+			project             = calloc(1, sizeof(project_t));
+			project->mesh_datas = scene_raw->mesh_datas;
+		}
 	}
 	else if (import_arm_is_old(b)) {
 		project = import_arm_from_old(b);
@@ -1147,6 +1157,11 @@ void import_arm_run_project(char *path) {
 		project = armpack_decode(b);
 	}
 	import_arm_close_blob(path, b, mapped);
+	if (project == NULL) { // Damaged data
+		console_error(string("Could not read %s.", path));
+		ui_header_draw_progress(1.0);
+		return;
+	}
 
 	if (project->version != NULL && project->layer_datas == NULL) {
 		// Import as material
@@ -1674,6 +1689,10 @@ void import_arm_run_material(char *path) {
 	}
 	import_arm_close_blob(path, b, mapped);
 
+	if (project == NULL) { // Damaged data
+		console_error(string("Could not read %s.", path));
+		return;
+	}
 	if (project->version == NULL) {
 		return;
 	}
@@ -1688,6 +1707,10 @@ void import_arm_run_brush(char *path) {
 	}
 	project_t *project = armpack_decode(b);
 	import_arm_close_blob(path, b, mapped);
+	if (project == NULL) { // Damaged data
+		console_error(string("Could not read %s.", path));
+		return;
+	}
 	if (project->version == NULL) {
 		return;
 	}
@@ -1740,6 +1763,10 @@ void import_arm_run_swatches(char *path, bool replace_existing) {
 	}
 	project_t *project = armpack_decode(b);
 	import_arm_close_blob(path, b, mapped);
+	if (project == NULL) { // Damaged data
+		console_error(string("Could not read %s.", path));
+		return;
+	}
 	if (project->version == NULL) {
 		return;
 	}
