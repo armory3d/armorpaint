@@ -76,6 +76,7 @@ void tab_materials_delete_material(slot_material_t *m) {
 			l->fill_material = NULL;
 		}
 	}
+	g_context->material = m; // History stores the selected material
 	history_delete_material();
 	context_select_material(i == g_project->_->materials->length - 1 ? i - 1 : i + 1);
 	array_splice(g_project->_->materials, i, 1);
