@@ -36,6 +36,7 @@ static void *tab_materials_duplicate(void *source) {
 	ui_node_canvas_t *cloned    = util_clone_canvas(((slot_material_t *)source)->canvas);
 	cloned->name                = string_copy(slot_material_unique_name(cloned, cloned->name));
 	g_context->material->canvas = cloned;
+	g_context->material->meta   = meta_copy_or_null(((slot_material_t *)source)->meta);
 	tab_materials_update_material();
 	history_duplicate_material();
 	return g_context->material;

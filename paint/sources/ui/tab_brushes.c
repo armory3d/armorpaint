@@ -41,6 +41,7 @@ static void *tab_brushes_duplicate(void *source) {
 	ui_node_canvas_t *cloned = util_clone_canvas(((slot_brush_t *)source)->canvas);
 	cloned->name             = string_copy(slot_brush_unique_name(cloned, cloned->name));
 	g_context->brush->canvas = cloned;
+	g_context->brush->meta   = meta_copy_or_null(((slot_brush_t *)source)->meta);
 	context_set_brush(g_context->brush);
 	util_render_make_brush_preview();
 	history_duplicate_brush();

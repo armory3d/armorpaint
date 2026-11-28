@@ -172,6 +172,8 @@ void slot_layer_delete(slot_layer_t *raw) {
 }
 
 void slot_layer_unload(slot_layer_t *raw) {
+	meta_free(raw->meta);
+	raw->meta = NULL;
 	if (slot_layer_is_group(raw)) {
 		if (raw->texpaint_preview != NULL) {
 			gpu_delete_texture(raw->texpaint_preview);
@@ -404,6 +406,7 @@ static slot_layer_t *slot_layer_copy(slot_layer_t *raw) {
 	l->paint_height_blend = raw->paint_height_blend;
 	l->paint_emis         = raw->paint_emis;
 	l->paint_subs         = raw->paint_subs;
+	l->meta               = meta_copy_or_null(raw->meta);
 
 	if (raw->path_points != NULL) {
 		l->path_points        = f32_array_create_from_raw(raw->path_points->buffer, raw->path_points->length);

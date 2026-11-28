@@ -10,11 +10,13 @@ void import_font_run_on_next_frame(slot_font_t_array_t *font_slots) {
 	}
 }
 
-void import_font_run(char *path) {
+// The fonts reach the project on the next frame, so the caller cannot set the metadata after the import
+void import_font_run_meta(char *path, meta_t *meta) {
 	for (i32 i = 0; i < g_project->_->fonts->length; ++i) {
 		slot_font_t *f = g_project->_->fonts->buffer[i];
 		if (string_equals(f->file, path)) {
 			console_info(strings_asset_already_imported());
+			meta_free(meta);
 			return;
 		}
 	}
@@ -37,10 +39,20 @@ void import_font_run(char *path) {
 		}
 
 		slot_font_t *font_slot = slot_font_create(name, f, path);
+		if (font_slots->length == 0) { // One entry per file: the first face of a collection gets it
+			font_slot->meta = meta;
+		}
 		any_array_push(font_slots, font_slot);
+	}
+	if (font_slots->length == 0) {
+		meta_free(meta);
 	}
 
 	sys_notify_on_next_frame(&import_font_run_on_next_frame, font_slots);
 
 	ui_dock_redraw(TAB_AREA_STATUS);
+}
+
+void import_font_run(char *path) {
+	import_font_run_meta(path, NULL);
 }

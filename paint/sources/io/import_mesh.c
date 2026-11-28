@@ -296,6 +296,7 @@ void import_mesh_make_mesh(raw_mesh_t *mesh) {
 
 	nodes_mesh_reset();
 	util_mesh_remove_objects(g_project->_->paint_objects, g_context->paint_object);
+	meta_objects_reset();
 
 	char *handle = g_context->paint_object->data->_->handle;
 	if (!string_equals(handle, "SceneSphere") && !string_equals(handle, "ScenePlane")) {

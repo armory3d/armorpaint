@@ -101,6 +101,7 @@ void project_cleanup() {
 		}
 		util_mesh_remove_objects(g_project->_->paint_objects, g_context->paint_object);
 	}
+	meta_objects_reset();
 
 	if (g_context->paint_object != NULL) {
 		util_mesh_delete_data_uncache(g_context->paint_object->data);
@@ -563,6 +564,7 @@ void project_reimport_texture_load(char *path, asset_t *asset) {
 	array_splice(g_project->_->assets, i, 1);
 	import_texture_run(asset->file, true);
 	array_insert(g_project->_->assets, i, array_pop(g_project->_->assets));
+	g_project->_->assets->buffer[i]->meta = old_asset->meta;
 
 	if (g_context->texture == old_asset) {
 		g_context->texture = g_project->_->assets->buffer[i];
