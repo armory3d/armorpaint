@@ -26,6 +26,20 @@ char *slot_brush_unique_name(ui_node_canvas_t *self, char *name) {
 	return res;
 }
 
+bool slot_brush_rename(slot_brush_t *raw, char *name) {
+	if (string_equals(name, "")) {
+		return false;
+	}
+	name = slot_brush_unique_name(raw->canvas, name);
+	if (string_equals(name, raw->canvas->name)) {
+		return false;
+	}
+	char *prev        = raw->canvas->name;
+	raw->canvas->name = string_copy(name);
+	history_rename_asset(META_CATEGORY_BRUSH, raw, array_index_of(g_project->_->brushes, raw), prev);
+	return true;
+}
+
 slot_brush_t *slot_brush_create(ui_node_canvas_t *c) {
 	slot_brush_t *raw  = calloc(1, sizeof(slot_brush_t));
 	raw->nodes         = ui_nodes_create();

@@ -40,7 +40,7 @@ char *meta_category_item_name(meta_category_t category, void *item) {
 }
 
 // Called every frame, the array is reused
-i32_array_t *asset_tray_filter(meta_category_t tray, char *search) {
+i32_array_t *asset_tray_filter(meta_category_t tray, char *search, bool tags) {
 	static i32_array_t *filtered_of_tray[META_CATEGORY_COUNT];
 	any_array_t        *items    = meta_category_items(tray);
 	i32_array_t        *filtered = filtered_of_tray[tray];
@@ -50,7 +50,10 @@ i32_array_t *asset_tray_filter(meta_category_t tray, char *search) {
 	}
 	filtered->length = 0;
 	for (i32 i = 0; i < items->length; ++i) {
-		bool shown = string_equals(search, "");
+		if (tags && !ui_asset_tags_visible(tray, i)) {
+			continue;
+		}
+		bool shown = search == NULL || string_equals(search, "");
 		if (!shown) {
 			char *name = to_lower_case(meta_category_item_name(tray, items->buffer[i]));
 			shown      = string_index_of(name, search) >= 0;
