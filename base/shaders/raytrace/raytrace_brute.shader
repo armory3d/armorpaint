@@ -402,6 +402,26 @@ ray camera_ray(uint2 pixel_coord, uint2 dim, int sample_index, sampler_cache cac
 }
 #endif
 
+ray make_ray(float3 origin, float3 direction, float tmin) {
+	ray r;
+	r.origin    = origin;
+	r.direction = direction;
+	r.min       = tmin;
+	r.max       = 100.0;
+	return r;
+}
+
+#ifdef _ROULETTE
+// Scale for the throughput of a path that goes on, 0 when it ends
+float roulette(float3 throughput, float u) {
+	float p = clamp(max(max(throughput.r, throughput.g), throughput.b), rr_min, rr_max);
+	if (u > p) {
+		return 0.0;
+	}
+	return 1.0 / p;
+}
+#endif
+
 float3 env_radiance(float3 dir) {
 	float2 tex_coord = equirect(dir, constant_buffer.params.y);
 	float4 env       = sample_lod(mytexture_env, sampler_linear, tex_coord, 0.0);
@@ -1091,9 +1111,10 @@ void raytrace() {
 	if (id.x >= dim.x || id.y >= dim.y) {
 		return;
 	}
+	uint2 px = id.xy;
 
 	int           frame = int(constant_buffer.eye.w);
-	sampler_cache cache = init_sampler(id.xy, frame);
+	sampler_cache cache = init_sampler(px, frame);
 
 #ifndef _FULL
 #ifdef _FAST
@@ -1131,19 +1152,19 @@ void raytrace() {
 #endif
 
 #ifdef _DOF
-		ray r = camera_ray(id.xy, dim, sample_index, cache, frame, lens);
+		ray    cr = camera_ray(px, dim, sample_index, cache, frame, lens);
+		float3 ro = cr.origin;
+		float3 rd = cr.direction;
 #else
 		// AA
-		float2 xy = float2(id.xy);
-		xy.x += rnd(id.xy, sample_index, 0, cache, frame);
-		xy.y += rnd(id.xy, sample_index, 1, cache, frame);
+		float2 xy = float2(px);
+		xy.x += rnd(px, sample_index, 0, cache, frame);
+		xy.y += rnd(px, sample_index, 1, cache, frame);
 
-		ray r;
-		r.min       = 0.0001;
-		r.max       = 100.0;
-		r.origin    = constant_buffer.eye.xyz;
-		r.direction = camera_ray_direction(xy / float2(dim) * 2.0 - 1.0, constant_buffer.eye.xyz);
+		float3 ro = constant_buffer.eye.xyz;
+		float3 rd = camera_ray_direction(xy / float2(dim) * 2.0 - 1.0, constant_buffer.eye.xyz);
 #endif
+		float rmin = 0.0001;
 
 		float3 throughput = float3(1.0, 1.0, 1.0);
 #ifdef _ENV_SAMPLING
@@ -1192,26 +1213,26 @@ void raytrace() {
 			bool   grain_shade = false;
 
 			ray_query q;
-			ray_query_trace(q, scene, r);
-			r.min          = 0.0001;
+			ray_query_trace(q, scene, make_ray(ro, rd, rmin));
+			rmin           = 0.0001;
 			bool scene_hit = ray_query_hit(q);
 
 #ifdef _FOG
 			float fog_t = -1.0;
 			if (constant_buffer.fog.w > 0.0 && !in_grains && medium_depth == 0) {
-				float fseg = r.max;
+				float fseg = 100.0;
 				if (scene_hit) {
 					fseg = ray_query_distance(q);
 				}
-				float fog_tau = 0.0 - log(max(1.0 - rnd(id.xy, sample_index, dim_base + DIM_MEDIUM, cache, frame), 0.0000001));
-				fog_t         = fog_sample_distance(r.origin, r.direction, fseg, fog_tau);
+				float fog_tau = 0.0 - log(max(1.0 - rnd(px, sample_index, dim_base + DIM_MEDIUM, cache, frame), 0.0000001));
+				fog_t         = fog_sample_distance(ro, rd, fseg, fog_tau);
 			}
 #endif
 
 #ifdef _VOLUMES
 			// Through the smoke and flame on the way to the hit
 			if (constant_buffer.params2.y > 0.0 && !in_grains) {
-				float seg = r.max;
+				float seg = 100.0;
 				if (scene_hit) {
 					seg = ray_query_distance(q);
 				}
@@ -1220,20 +1241,20 @@ void raytrace() {
 					seg = min(seg, fog_t);
 				}
 #endif
-				float u_vol = rnd(id.xy, sample_index, dim_base + DIM_MEDIUM, cache, frame);
+				float u_vol = rnd(px, sample_index, dim_base + DIM_MEDIUM, cache, frame);
 #ifdef _FOG
 				if (constant_buffer.fog.w > 0.0) {
-					u_vol = hash_unorm(pixel_hash(id.xy, sample_index, dim_base + 2713));
+					u_vol = hash_unorm(pixel_hash(px, sample_index, dim_base + 2713));
 				}
 #endif
 				float tau_target = 0.0 - log(max(1.0 - u_vol, 0.0000001));
-				float jitter = hash_unorm(pixel_hash(id.xy, sample_index, dim_base + 977));
+				float jitter = hash_unorm(pixel_hash(px, sample_index, dim_base + 977));
 				float step_cells = 4.0; // Coarser after a bounce
 				if (i == lead) {
 					step_cells = 2.0;
 				}
-				uint seed = pixel_hash(id.xy, sample_index, dim_base + 1931);
-				volume_path vp = volume_march(r.origin, r.direction, seg, tau_target, jitter, step_cells, seed, false);
+				uint seed = pixel_hash(px, sample_index, dim_base + 1931);
+				volume_path vp = volume_march(ro, rd, seg, tau_target, jitter, step_cells, seed, false);
 				accum += throughput * vp.emission;
 				if (vp.state == 2) {
 					break;
@@ -1242,29 +1263,29 @@ void raytrace() {
 				if (vp.state == 1) {
 #ifdef _ROULETTE
 					if (scatters >= rr_start) {
-						float rr_probability = clamp(max(max(throughput.r, throughput.g), throughput.b), rr_min, rr_max);
-						if (rnd(id.xy, sample_index, dim_base + DIM_RR, cache, frame) > rr_probability) {
+						float rr = roulette(throughput, rnd(px, sample_index, dim_base + DIM_RR, cache, frame));
+						if (rr == 0.0) {
 							break;
 						}
-						throughput = throughput / rr_probability;
+						throughput *= rr;
 					}
 					scatters += 1;
 #endif
-					r.origin = r.origin + r.direction * vp.t;
+					ro = ro + rd * vp.t;
 #ifdef _ENV_SAMPLING
 					// Light of the environment scattered toward the ray, through the gas around
 					if (env_sampling()) {
-						float4 light = sample_env(rnd_fine(id.xy, sample_index, dim_base + DIM_LIGHT, cache, frame),
-						                          rnd_fine(id.xy, sample_index, dim_base + DIM_LIGHT + 1, cache, frame));
+						float4 light = sample_env(rnd_fine(px, sample_index, dim_base + DIM_LIGHT, cache, frame),
+						                          rnd_fine(px, sample_index, dim_base + DIM_LIGHT + 1, cache, frame));
 						if (light.w > 0.0) {
-							float3 tr = shadow_transmittance(r.origin, light.xyz, hash_u32(seed ^ uint(374761393)));
+							float3 tr = shadow_transmittance(ro, light.xyz, hash_u32(seed ^ uint(374761393)));
 							accum += clamp(throughput * tr * env_radiance(light.xyz) * (VOLUME_PHASE * mis_weight(light.w, VOLUME_PHASE) / light.w), 0.0, 8.0);
 						}
 					}
 #endif
 					// Scattered evenly in all directions, the dimensions of a surface bounce are free here
-					r.direction = uniform_sphere(rnd(id.xy, sample_index, dim_base + DIM_DIR, cache, frame),
-					                             rnd(id.xy, sample_index, dim_base + DIM_DIR + 1, cache, frame));
+					rd = uniform_sphere(rnd(px, sample_index, dim_base + DIM_DIR, cache, frame),
+					                             rnd(px, sample_index, dim_base + DIM_DIR + 1, cache, frame));
 #ifdef _ENV_SAMPLING
 					bsdf_pdf = VOLUME_PHASE;
 #endif
@@ -1278,32 +1299,32 @@ void raytrace() {
 				throughput *= min(constant_buffer.fog.rgb, float3(0.95, 0.95, 0.95));
 #ifdef _ROULETTE
 				if (scatters >= rr_start) {
-					float rr_probability = clamp(max(max(throughput.r, throughput.g), throughput.b), rr_min, rr_max);
-					if (rnd(id.xy, sample_index, dim_base + DIM_RR, cache, frame) > rr_probability) {
+					float rr = roulette(throughput, rnd(px, sample_index, dim_base + DIM_RR, cache, frame));
+					if (rr == 0.0) {
 						break;
 					}
-					throughput = throughput / rr_probability;
+					throughput *= rr;
 				}
 				scatters += 1;
 #endif
-				r.origin = r.origin + r.direction * fog_t;
+				ro = ro + rd * fog_t;
 #ifdef _ENV_SAMPLING
 				if (env_sampling()) {
-					float4 light = sample_env(rnd_fine(id.xy, sample_index, dim_base + DIM_LIGHT, cache, frame),
-					                          rnd_fine(id.xy, sample_index, dim_base + DIM_LIGHT + 1, cache, frame));
+					float4 light = sample_env(rnd_fine(px, sample_index, dim_base + DIM_LIGHT, cache, frame),
+					                          rnd_fine(px, sample_index, dim_base + DIM_LIGHT + 1, cache, frame));
 					if (light.w > 0.0) {
-						float  phase = hg_phase(dot(r.direction, light.xyz), FOG_ANISOTROPY);
-						uint   fseed = pixel_hash(id.xy, sample_index, dim_base + 4219);
-						float3 tr    = shadow_transmittance(r.origin, light.xyz, fseed);
+						float  phase = hg_phase(dot(rd, light.xyz), FOG_ANISOTROPY);
+						uint   fseed = pixel_hash(px, sample_index, dim_base + 4219);
+						float3 tr    = shadow_transmittance(ro, light.xyz, fseed);
 						accum += clamp(throughput * tr * env_radiance(light.xyz) * (phase * mis_weight(light.w, phase) / light.w), 0.0, 8.0);
 					}
 				}
 #endif
-				float3 prev_dir = r.direction;
-				r.direction     = sample_hg(prev_dir, FOG_ANISOTROPY, rnd(id.xy, sample_index, dim_base + DIM_DIR, cache, frame),
-				                            rnd(id.xy, sample_index, dim_base + DIM_DIR + 1, cache, frame));
+				float3 prev_dir = rd;
+				rd     = sample_hg(prev_dir, FOG_ANISOTROPY, rnd(px, sample_index, dim_base + DIM_DIR, cache, frame),
+				                            rnd(px, sample_index, dim_base + DIM_DIR + 1, cache, frame));
 #ifdef _ENV_SAMPLING
-				bsdf_pdf = hg_phase(dot(prev_dir, r.direction), FOG_ANISOTROPY);
+				bsdf_pdf = hg_phase(dot(prev_dir, rd), FOG_ANISOTROPY);
 #endif
 				continue;
 			}
@@ -1311,16 +1332,16 @@ void raytrace() {
 
 #ifdef _GRAINS
 			grain_hit gh;
-			gh.pos   = r.origin;
+			gh.pos   = ro;
 			gh.nor   = float3(0.0, 0.0, 1.0);
 			gh.id    = uint(0);
 			gh.state = 0;
 			if (in_grains) {
-				float t_limit = r.max;
+				float t_limit = 100.0;
 				if (scene_hit) {
 					t_limit = ray_query_distance(q);
 				}
-				gh = trace_grains(r.origin, r.direction, grain_p0, grain_n, false, t_limit);
+				gh = trace_grains(ro, rd, grain_p0, grain_n, false, t_limit);
 				if (gh.state == 0) {
 					break;
 				}
@@ -1341,10 +1362,10 @@ void raytrace() {
 						texenv = float3(0.0275, 0.0275, 0.0275);
 					}
 					else {
-						texenv = env_radiance(r.direction);
+						texenv = env_radiance(rd);
 #ifdef _ENV_SAMPLING
 						if (bsdf_pdf > 0.0) {
-							weight = mis_weight(bsdf_pdf, env_pdf(r.direction));
+							weight = mis_weight(bsdf_pdf, env_pdf(rd));
 						}
 #endif
 					}
@@ -1368,7 +1389,7 @@ void raytrace() {
 				tex0         = geometry_texture0(g, texel);
 
 				float  ray_t = ray_query_distance(q);
-				hit          = r.origin + r.direction * ray_t;
+				hit          = ro + rd * ray_t;
 
 #ifdef _SUBSURFACE
 				if (medium_depth > 0) {
@@ -1376,23 +1397,23 @@ void raytrace() {
 					float sigma = medium_sigma * float(medium_depth);
 					float ts    = ray_t + 1.0;
 					if (sigma > 0.0) {
-						ts = -log(max(1.0 - rnd(id.xy, sample_index, dim_base + DIM_MEDIUM, cache, frame), 0.0000001)) / sigma;
+						ts = -log(max(1.0 - rnd(px, sample_index, dim_base + DIM_MEDIUM, cache, frame), 0.0000001)) / sigma;
 					}
 					if (ts < ray_t) {
 						throughput *= pow(max(medium_color, float3(0.001, 0.001, 0.001)), ts);
 #ifdef _ROULETTE
 						if (scatters >= rr_start) {
-							float rr_probability = clamp(max(max(throughput.r, throughput.g), throughput.b), rr_min, rr_max);
-							if (rnd(id.xy, sample_index, dim_base + DIM_RR, cache, frame) > rr_probability) {
+							float rr = roulette(throughput, rnd(px, sample_index, dim_base + DIM_RR, cache, frame));
+							if (rr == 0.0) {
 								break;
 							}
-							throughput = throughput / rr_probability;
+							throughput *= rr;
 						}
 						scatters += 1;
 #endif
-						r.origin    = r.origin + r.direction * ts;
-						r.direction = uniform_sphere(rnd(id.xy, sample_index, dim_base + DIM_MEDIUM + 1, cache, frame),
-						                             rnd(id.xy, sample_index, dim_base + DIM_MEDIUM + 2, cache, frame));
+						ro    = ro + rd * ts;
+						rd = uniform_sphere(rnd(px, sample_index, dim_base + DIM_MEDIUM + 1, cache, frame),
+						                             rnd(px, sample_index, dim_base + DIM_MEDIUM + 2, cache, frame));
 						bsdf_pdf    = -1.0; // Not covered by light sampling
 						continue;
 					}
@@ -1428,7 +1449,7 @@ void raytrace() {
 				n                     = normalize(obj_to_world * n);
 				ng                    = normalize(obj_to_world * ng);
 
-				back_face = dot(ng, r.direction) > 0.0;
+				back_face = dot(ng, rd) > 0.0;
 				if (back_face) {
 					ng = -ng;
 					n  = -n;
@@ -1450,7 +1471,7 @@ void raytrace() {
 					}
 					if (back_face) {
 						// Leaving the sand, not a surface
-						r.origin = offset_ray(hit, ng, r.direction);
+						ro = offset_ray(hit, ng, rd);
 						continue;
 					}
 					uint2  gtexel = drawn_texel(g, texel, size);
@@ -1461,7 +1482,7 @@ void raytrace() {
 					in_grains    = true;
 					grain_p0     = hit;
 					grain_n      = n;
-					if (dot(r.direction, n) > -0.05) {
+					if (dot(rd, n) > -0.05) {
 						grain_n = ng;
 					}
 					grain_base   = srgb_to_linear(gtex0.rgb);
@@ -1469,9 +1490,9 @@ void raytrace() {
 					grain_metal  = gtex2.b;
 					// Back up to where the ray crossed the top of the grains, the way there is clear,
 					// and trace again past this hit for where the ray leaves the mesh
-					float back = min(GRAIN_TOP / max(-dot(r.direction, grain_n), 0.05), ray_t * 0.999);
-					r.origin   = hit - r.direction * back;
-					r.min      = back + 0.0001;
+					float back = min(GRAIN_TOP / max(-dot(rd, grain_n), 0.05), ray_t * 0.999);
+					ro   = hit - rd * back;
+					rmin      = back + 0.0001;
 					continue;
 				}
 #endif
@@ -1525,32 +1546,32 @@ void raytrace() {
 					float  ior      = 1.0 + tex2.b;
 					bool   entering = !back_face;
 					bool   crosses  = true;
-					float3 sdir     = r.direction;
+					float3 sdir     = rd;
 					if (ior > 1.001) {
-						float3        wo      = -r.direction;
+						float3        wo      = -rd;
 						tangent_basis mbasis  = create_basis(n);
 						float         malpha  = max(tex2.g * tex2.g, 0.001);
 						float3        v_local = float3(dot(wo, mbasis.tangent), dot(wo, mbasis.binormal), max(dot(wo, n), 0.001));
-						float3        h_local = sample_ggx_vndf(v_local, malpha, rnd(id.xy, sample_index, dim_base + DIM_DIR, cache, frame),
-						                                        rnd(id.xy, sample_index, dim_base + DIM_DIR + 1, cache, frame));
+						float3        h_local = sample_ggx_vndf(v_local, malpha, rnd(px, sample_index, dim_base + DIM_DIR, cache, frame),
+						                                        rnd(px, sample_index, dim_base + DIM_DIR + 1, cache, frame));
 						float3        h       = normalize(mbasis.tangent * h_local.x + mbasis.binormal * h_local.y + n * h_local.z);
 						float         eta     = 1.0 / ior;
 						if (!entering) {
 							eta = ior;
 						}
 						float  cos_i = max(dot(wo, h), 0.0);
-						float3 t     = refract_dir(r.direction, h, eta);
-						if (rnd(id.xy, sample_index, dim_base + DIM_SELECT, cache, frame) < fresnel_dielectric(cos_i, eta) || dot(t, t) == 0.0) {
-							sdir    = reflect(r.direction, h);
+						float3 t     = refract_dir(rd, h, eta);
+						if (rnd(px, sample_index, dim_base + DIM_SELECT, cache, frame) < fresnel_dielectric(cos_i, eta) || dot(t, t) == 0.0) {
+							sdir    = reflect(rd, h);
 							crosses = false;
 							if (dot(sdir, ng) <= 0.0) {
-								sdir = reflect(r.direction, ng); // Microfacet pointed it below the surface
+								sdir = reflect(rd, ng); // Microfacet pointed it below the surface
 							}
 						}
 						else {
 							sdir = normalize(t);
 							if (dot(sdir, ng) >= 0.0) {
-								sdir = r.direction;
+								sdir = rd;
 							}
 						}
 					}
@@ -1564,8 +1585,8 @@ void raytrace() {
 							medium_depth -= 1;
 						}
 					}
-					r.direction = sdir;
-					r.origin    = offset_ray(hit, ng, sdir);
+					rd = sdir;
+					ro    = offset_ray(hit, ng, sdir);
 					bsdf_pdf    = -1.0; // Shadow rays stop at media boundaries, only this path reaches the light
 					continue;
 				}
@@ -1584,29 +1605,29 @@ void raytrace() {
 			}
 #endif
 
-			float f = rnd(id.xy, sample_index, dim_base + DIM_SELECT, cache, frame);
+			float f = rnd(px, sample_index, dim_base + DIM_SELECT, cache, frame);
 
 #ifdef _TRANSLUCENCY
 			if (f > tex0.a) {
-				tangent_basis sbasis = create_basis(r.direction);
-				float3 sdir = cos_weighted_direction(sbasis.tangent, sbasis.binormal, r.direction, rnd(id.xy, sample_index, dim_base + DIM_DIR, cache, frame),
-				                                     rnd(id.xy, sample_index, dim_base + DIM_DIR + 1, cache, frame));
-				r.direction = normalize(lerp(r.direction, sdir, tex2.g * tex2.g * 0.5));
-				r.origin    = offset_ray(hit, ng, r.direction);
+				tangent_basis sbasis = create_basis(rd);
+				float3 sdir = cos_weighted_direction(sbasis.tangent, sbasis.binormal, rd, rnd(px, sample_index, dim_base + DIM_DIR, cache, frame),
+				                                     rnd(px, sample_index, dim_base + DIM_DIR + 1, cache, frame));
+				rd = normalize(lerp(rd, sdir, tex2.g * tex2.g * 0.5));
+				ro    = offset_ray(hit, ng, rd);
 				bsdf_pdf    = -1.0; // Shadow rays stop at translucent surfaces, only this path reaches the light
 				continue;
 			}
 
-			f = rnd(id.xy, sample_index, dim_base + DIM_SELECT2, cache, frame);
+			f = rnd(px, sample_index, dim_base + DIM_SELECT2, cache, frame);
 #endif
 
 #ifdef _ROULETTE
 			if (scatters >= rr_start) {
-				float rr_probability = clamp(max(max(throughput.r, throughput.g), throughput.b), rr_min, rr_max);
-				if (rnd(id.xy, sample_index, dim_base + DIM_RR, cache, frame) > rr_probability) {
+				float rr = roulette(throughput, rnd(px, sample_index, dim_base + DIM_RR, cache, frame));
+				if (rr == 0.0) {
 					break;
 				}
-				throughput = throughput / rr_probability;
+				throughput *= rr;
 			}
 			scatters += 1;
 #endif
@@ -1626,7 +1647,7 @@ void raytrace() {
 				}
 			}
 
-			float3 wo    = -r.direction;
+			float3 wo    = -rd;
 			float  ndotv = dot(n, wo);
 			if (ndotv < 0.001) {
 				if (i > lead) {
@@ -1658,7 +1679,7 @@ void raytrace() {
 
 #ifdef _ENV_SAMPLING
 			if (env_sampling()) {
-				float4 light = sample_env(rnd_fine(id.xy, sample_index, dim_base + DIM_LIGHT, cache, frame), rnd_fine(id.xy, sample_index, dim_base + DIM_LIGHT + 1, cache, frame));
+				float4 light = sample_env(rnd_fine(px, sample_index, dim_base + DIM_LIGHT, cache, frame), rnd_fine(px, sample_index, dim_base + DIM_LIGHT + 1, cache, frame));
 				float3 wl        = light.xyz;
 				float  pdf_light = light.w;
 				if (pdf_light > 0.0 && dot(wl, ng) > 0.0) {
@@ -1693,7 +1714,7 @@ void raytrace() {
 #endif
 						if (!blocked) {
 							// Through the gas on the way, if any
-							uint   sseed = pixel_hash(id.xy, sample_index, dim_base + 3301);
+							uint   sseed = pixel_hash(px, sample_index, dim_base + 3301);
 							float3 tr    = shadow_transmittance(shadow_origin, wl, sseed);
 							accum += clamp(throughput * f_cos * env_radiance(wl) * tr * (mis_weight(pdf_light, eval.w) / pdf_light), 0.0, 8.0);
 						}
@@ -1718,8 +1739,8 @@ void raytrace() {
 			}
 #endif
 
-			float u1 = rnd(id.xy, sample_index, dim_base + DIM_DIR, cache, frame);
-			float u2 = rnd(id.xy, sample_index, dim_base + DIM_DIR + 1, cache, frame);
+			float u1 = rnd(px, sample_index, dim_base + DIM_DIR, cache, frame);
+			float u2 = rnd(px, sample_index, dim_base + DIM_DIR + 1, cache, frame);
 
 			if (f < specular_chance) {
 				float  alpha2  = alpha * alpha;
@@ -1729,7 +1750,7 @@ void raytrace() {
 				if (l_local.z <= 0.0) {
 					break;
 				}
-				r.direction = tangent * l_local.x + binormal * l_local.y + n * l_local.z;
+				rd = tangent * l_local.x + binormal * l_local.y + n * l_local.z;
 
 				float lambda_v   = smith_lambda(v_local.z, alpha2);
 				float lambda_l   = smith_lambda(l_local.z, alpha2);
@@ -1737,21 +1758,21 @@ void raytrace() {
 				throughput *= f_schlick(f0, max(dot(v_local, h_local), 0.0)) * (g2_over_g1 / specular_chance);
 			}
 			else {
-				r.direction = cos_weighted_direction(tangent, binormal, n, u1, u2);
+				rd = cos_weighted_direction(tangent, binormal, n, u1, u2);
 				throughput *= diffuse_weight / (1.0 - specular_chance);
 			}
 
-			if (dot(r.direction, ng) <= 0.0) {
+			if (dot(rd, ng) <= 0.0) {
 				break;
 			}
 			if (max(max(throughput.r, throughput.g), throughput.b) <= 0.0) {
 				break;
 			}
 
-			r.origin = offset_ray(hit, ng, r.direction);
+			ro = offset_ray(hit, ng, rd);
 
 #ifdef _ENV_SAMPLING
-			float4 next_eval = bsdf_eval(r.direction, n, wo, ndotv, diffuse_weight, f0, alpha, specular_chance);
+			float4 next_eval = bsdf_eval(rd, n, wo, ndotv, diffuse_weight, f0, alpha, specular_chance);
 			bsdf_pdf         = next_eval.w;
 #endif
 
@@ -1763,7 +1784,7 @@ void raytrace() {
 	accum        = accum / float(samples);
 	float3 color = accum;
 	if (frame > 0) {
-		float4 target = render_target[id.xy];
+		float4 target = render_target[px];
 		float  a      = float(samples) / float(prev_samples + samples);
 		color         = lerp(target.xyz, accum, a);
 	}
@@ -1771,13 +1792,13 @@ void raytrace() {
 	accum        = accum / float(SAMPLES);
 	float3 color = accum;
 	if (frame > 0) {
-		float4 target = render_target[id.xy];
+		float4 target = render_target[px];
 		float  a      = 1.0 / (constant_buffer.eye.w + 1.0);
 		color         = lerp(target.xyz, accum, a);
 	}
 #endif
 #else
-	float4 target = render_target[id.xy];
+	float4 target = render_target[px];
 	float3 color  = target.xyz;
 	accum         = accum / float(SAMPLES);
 
@@ -1785,5 +1806,5 @@ void raytrace() {
 	color   = lerp(color, accum, a);
 #endif
 
-	render_target[id.xy] = float4(color, 1.0);
+	render_target[px] = float4(color, 1.0);
 }
