@@ -403,6 +403,7 @@ bool            render_path_raytrace_override_pass = false;
 bool            render_path_raytrace_moving        = false;
 f32             render_path_raytrace_fog_density   = 0.0;
 u32             render_path_raytrace_fog_color     = 0xffffffff;
+f32             render_path_raytrace_dof           = 0.0;
 
 bool sculpt_push_undo       = false;
 i32  ui_statusbar_default_h = 33;
