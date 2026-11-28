@@ -13,6 +13,10 @@ any_array_t *meta_category_items(meta_category_t category) {
 		return g_project->_->fonts;
 	case META_CATEGORY_SOUND:
 		return g_project->_->sounds;
+	case META_CATEGORY_LAYER:
+		return g_project->_->layers;
+	case META_CATEGORY_OBJECT:
+		return g_project->_->paint_objects;
 	default:
 		return NULL;
 	}

@@ -221,6 +221,7 @@
 #include "ops/ops_geom.c"
 #include "ops/ops_layer.c"
 #include "ops/ops_mesh.c"
+#include "ops/ops_meta.c"
 #include "ops/ops_nodes.c"
 #include "ops/ops_particle.c"
 #include "ops/ops_path.c"

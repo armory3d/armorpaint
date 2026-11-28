@@ -101,6 +101,7 @@ static void history_step_free(history_step_t *step) {
 	if (step->mesh_data != NULL && ops_mesh_data_owner(step->mesh_data) < 0 && !nodes_mesh_holds(step->mesh_data)) {
 		ops_mesh_delete_data_uncache(step->mesh_data);
 	}
+	meta_free(step->meta);
 	free(step);
 }
 
@@ -243,10 +244,31 @@ void history_swap_layer_props(history_step_t *step) {
 	}
 }
 
+// A removed material or brush slot leaves its metadata in the step
+static void history_new_material_slot(history_step_t *step) {
+	g_context->material = slot_material_create(g_project->_->materials->buffer[0]->data, NULL);
+	array_insert(g_project->_->materials, step->material, g_context->material);
+	g_context->material->canvas = step->canvas;
+	g_context->material->meta   = step->meta;
+	step->meta                  = NULL;
+	ui_nodes_canvas_changed();
+	ui_nodes_hwnd->redraws = 2;
+}
+
+static void history_delete_material_slot(history_step_t *step) {
+	g_context->material       = g_project->_->materials->buffer[step->material];
+	step->canvas              = g_context->material->canvas;
+	step->meta                = g_context->material->meta;
+	g_context->material->meta = NULL;
+	slot_material_delete(g_context->material);
+}
+
 void history_new_brush_slot(history_step_t *step) {
 	slot_brush_t *b = slot_brush_create(NULL);
 	array_insert(g_project->_->brushes, step->brush, b);
-	b->canvas = step->canvas;
+	b->canvas  = step->canvas;
+	b->meta    = step->meta;
+	step->meta = NULL;
 	context_set_brush(b);
 	ui_nodes_canvas_changed();
 	ui_nodes_hwnd->redraws = 2;
@@ -255,7 +277,9 @@ void history_new_brush_slot(history_step_t *step) {
 }
 
 void history_delete_brush_slot(history_step_t *step) {
-	step->canvas = g_project->_->brushes->buffer[step->brush]->canvas;
+	step->canvas                                     = g_project->_->brushes->buffer[step->brush]->canvas;
+	step->meta                                       = g_project->_->brushes->buffer[step->brush]->meta;
+	g_project->_->brushes->buffer[step->brush]->meta = NULL;
 	if (g_project->_->brushes->length > 1) {
 		context_select_brush(step->brush == g_project->_->brushes->length - 1 ? step->brush - 1 : step->brush + 1);
 	}
@@ -587,21 +611,13 @@ void history_undo() {
 			history_swap_canvas(step);
 		}
 		else if (step->action == HISTORY_ACTION_NEW_MATERIAL) {
-			g_context->material = g_project->_->materials->buffer[step->material];
-			step->canvas        = g_context->material->canvas;
-			slot_material_delete(g_context->material);
+			history_delete_material_slot(step);
 		}
 		else if (step->action == HISTORY_ACTION_DELETE_MATERIAL) {
-			g_context->material = slot_material_create(g_project->_->materials->buffer[0]->data, NULL);
-			array_insert(g_project->_->materials, step->material, g_context->material);
-			g_context->material->canvas = step->canvas;
-			ui_nodes_canvas_changed();
-			ui_nodes_hwnd->redraws = 2;
+			history_new_material_slot(step);
 		}
 		else if (step->action == HISTORY_ACTION_DUPLICATE_MATERIAL) {
-			g_context->material = g_project->_->materials->buffer[step->material];
-			step->canvas        = g_context->material->canvas;
-			slot_material_delete(g_context->material);
+			history_delete_material_slot(step);
 		}
 		else { // Paint operation
 			history_undo_i    = history_undo_i - 1 < 0 ? g_config->undo_steps - 1 : history_undo_i - 1;
@@ -868,23 +884,13 @@ void history_redo() {
 			array_remove(history_groups(step), history_groups(step)->buffer[step->canvas_group]);
 		}
 		else if (step->action == HISTORY_ACTION_NEW_MATERIAL) {
-			g_context->material = slot_material_create(g_project->_->materials->buffer[0]->data, NULL);
-			array_insert(g_project->_->materials, step->material, g_context->material);
-			g_context->material->canvas = step->canvas;
-			ui_nodes_canvas_changed();
-			ui_nodes_hwnd->redraws = 2;
+			history_new_material_slot(step);
 		}
 		else if (step->action == HISTORY_ACTION_DELETE_MATERIAL) {
-			g_context->material = g_project->_->materials->buffer[step->material];
-			step->canvas        = g_context->material->canvas;
-			slot_material_delete(g_context->material);
+			history_delete_material_slot(step);
 		}
 		else if (step->action == HISTORY_ACTION_DUPLICATE_MATERIAL) {
-			g_context->material = slot_material_create(g_project->_->materials->buffer[0]->data, NULL);
-			array_insert(g_project->_->materials, step->material, g_context->material);
-			g_context->material->canvas = step->canvas;
-			ui_nodes_canvas_changed();
-			ui_nodes_hwnd->redraws = 2;
+			history_new_material_slot(step);
 		}
 		else { // Paint operation
 			slot_layer_t *lay = history_undo_slot(history_undo_i);
@@ -1250,9 +1256,11 @@ void history_new_brush() {
 }
 
 void history_delete_brush() {
-	history_step_t *step = history_push(HISTORY_ACTION_DELETE_BRUSH);
-	step->canvas_type    = CANVAS_TYPE_BRUSH;
-	step->canvas         = ops_clone_canvas(g_context->brush->canvas);
+	history_step_t *step   = history_push(HISTORY_ACTION_DELETE_BRUSH);
+	step->canvas_type      = CANVAS_TYPE_BRUSH;
+	step->canvas           = ops_clone_canvas(g_context->brush->canvas);
+	step->meta             = g_context->brush->meta; // The brush is removed right after
+	g_context->brush->meta = NULL;
 }
 
 void history_duplicate_brush() {
@@ -1329,9 +1337,11 @@ void history_new_material() {
 }
 
 void history_delete_material() {
-	history_step_t *step = history_push(HISTORY_ACTION_DELETE_MATERIAL);
-	step->canvas_type    = 0;
-	step->canvas         = ops_clone_canvas(g_context->material->canvas);
+	history_step_t *step      = history_push(HISTORY_ACTION_DELETE_MATERIAL);
+	step->canvas_type         = 0;
+	step->canvas              = ops_clone_canvas(g_context->material->canvas);
+	step->meta                = g_context->material->meta; // The material is removed right after
+	g_context->material->meta = NULL;
 }
 
 void history_duplicate_material() {
