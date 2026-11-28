@@ -7,6 +7,7 @@
 #define _GRAINS
 #define _VOLUMES
 #define _FOG
+#define _DOF
 #endif
 #define _ENV_SAMPLING
 // #define _FAST
@@ -18,7 +19,7 @@ cbuffer constant_buffer {
 	float4   eye; // xyz, frame
 	float4x4 inv_vp;
 	float4   params; // envstr, envangle, uvscale, env sampling enabled in bit 0 | grain geometries as a bit per geometry above
-	float4   params2; // volume geometries as a bit per geometry, volume count, their geometry indices 5 bits each
+	float4   params2; // volume geometries as a bit per geometry, volume count, their geometry indices 5 bits each, dof
 	float4   fog; // linear rgb, density (0 = disabled)
 };
 
@@ -66,8 +67,13 @@ const int DEPTH = 3; // Opaque hits
 #endif
 #endif
 
-// Sample dimensions of a bounce: [roulette], select, [select2], dir.xy, [medium.xyz], light.xy
+// Sample dimensions: aa.xy, [lens.xy], then per bounce: [roulette], select, [select2], dir.xy, [medium.xyz], light.xy
+#ifdef _DOF
+const int DIM_LENS   = 2;
+const int DIM_BOUNCE = 4;
+#else
 const int DIM_BOUNCE = 2;
+#endif
 #ifdef _FULL
 const int DIM_RR         = 0;
 const int DIM_SELECT     = 1;
@@ -353,6 +359,48 @@ float rnd(uint2 pixel_coord, int sample_index, int dim, sampler_cache cache, int
 	}
 	return rand_indexed(sample_index, dim, rank_value, scramble_value);
 }
+
+#ifdef _DOF
+float4 lens_focus() {
+	float3 fwd = camera_ray_direction(float2(0.0, 0.0), constant_buffer.eye.xyz);
+	if (constant_buffer.params2.w == 0.0) {
+		return float4(fwd, 0.0);
+	}
+	ray fr;
+	fr.origin    = constant_buffer.eye.xyz;
+	fr.direction = fwd;
+	fr.min       = 0.0001;
+	fr.max       = 100.0;
+	ray_query q;
+	ray_query_trace(q, scene, fr);
+	if (!ray_query_hit(q)) {
+		return float4(fwd, 0.0);
+	}
+	return float4(fwd, ray_query_distance(q));
+}
+
+ray camera_ray(uint2 pixel_coord, uint2 dim, int sample_index, sampler_cache cache, int frame, float4 lens) {
+	// AA
+	float2 xy = float2(pixel_coord);
+	xy.x += rnd(pixel_coord, sample_index, 0, cache, frame);
+	xy.y += rnd(pixel_coord, sample_index, 1, cache, frame);
+
+	ray r;
+	r.min       = 0.0001;
+	r.max       = 100.0;
+	r.origin    = constant_buffer.eye.xyz;
+	r.direction = camera_ray_direction(xy / float2(dim) * 2.0 - 1.0, constant_buffer.eye.xyz);
+	if (lens.w > 0.0) {
+		float3        focal = r.origin + r.direction * (lens.w / dot(r.direction, lens.xyz));
+		tangent_basis b     = create_basis(lens.xyz);
+		float         lr    = lens.w * constant_buffer.params2.w * sqrt(rnd(pixel_coord, sample_index, DIM_LENS, cache, frame));
+		float         la    = PI2 * rnd(pixel_coord, sample_index, DIM_LENS + 1, cache, frame);
+		r.origin            = r.origin + b.tangent * (lr * cos(la)) + b.binormal * (lr * sin(la));
+		r.direction         = normalize(focal - r.origin);
+	}
+	return r;
+}
+#endif
 
 float3 env_radiance(float3 dir) {
 	float2 tex_coord = equirect(dir, constant_buffer.params.y);
@@ -1064,6 +1112,10 @@ void raytrace() {
 #endif
 #endif
 
+#ifdef _DOF
+	float4 lens = lens_focus();
+#endif
+
 	float3 accum = float3(0.0, 0.0, 0.0);
 #ifndef _FULL
 #ifdef _FAST
@@ -1078,6 +1130,9 @@ void raytrace() {
 		int sample_index = frame * SAMPLES + j;
 #endif
 
+#ifdef _DOF
+		ray r = camera_ray(id.xy, dim, sample_index, cache, frame, lens);
+#else
 		// AA
 		float2 xy = float2(id.xy);
 		xy.x += rnd(id.xy, sample_index, 0, cache, frame);
@@ -1088,6 +1143,7 @@ void raytrace() {
 		r.max       = 100.0;
 		r.origin    = constant_buffer.eye.xyz;
 		r.direction = camera_ray_direction(xy / float2(dim) * 2.0 - 1.0, constant_buffer.eye.xyz);
+#endif
 
 		float3 throughput = float3(1.0, 1.0, 1.0);
 #ifdef _ENV_SAMPLING
