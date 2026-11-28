@@ -657,6 +657,11 @@ typedef struct history_step {
 	i32                          undo_slots; // Undo layers written for this step
 	bool                         with_prev;  // Undone and redone together with the previous step
 	struct meta                 *meta;
+	meta_category_t              asset_category;
+	void                        *asset_ref;
+	i32                          asset_index;
+	char                        *asset_expected_name; // Name the item has whenever the step is undone or redone
+	char                        *asset_swap_name;
 } history_step_t;
 
 typedef struct logic_node {

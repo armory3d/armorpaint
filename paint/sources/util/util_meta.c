@@ -119,3 +119,93 @@ meta_t *meta_peek(meta_category_t category, i32 index) {
 	meta_t **slot = meta_slot(category, index);
 	return slot != NULL ? *slot : NULL;
 }
+
+meta_t *meta_get(meta_category_t category, i32 index) {
+	meta_t **slot = meta_slot(category, index);
+	if (slot == NULL) {
+		return NULL;
+	}
+	if (*slot == NULL) {
+		*slot = meta_create();
+	}
+	return *slot;
+}
+
+void meta_swap(meta_category_t category, i32 index, meta_t **other) {
+	meta_t **slot = meta_slot(category, index);
+	if (slot != NULL) {
+		meta_t *t = *slot;
+		*slot     = *other;
+		*other    = t;
+	}
+}
+
+char *meta_lower_tmp(char *s) {
+	size_t len = strlen(s);
+	char  *r   = string_tmp_alloc((int)len + 1);
+	for (size_t i = 0; i < len; ++i) {
+		r[i] = (char)tolower((unsigned char)s[i]);
+	}
+	return r;
+}
+
+static char *meta_trim(char *s) {
+	if (s == NULL) {
+		return "";
+	}
+	i32 start = 0;
+	i32 end   = string_length(s);
+	while (start < end && (s[start] == ' ' || s[start] == '\t' || s[start] == '\n' || s[start] == '\r')) {
+		start++;
+	}
+	while (end > start && (s[end - 1] == ' ' || s[end - 1] == '\t' || s[end - 1] == '\n' || s[end - 1] == '\r')) {
+		end--;
+	}
+	char *r = string_tmp_alloc(end - start + 1);
+	memcpy(r, s + start, end - start);
+	return r;
+}
+
+static i32 meta_tag_index(meta_t *m, char *tag) {
+	char *t = meta_lower_tmp(meta_trim(tag));
+	for (i32 i = 0; m != NULL && m->tags != NULL && i < m->tags->length; ++i) {
+		if (string_equals(meta_lower_tmp(m->tags->buffer[i]), t)) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+void meta_add_tag(meta_t *m, char *tag) {
+	char *t = meta_trim(tag);
+	if (m == NULL || string_length(t) == 0 || meta_tag_index(m, t) >= 0) {
+		return;
+	}
+	if (m->tags == NULL) {
+		m->tags = string_array_create(0);
+	}
+	string_array_push(m->tags, string_copy(t));
+}
+
+void meta_remove_tag(meta_t *m, char *tag) {
+	i32 i = meta_tag_index(m, tag);
+	if (i < 0) {
+		return;
+	}
+	free(m->tags->buffer[i]);
+	array_splice(m->tags, i, 1);
+}
+
+void *meta_item(meta_category_t category, i32 index) {
+	return index >= 0 && index < meta_count(category) ? meta_category_items(category)->buffer[index] : NULL;
+}
+
+i32 meta_item_index(meta_category_t category, void *item) {
+	any_array_t *items = meta_category_items(category);
+	return item != NULL && items != NULL ? array_index_of(items, item) : -1;
+}
+
+char *meta_item_name(meta_category_t category, i32 index) {
+	void *item = meta_item(category, index);
+	return item != NULL ? meta_category_item_name(category, item) : "";
+}
