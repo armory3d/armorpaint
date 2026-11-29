@@ -1,9 +1,5 @@
 
 // Minimal C interpreter
-// The source is tokenized and compiled to bytecode once, then run on a register VM.
-// Names resolve at compile time: variables to frame or static registers, fields to byte offsets,
-// functions to indices. Values keep their runtime type tags, arithmetic widens like C. Operations
-// on values whose static type surely matches the tag (floats and ints) use typed instructions.
 
 #include "minic.h"
 #include <ctype.h>
@@ -19,6 +15,14 @@
 #define MINIC_COMPUTED_GOTO
 #endif
 
+#if defined(__clang__) || defined(__GNUC__)
+#define MINIC_LIKELY(x)   __builtin_expect(!!(x), 1)
+#define MINIC_UNLIKELY(x) __builtin_expect(!!(x), 0)
+#else
+#define MINIC_LIKELY(x)   (x)
+#define MINIC_UNLIKELY(x) (x)
+#endif
+
 #ifdef __clang__
 #pragma STDC FP_CONTRACT OFF
 #endif
@@ -30,41 +34,42 @@
 //    ██║   ╚██████╔╝██║  ██╗███████╗██║ ╚████║
 //    ╚═╝    ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═══╝
 
-#define MINIC_TOK_LIST                                                                                                                                        \
-	X(TOK_INT, "'int'")                                                                                                                                       \
-	X(TOK_FLOAT, "'float'")                                                                                                                                   \
-	X(TOK_CHAR, "'char'")                                                                                                                                     \
-	X(TOK_DOUBLE, "'double'")                                                                                                                                 \
-	X(TOK_BOOL, "'bool'")                                                                                                                                     \
-	X(TOK_INT16, "'int16_t'")                                                                                                                                 \
-	X(TOK_UINT16, "'uint16_t'")                                                                                                                               \
-	X(TOK_VOID, "'void'")                                                                                                                                     \
-	X(TOK_RETURN, "'return'")                                                                                                                                 \
-	X(TOK_IF, "'if'")                                                                                                                                         \
-	X(TOK_ELSE, "'else'")                                                                                                                                     \
-	X(TOK_WHILE, "'while'")                                                                                                                                   \
-	X(TOK_FOR, "'for'")                                                                                                                                       \
-	X(TOK_BREAK, "'break'")                                                                                                                                   \
-	X(TOK_CONTINUE, "'continue'")                                                                                                                             \
-	X(TOK_STRUCT, "'struct'")                                                                                                                                 \
-	X(TOK_TYPEDEF, "'typedef'")                                                                                                                               \
-	X(TOK_ENUM, "'enum'")                                                                                                                                     \
-	X(TOK_IDENT, "identifier")                                                                                                                                \
-	X(TOK_NUMBER, "number")                                                                                                                                   \
-	X(TOK_CHAR_LIT, "char literal")                                                                                                                           \
-	X(TOK_STR_LIT, "string literal")                                                                                                                          \
-	X(TOK_LPAREN, "'('")                                                                                                                                      \
-	X(TOK_RPAREN, "')'")                                                                                                                                      \
-	X(TOK_LBRACE, "'{'")                                                                                                                                      \
-	X(TOK_RBRACE, "'}'")                                                                                                                                      \
-	X(TOK_LBRACKET, "'['")                                                                                                                                    \
-	X(TOK_RBRACKET, "']'") X(TOK_SEMICOLON, "';'") X(TOK_COMMA, "','") X(TOK_ASSIGN, "'='") X(TOK_PLUS_ASSIGN, "'+='") X(TOK_MINUS_ASSIGN, "'-='")            \
-	    X(TOK_MUL_ASSIGN, "'*='") X(TOK_DIV_ASSIGN, "'/='") X(TOK_MOD_ASSIGN, "'%='") X(TOK_SHL_ASSIGN, "'<<='") X(TOK_SHR_ASSIGN, "'>>='")                   \
-	        X(TOK_AND_ASSIGN, "'&='") X(TOK_OR_ASSIGN, "'|='") X(TOK_XOR_ASSIGN, "'^='") X(TOK_EQ, "'=='") X(TOK_NEQ, "'!='") X(TOK_LT, "'<'")                \
-	            X(TOK_GT, "'>'") X(TOK_LE, "'<='") X(TOK_GE, "'>='") X(TOK_AND, "'&&'") X(TOK_OR, "'||'") X(TOK_NOT, "'!'") X(TOK_AMP, "'&'")                 \
-	                X(TOK_PLUS, "'+'") X(TOK_MINUS, "'-'") X(TOK_INC, "'++'") X(TOK_DEC, "'--'") X(TOK_STAR, "'*'") X(TOK_SLASH, "'/'") X(TOK_PERCENT, "'%'") \
-	                    X(TOK_SHL, "'<<'") X(TOK_SHR, "'>>'") X(TOK_BITOR, "'|'") X(TOK_XOR, "'^'") X(TOK_BITNOT, "'~'") X(TOK_DOT, "'.'")                    \
-	                        X(TOK_ARROW, "'->'") X(TOK_QUESTION, "'?'") X(TOK_COLON, "':'") X(TOK_EOF, "end of file")
+#define MINIC_TOK_LIST                                                                                                                                       \
+	X(TOK_INT, "'int'")                                                                                                                                      \
+	X(TOK_FLOAT, "'float'")                                                                                                                                  \
+	X(TOK_CHAR, "'char'")                                                                                                                                    \
+	X(TOK_DOUBLE, "'double'")                                                                                                                                \
+	X(TOK_BOOL, "'bool'")                                                                                                                                    \
+	X(TOK_INT16, "'int16_t'")                                                                                                                                \
+	X(TOK_UINT16, "'uint16_t'")                                                                                                                              \
+	X(TOK_VOID, "'void'")                                                                                                                                    \
+	X(TOK_RETURN, "'return'")                                                                                                                                \
+	X(TOK_IF, "'if'")                                                                                                                                        \
+	X(TOK_ELSE, "'else'")                                                                                                                                    \
+	X(TOK_WHILE, "'while'")                                                                                                                                  \
+	X(TOK_FOR, "'for'")                                                                                                                                      \
+	X(TOK_BREAK, "'break'")                                                                                                                                  \
+	X(TOK_CONTINUE, "'continue'")                                                                                                                            \
+	X(TOK_STRUCT, "'struct'")                                                                                                                                \
+	X(TOK_TYPEDEF, "'typedef'")                                                                                                                              \
+	X(TOK_ENUM, "'enum'")                                                                                                                                    \
+	X(TOK_IDENT, "identifier")                                                                                                                               \
+	X(TOK_NUMBER, "number")                                                                                                                                  \
+	X(TOK_CHAR_LIT, "char literal")                                                                                                                          \
+	X(TOK_STR_LIT, "string literal")                                                                                                                         \
+	X(TOK_LPAREN, "'('")                                                                                                                                     \
+	X(TOK_RPAREN, "')'")                                                                                                                                     \
+	X(TOK_LBRACE, "'{'")                                                                                                                                     \
+	X(TOK_RBRACE, "'}'")                                                                                                                                     \
+	X(TOK_LBRACKET, "'['")                                                                                                                                   \
+	X(TOK_RBRACKET, "']'")                                                                                                                                   \
+	X(TOK_SEMICOLON, "';'") X(TOK_COMMA, "','") X(TOK_ASSIGN, "'='") X(TOK_PLUS_ASSIGN, "'+='") X(TOK_MINUS_ASSIGN, "'-='") X(TOK_MUL_ASSIGN, "'*='")        \
+	    X(TOK_DIV_ASSIGN, "'/='") X(TOK_MOD_ASSIGN, "'%='") X(TOK_SHL_ASSIGN, "'<<='") X(TOK_SHR_ASSIGN, "'>>='") X(TOK_AND_ASSIGN, "'&='")                  \
+	        X(TOK_OR_ASSIGN, "'|='") X(TOK_XOR_ASSIGN, "'^='") X(TOK_EQ, "'=='") X(TOK_NEQ, "'!='") X(TOK_LT, "'<'") X(TOK_GT, "'>'") X(TOK_LE, "'<='")      \
+	            X(TOK_GE, "'>='") X(TOK_AND, "'&&'") X(TOK_OR, "'||'") X(TOK_NOT, "'!'") X(TOK_AMP, "'&'") X(TOK_PLUS, "'+'") X(TOK_MINUS, "'-'")            \
+	                X(TOK_INC, "'++'") X(TOK_DEC, "'--'") X(TOK_STAR, "'*'") X(TOK_SLASH, "'/'") X(TOK_PERCENT, "'%'") X(TOK_SHL, "'<<'") X(TOK_SHR, "'>>'") \
+	                    X(TOK_BITOR, "'|'") X(TOK_XOR, "'^'") X(TOK_BITNOT, "'~'") X(TOK_DOT, "'.'") X(TOK_ARROW, "'->'") X(TOK_QUESTION, "'?'")             \
+	                        X(TOK_COLON, "':'") X(TOK_EOF, "end of file")
 
 typedef enum {
 #define X(t, s) t,
@@ -360,6 +365,7 @@ typedef struct {
 	minic_ctype_t param_types[MINIC_MAX_PARAMS];
 	int           param_count;
 	int           body;       // token index of the '{' that starts the body, -1 for a prototype
+	int           body_end;   // token index of the matching '}'
 	int           entry;      // bytecode offset, script callers pass converted arguments
 	int           entry_ext;  // bytecode offset that converts the arguments first, for native callers
 	int           slot_count; // registers: parameters, locals and temporaries
@@ -388,7 +394,8 @@ struct minic_ctx_s {
 	int            *code_pos; // Source offset of each code word, for runtime errors
 	int             code_len;
 	int             code_cap;
-	minic_val_t    *statics; // Registers shared by all calls: global variables and constants
+	bool            threaded; // Opcodes in code[] have been patched to computed-goto label offsets
+	minic_val_t    *statics;  // Registers shared by all calls: global variables and constants
 	int             static_count;
 	int             static_cap;
 	minic_func_t   *funcs;
@@ -559,10 +566,27 @@ static minic_ctype_t minic_field_type(minic_ctx_t *ctx, minic_struct_t *def, int
 	X(INIT_ARR, "rrriii") /* d b a kind size align: allocate a elements, b is the count */                 \
 	X(ADDRV, "rri")       /* d a deref: the address of variable a */                                       \
 	X(LD, "rrriiiirii")   /* d [addr] kind|deref<<8 */                                                     \
+	X(LD_FK, "rri")       /* d base byte_off: float load at known in-bounds offset */                      \
+	X(LD_IK, "rri")       /* d base byte_off: int load at known in-bounds offset */                        \
+	X(LD_PF, "rriii")     /* d base byte_off field deref: pointer struct field load */                     \
+	X(LD_F, "rrrii")      /* d base idx add len: float load at base[idx + add] */                          \
+	X(LD_I, "rrrii")      /* d base idx add len: int load at base[idx + add] */                            \
+	X(LD_FM, "rrriii")    /* d base idx mul add len: float load at base[idx * mul + add] */                \
+	X(LD_IM, "rrriii")    /* d base idx mul add len: int load at base[idx * mul + add] */                  \
+	X(ADD_LF, "rrriir")   /* d base idx add len b: base[idx + add] + b */                                  \
+	X(SUB_LF, "rrriir")   /* d base idx add len b: base[idx + add] - b */                                  \
+	X(MUL_FK, "rrir")     /* d base byte_off b: *(float *)(base + byte_off) * b */                         \
+	X(SUB_FK, "rrri")     /* d a base byte_off: a - *(float *)(base + byte_off) */                         \
 	X(LEA, "rrriiiiri")   /* d [addr] */                                                                   \
 	X(BIN, "rrri")        /* d a b op: any binary operator on any values */                                \
 	X(MIX, "rrri")        /* d a b op|a_int<<4|b_int<<5: arithmetic or comparison of a float and an int */ \
 	X(CAST, "rri")        /* d a kind */                                                                   \
+	X(ITOF, "rr")         /* d a: int to float */                                                          \
+	X(FTOI, "rr")         /* d a: float to int */                                                          \
+	X(SQRT_F, "rr")       /* d a: sqrtf(a) */                                                              \
+	X(FLOOR_F, "rr")      /* d a: floorf(a) */                                                             \
+	X(SIN_F, "rr")        /* d a: sinf(a) */                                                               \
+	X(COS_F, "rr")        /* d a: cosf(a) */                                                               \
 	X(NEG, "rr")          /* d a */                                                                        \
 	X(ADD_F, "rrr")       /* d a b: two floats */                                                          \
 	X(SUB_F, "rrr")                                                                                        \
@@ -573,6 +597,11 @@ static minic_ctype_t minic_field_type(minic_ctx_t *ctx, minic_struct_t *def, int
 	X(MUL_I, "rrr")                                                                                        \
 	X(DIV_I, "rrr")                                                                                        \
 	X(MOD_I, "rrr")                                                                                        \
+	X(SHL_I, "rrr")                                                                                        \
+	X(SHR_I, "rrr")                                                                                        \
+	X(BAND_I, "rrr")                                                                                       \
+	X(BOR_I, "rrr")                                                                                        \
+	X(XOR_I, "rrr")                                                                                        \
 	X(LT_F, "rrr")                                                                                         \
 	X(LE_F, "rrr")                                                                                         \
 	X(EQ_F, "rrr")                                                                                         \
@@ -581,10 +610,23 @@ static minic_ctype_t minic_field_type(minic_ctx_t *ctx, minic_struct_t *def, int
 	X(LE_I, "rrr")                                                                                         \
 	X(EQ_I, "rrr")                                                                                         \
 	X(NE_I, "rrr")                                                                                         \
-	X(MADD_F, "rrrr") /* d a b c: a + b * c */                                                             \
+	X(MADD_F, "rrrr")       /* d a b c: a + b * c */                                                       \
+	X(MSUB_F, "rrrr")       /* d a b c: a - b * c */                                                       \
+	X(MMADD_F, "rrrrr")     /* d a b c e: a * b + c * e */                                                 \
+	X(MMSUB_F, "rrrrr")     /* d a b c e: a * b - c * e */                                                 \
+	X(DOT3_F, "rrrrrrr")    /* d a b c e u v: a * b + c * e + u * v */                                     \
+	X(SQRT_DOT3, "rrrrrrr") /* d a b c e u v: sqrtf(a * b + c * e + u * v) */                              \
+	X(MADD_FK, "rrrir")     /* d a base byte_off c: a + *(float *)(base + byte_off) * c */                 \
+	X(MMADD_FK, "rririr")   /* d base o1 c1 o2 c2: base[o1]*c1 + base[o2]*c2 */                            \
+	X(DOT3_FK, "rriririr")  /* d base o1 c1 o2 c2 o3 c3: base[o1]*c1 + base[o2]*c2 + base[o3]*c3 */        \
 	X(MADD_I, "rrrr")                                                                                      \
 	X(STV, "rrii")       /* a b kind size: store b into variable a */                                      \
 	X(ST, "rriiiiririi") /* [addr] b kind size */                                                          \
+	X(ST_FK, "rir")      /* base byte_off b: float store at known in-bounds offset */                      \
+	X(ST_IK, "rir")      /* base byte_off b: int store at known in-bounds offset */                        \
+	X(ST_F, "rriir")     /* base idx add len b: float store at base[idx + add] */                          \
+	X(ST_I, "rriir")     /* base idx add len b: int store at base[idx + add] */                            \
+	X(ST_FM, "rriiir")   /* base idx mul add len b: float store at base[idx * mul + add] */                \
 	X(JMP, "i")          /* target */                                                                      \
 	X(JZ, "ir")          /* target a */                                                                    \
 	X(JNZ, "ir")         /* target a */                                                                    \
@@ -609,6 +651,12 @@ typedef enum {
 	MINIC_OPS
 #undef X
 } minic_op_t;
+
+static const char *const minic_op_operands[] = {
+#define X(name, operands) operands,
+    MINIC_OPS
+#undef X
+};
 
 // Operators of OP_BIN and OP_MIX
 enum {
@@ -934,9 +982,10 @@ static minic_val_t minic_cast(minic_val_t v, minic_type_t kind) {
 
 typedef struct {
 	char          name[MINIC_MAX_NAME];
-	minic_ctype_t type;  // Element type for arrays, MINIC_T_VOID when typed by its first value
-	int           ref;   // Register
-	bool          array; // The register holds the data pointer, the next one the element count
+	minic_ctype_t type;      // Element type for arrays, MINIC_T_VOID when typed by its first value
+	int           ref;       // Register: >= 0 in the frame, ~i in ctx->statics
+	bool          array;     // The register holds the data pointer, the next one the element count
+	int           const_len; // Compile-time array element count, or -1
 } minic_sym_t;
 
 typedef struct {
@@ -950,23 +999,25 @@ typedef struct {
 	int            i;
 	bool           error;
 	minic_sym_t   *locals;
+	int            local_base; // First visible local (raised while inlining a function)
 	int            local_count;
 	minic_sym_t   *globals;
 	int            global_count;
 	minic_func_t  *fn; // Function being compiled
 	bool           in_main;
-	int            depth;      // Block depth, the top level of main() is 1
-	int            locals_end; // Registers from here on hold temporaries
-	int            slot_count; // Next free register
+	int            depth;        // Block depth, the top level of main() is 1
+	int            inline_depth; // Nested inline expansion depth
+	int            locals_end;   // Registers from here on hold temporaries
+	int            slot_count;   // Next free register
 	minic_loop_t  *loop;
 	int            last;  // Offset of the last instruction, -1 when unknown
 	int            prev;  // and of the one before it
 	int            label; // Last jump target, instructions before it are not rewritten
 	int            expr_depth;
 	int            expr_end; // Token after the outermost expression being compiled
-	bool          *konst;    // Which statics are constants
 	int            k0;       // Constant registers: 0, the default index, and INT_MAX, no length
 	int            kmax;
+	bool          *konst; // Marks constant slots in ctx->statics
 } minic_comp_t;
 
 typedef enum {
@@ -989,6 +1040,7 @@ typedef struct {
 	int  len;
 	int  field;
 	bool indexed;
+	bool ptr; // base register is guaranteed to hold a MINIC_T_PTR
 } minic_addr_t;
 
 typedef struct {
@@ -1341,7 +1393,7 @@ static int minic_func_index(minic_ctx_t *ctx, const char *name) {
 }
 
 static minic_sym_t *minic_sym_find(minic_comp_t *c, const char *name) {
-	for (int i = c->local_count - 1; i >= 0; --i) {
+	for (int i = c->local_count - 1; i >= c->local_base; --i) {
 		if (c->locals[i].name[0] == name[0] && strcmp(c->locals[i].name, name) == 0) {
 			return &c->locals[i];
 		}
@@ -1390,9 +1442,10 @@ static minic_sym_t *minic_declare(minic_comp_t *c, const char *name, minic_ctype
 		}
 		c->locals_end = c->slot_count;
 	}
-	sym->name[0] = '\0';
-	sym->type    = type;
-	sym->array   = array;
+	sym->name[0]   = '\0';
+	sym->type      = type;
+	sym->array     = array;
+	sym->const_len = -1;
 	return sym;
 }
 
@@ -1486,6 +1539,52 @@ static bool minic_changed_later(minic_comp_t *c, minic_sym_t *sym) {
 
 static void minic_c_step(minic_comp_t *c, minic_sym_t *sym, int delta);
 
+static void minic_emit_ld(minic_comp_t *c, int d, minic_addr_t a, minic_ctype_t t) {
+	minic_val_t *kl = minic_konst(c, a.len);
+	if (a.ptr && kl != NULL && kl->type == MINIC_T_INT) {
+		if (a.field < 0 && (t.kind == MINIC_T_FLOAT || t.kind == MINIC_T_INT)) {
+			if (a.idx == c->k0 && a.mul == 0 && (unsigned int)a.add < (unsigned int)kl->i && (a.scale == 0 || a.add <= (INT_MAX - a.off) / a.scale)) {
+				minic_emit(c, t.kind == MINIC_T_FLOAT ? OP_LD_FK : OP_LD_IK, 3, d, a.base, a.off + a.add * a.scale);
+				return;
+			}
+			if (a.off == 0 && a.scale == 4) {
+				if (a.mul == 1) {
+					minic_emit(c, t.kind == MINIC_T_FLOAT ? OP_LD_F : OP_LD_I, 5, d, a.base, a.idx, a.add, kl->i);
+					return;
+				}
+				minic_emit(c, t.kind == MINIC_T_FLOAT ? OP_LD_FM : OP_LD_IM, 6, d, a.base, a.idx, a.mul, a.add, kl->i);
+				return;
+			}
+		}
+		else if (a.field >= 0 && t.kind == MINIC_T_PTR && a.idx == c->k0 && a.mul == 0 && a.add == 0) {
+			minic_emit(c, OP_LD_PF, 5, d, a.base, a.off, a.field, minic_load_deref(t));
+			return;
+		}
+	}
+	minic_emit(c, OP_LD, 10, d, MINIC_ADDR_ARGS(a), minic_kd(t));
+}
+
+static void minic_emit_st(minic_comp_t *c, minic_addr_t a, minic_cexpr_t v, minic_ctype_t t) {
+	minic_val_t *kl = minic_konst(c, a.len);
+	if (a.ptr && a.field < 0 && kl != NULL && kl->type == MINIC_T_INT && minic_typed(v) == t.kind && (t.kind == MINIC_T_FLOAT || t.kind == MINIC_T_INT)) {
+		if (a.idx == c->k0 && a.mul == 0 && (unsigned int)a.add < (unsigned int)kl->i && (a.scale == 0 || a.add <= (INT_MAX - a.off) / a.scale)) {
+			minic_emit(c, t.kind == MINIC_T_FLOAT ? OP_ST_FK : OP_ST_IK, 3, a.base, a.off + a.add * a.scale, v.reg);
+			return;
+		}
+		if (a.off == 0 && a.scale == 4) {
+			if (a.mul == 1) {
+				minic_emit(c, t.kind == MINIC_T_FLOAT ? OP_ST_F : OP_ST_I, 5, a.base, a.idx, a.add, kl->i, v.reg);
+				return;
+			}
+			if (t.kind == MINIC_T_FLOAT) {
+				minic_emit(c, OP_ST_FM, 6, a.base, a.idx, a.mul, a.add, kl->i, v.reg);
+				return;
+			}
+		}
+	}
+	minic_emit(c, OP_ST, 11, MINIC_ADDR_ARGS(a), v.reg, t.kind, t.size);
+}
+
 // Turn an expression into a value in a register
 static minic_cexpr_t minic_c_load(minic_comp_t *c, minic_cexpr_t e) {
 	int d;
@@ -1499,7 +1598,7 @@ static minic_cexpr_t minic_c_load(minic_comp_t *c, minic_cexpr_t e) {
 		break;
 	case MINIC_E_MEM:
 		d = minic_addr_dest(c, e.addr);
-		minic_emit(c, OP_LD, 10, d, MINIC_ADDR_ARGS(e.addr), minic_kd(e.type));
+		minic_emit_ld(c, d, e.addr, e.type);
 		e.reg = d;
 		break;
 	case MINIC_E_ADDR:
@@ -1547,7 +1646,7 @@ static minic_cexpr_t minic_c_update(minic_comp_t *c, minic_cexpr_t target, int o
 	minic_cexpr_t old = minic_expr(MINIC_E_VALUE, t, target.reg);
 	if (target.mode == MINIC_E_MEM) {
 		old.reg = minic_temp(c); // The address stays for the store
-		minic_emit(c, OP_LD, 10, old.reg, MINIC_ADDR_ARGS(target.addr), minic_kd(t));
+		minic_emit_ld(c, old.reg, target.addr, t);
 	}
 	else if (post) {
 		old.reg = minic_temp(c);
@@ -1563,7 +1662,7 @@ static minic_cexpr_t minic_c_update(minic_comp_t *c, minic_cexpr_t target, int o
 		r.type = t; // Keep the pointee type
 	}
 	if (target.mode == MINIC_E_MEM) {
-		minic_emit(c, OP_ST, 11, MINIC_ADDR_ARGS(target.addr), r.reg, t.kind, t.size);
+		minic_emit_st(c, target.addr, r, t);
 	}
 	else {
 		minic_cexpr_t stored = minic_c_store_var(c, target.sym, r);
@@ -1605,16 +1704,164 @@ static void minic_c_init(minic_comp_t *c, minic_sym_t *sym, minic_cexpr_t *v) {
 	else if (v != NULL && minic_typed(*v) == type.kind) {
 		minic_move(c, sym->ref, v->reg);
 	}
+	else if (v == NULL && (type.kind == MINIC_T_FLOAT || type.kind == MINIC_T_INT)) {
+		minic_emit(c, OP_MOV, 2, sym->ref, type.kind == MINIC_T_FLOAT ? minic_const(c, minic_val_float(0.0f)) : c->k0);
+	}
 	else {
 		minic_emit(c, OP_INIT, 4, sym->ref, v != NULL ? v->reg : c->k0, type.kind, minic_load_deref(type));
 	}
 }
 
+// Whether fn is a single-return expression function '{ return expr; }' safe to inline at call sites
+static bool minic_can_inline(minic_comp_t *c, minic_func_t *fn) {
+	if (fn == NULL || fn->body < 0 || c->inline_depth >= 4 || c->local_count + fn->param_count > MINIC_MAX_VARS) {
+		return false;
+	}
+	if (fn->ret_type.kind == MINIC_T_VOID || fn->ret_type.kind == MINIC_T_EMBED || fn->ret_type.kind == MINIC_T_PTR) {
+		return false;
+	}
+	for (int k = 0; k < fn->param_count; ++k) {
+		if (fn->param_types[k].kind == MINIC_T_EMBED) {
+			return false;
+		}
+	}
+	if (fn->body_end < fn->body + 4 || c->toks[fn->body].type != TOK_LBRACE || c->toks[fn->body + 1].type != TOK_RETURN ||
+	    c->toks[fn->body_end - 1].type != TOK_SEMICOLON || c->toks[fn->body_end].type != TOK_RBRACE) {
+		return false;
+	}
+	int pdepth = 0;
+	for (int j = fn->body + 2; j < fn->body_end - 1; ++j) {
+		minic_tok_type_t t = c->toks[j].type;
+		if (t == TOK_LPAREN || t == TOK_LBRACKET) {
+			pdepth++;
+		}
+		else if (t == TOK_RPAREN || t == TOK_RBRACKET) {
+			pdepth--;
+		}
+		if (t == TOK_SEMICOLON || t == TOK_LBRACE || t == TOK_RBRACE || t == TOK_ASSIGN || (t >= TOK_PLUS_ASSIGN && t <= TOK_XOR_ASSIGN) || t == TOK_INC ||
+		    t == TOK_DEC || t == TOK_AMP || (pdepth == 0 && t == TOK_COMMA)) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static minic_cexpr_t minic_c_call(minic_comp_t *c, minic_cexpr_t f) {
 	minic_next(c); // Consume '('
-	minic_func_t *fn   = f.fn >= 0 ? &c->ctx->funcs[f.fn] : NULL;
-	int           base = c->slot_count; // Arguments go to consecutive registers, the callee's first ones
-	int           argc = 0;
+	minic_func_t *fn = f.fn >= 0 ? &c->ctx->funcs[f.fn] : NULL;
+	if (minic_can_inline(c, fn)) {
+		int saved_slot = c->slot_count;
+		int arg_regs[MINIC_MAX_PARAMS];
+		int argc = 0;
+		while (minic_cur(c) != TOK_RPAREN && minic_cur(c) != TOK_EOF && !c->error) {
+			minic_cexpr_t v = minic_c_value(c);
+			if (argc < fn->param_count) {
+				minic_ctype_t p = fn->param_types[argc];
+				if (minic_typed(v) != p.kind && !(p.kind == MINIC_T_PTR && v.type.kind == MINIC_T_PTR && !v.loose)) {
+					int t = minic_dest(c, v.reg, v.reg);
+					minic_emit(c, OP_INIT, 4, t, v.reg, p.kind, minic_load_deref(p));
+					v.reg = t;
+				}
+				else if (v.reg < 0 && !c->konst[~v.reg]) {
+					int t = minic_temp(c); // Snapshot mutable global before body may call functions
+					minic_emit(c, OP_MOV, 2, t, v.reg);
+					v.reg = t;
+				}
+				arg_regs[argc] = v.reg;
+			}
+			argc++;
+			if (minic_cur(c) == TOK_COMMA) {
+				minic_next(c);
+			}
+			else if (minic_cur(c) != TOK_RPAREN) {
+				minic_error(c, "expected ',' or ')' in call to '%s'", f.name);
+			}
+		}
+		minic_expect(c, TOK_RPAREN);
+		if (argc != fn->param_count) {
+			minic_error(c, "'%s' expects %d arguments, got %d", fn->name, fn->param_count, argc);
+		}
+		if (c->error) {
+			minic_free(c, saved_slot);
+			return minic_expr(MINIC_E_VALUE, fn->ret_type, c->k0);
+		}
+		int saved_i          = c->i;
+		int saved_local_base = c->local_base;
+		int saved_local_cnt  = c->local_count;
+		int saved_locals_end = c->locals_end;
+		int saved_expr_depth = c->expr_depth;
+		int saved_expr_end   = c->expr_end;
+		c->local_base        = c->local_count;
+		c->locals_end        = c->slot_count; // Protect argument temp slots during body
+		c->expr_depth        = 0;
+		c->inline_depth++;
+		for (int k = 0; k < fn->param_count; ++k) {
+			minic_sym_t *sym = &c->locals[c->local_count++];
+			memset(sym, 0, sizeof(*sym));
+			minic_name(sym, fn->params[k]);
+			sym->type      = fn->param_types[k];
+			sym->ref       = arg_regs[k];
+			sym->const_len = -1;
+		}
+		c->i              = fn->body + 2;
+		minic_cexpr_t res = minic_c_value(c);
+		if (!c->error && minic_typed(res) != fn->ret_type.kind) {
+			int t = minic_dest(c, res.reg, res.reg);
+			minic_emit(c, OP_CAST, 3, t, res.reg, fn->ret_type.kind);
+			res.reg   = t;
+			res.type  = fn->ret_type;
+			res.loose = false;
+		}
+		if (res.reg >= saved_slot) {
+			minic_move(c, saved_slot, res.reg);
+			res.reg = saved_slot;
+		}
+		c->inline_depth--;
+		c->i           = saved_i;
+		c->local_base  = saved_local_base;
+		c->local_count = saved_local_cnt;
+		c->locals_end  = saved_locals_end;
+		c->expr_depth  = saved_expr_depth;
+		c->expr_end    = saved_expr_end;
+		c->slot_count  = res.reg == saved_slot ? saved_slot + 1 : saved_slot;
+		if (c->slot_count > c->fn->slot_count) {
+			c->fn->slot_count = c->slot_count;
+		}
+		res.type  = fn->ret_type;
+		res.loose = false;
+		return res;
+	}
+	if (fn == NULL && f.ext != NULL && strcmp(f.ext->sig, "f(f)") == 0) {
+		int math_op = strcmp(f.name, "sqrt") == 0 || strcmp(f.name, "sqrtf") == 0     ? OP_SQRT_F
+		              : strcmp(f.name, "floor") == 0 || strcmp(f.name, "floorf") == 0 ? OP_FLOOR_F
+		              : strcmp(f.name, "sin") == 0 || strcmp(f.name, "sinf") == 0     ? OP_SIN_F
+		              : strcmp(f.name, "cos") == 0 || strcmp(f.name, "cosf") == 0     ? OP_COS_F
+		                                                                              : -1;
+		if (math_op >= 0) {
+			minic_cexpr_t v = minic_c_value(c);
+			minic_expect(c, TOK_RPAREN);
+			if (!c->error) {
+				if (minic_typed(v) != MINIC_T_FLOAT) {
+					int t = minic_dest(c, v.reg, v.reg);
+					minic_emit(c, minic_typed(v) == MINIC_T_INT ? OP_ITOF : OP_CAST, minic_typed(v) == MINIC_T_INT ? 2 : 3, t, v.reg, MINIC_T_FLOAT);
+					v.reg = t;
+				}
+				if (math_op == OP_SQRT_F) {
+					int p = minic_last(c, OP_DOT3_F, OP_DOT3_F);
+					if (p >= 0 && c->ctx->code[p + 1] == v.reg && minic_is_temp(c, v.reg)) {
+						c->ctx->code[p] = OP_SQRT_DOT3;
+						return minic_expr(MINIC_E_VALUE, minic_scalar_type(MINIC_T_FLOAT), v.reg);
+					}
+				}
+				int d = minic_dest(c, v.reg, v.reg);
+				minic_emit(c, math_op, 2, d, v.reg);
+				return minic_expr(MINIC_E_VALUE, minic_scalar_type(MINIC_T_FLOAT), d);
+			}
+			return minic_expr(MINIC_E_VALUE, minic_scalar_type(MINIC_T_FLOAT), c->k0);
+		}
+	}
+	int base = c->slot_count; // Arguments go to consecutive registers, the callee's first ones
+	int argc = 0;
 	while (minic_cur(c) != TOK_RPAREN && minic_cur(c) != TOK_EOF && !c->error) {
 		int           slot = base + argc;
 		minic_cexpr_t v    = minic_c_value(c);
@@ -1684,7 +1931,7 @@ static minic_cexpr_t minic_c_sizeof(minic_comp_t *c) {
 		minic_expect(c, TOK_IDENT);
 		r.reg = minic_kint(c, sym != NULL ? sym->type.size : 0);
 		if (sym != NULL && sym->array) {
-			int count = sym->ref >= 0 ? sym->ref + 1 : sym->ref - 1;
+			int count = sym->ref + (sym->ref < 0 ? -1 : 1);
 			int d     = minic_temp(c);
 			minic_emit(c, OP_MUL_I, 3, d, count, r.reg);
 			r.reg = d;
@@ -1745,8 +1992,9 @@ static minic_cexpr_t minic_c_primary(minic_comp_t *c) {
 		minic_type_t kind;
 		const void  *host = minic_global_ptr(name, &kind);
 		if (host != NULL && next != TOK_INC && next != TOK_DEC && (next < TOK_PLUS_ASSIGN || next > TOK_XOR_ASSIGN)) {
-			r      = minic_expr(MINIC_E_MEM, minic_scalar_type(kind), 0);
-			r.addr = minic_addr_at(c, minic_const(c, minic_val_ptr((void *)host)));
+			r          = minic_expr(MINIC_E_MEM, minic_scalar_type(kind), 0);
+			r.addr     = minic_addr_at(c, minic_const(c, minic_val_ptr((void *)host)));
+			r.addr.ptr = true;
 			return minic_c_load(c, r); // A value, not assignable
 		}
 		minic_error(c, "unknown identifier '%s'", name);
@@ -1761,9 +2009,20 @@ static minic_cexpr_t minic_c_primary(minic_comp_t *c) {
 			minic_cexpr_t r = minic_expr(MINIC_E_VALUE, type, v.reg);
 			r.loose         = v.loose;
 			if (type.pointer || (type.def == NULL && v.type.kind != type.kind)) {
-				r.reg = minic_dest(c, v.reg, v.reg);
-				minic_emit(c, OP_CAST, 3, r.reg, v.reg, type.pointer ? MINIC_T_PTR : type.kind);
-				r.loose = type.pointer && v.loose;
+				r.reg           = minic_dest(c, v.reg, v.reg);
+				minic_type_t vt = minic_typed(v);
+				if (!type.pointer && type.kind == MINIC_T_FLOAT && vt == MINIC_T_INT) {
+					minic_emit(c, OP_ITOF, 2, r.reg, v.reg);
+					r.loose = false;
+				}
+				else if (!type.pointer && type.kind == MINIC_T_INT && vt == MINIC_T_FLOAT) {
+					minic_emit(c, OP_FTOI, 2, r.reg, v.reg);
+					r.loose = false;
+				}
+				else {
+					minic_emit(c, OP_CAST, 3, r.reg, v.reg, type.pointer ? MINIC_T_PTR : type.kind);
+					r.loose = type.pointer && v.loose;
+				}
 			}
 			return r;
 		}
@@ -1792,7 +2051,9 @@ static minic_cexpr_t minic_c_field(minic_comp_t *c, minic_cexpr_t owner, const c
 		a = owner.addr; // The struct is at that address
 	}
 	else {
-		a = minic_addr_at(c, minic_c_load(c, owner).reg);
+		owner = minic_c_load(c, owner);
+		a     = minic_addr_at(c, owner.reg);
+		a.ptr = !owner.loose && (owner.type.kind == MINIC_T_PTR || owner.type.kind == MINIC_T_EMBED);
 	}
 	a.off += def->offsets[idx];
 	if (a.field < 0) {
@@ -1847,7 +2108,8 @@ static minic_cexpr_t minic_c_index(minic_comp_t *c, minic_cexpr_t owner) {
 	if (owner.mode == MINIC_E_VAR && owner.sym->array) {
 		element = owner.sym->type;
 		a       = minic_addr_at(c, owner.sym->ref);
-		a.len   = owner.sym->ref >= 0 ? owner.sym->ref + 1 : owner.sym->ref - 1;
+		a.ptr   = true;
+		a.len   = owner.sym->const_len >= 0 ? minic_kint(c, owner.sym->const_len) : owner.sym->ref + (owner.sym->ref < 0 ? -1 : 1);
 	}
 	else if (owner.mode == MINIC_E_MEM && owner.buf_delta != 0) {
 		a              = minic_addr_at(c, minic_temp(c));
@@ -1863,6 +2125,7 @@ static minic_cexpr_t minic_c_index(minic_comp_t *c, minic_cexpr_t owner) {
 	else {
 		owner = minic_c_load(c, owner);
 		a     = minic_addr_at(c, owner.reg);
+		a.ptr = !owner.loose && owner.type.kind == MINIC_T_PTR;
 	}
 	if (owner.length >= 0) {
 		a.len = minic_kint(c, owner.length);
@@ -1878,6 +2141,12 @@ static minic_cexpr_t minic_c_index(minic_comp_t *c, minic_cexpr_t owner) {
 	}
 	else {
 		minic_fold_index(c, &a);
+		minic_val_t *ki = minic_konst(c, a.idx);
+		if (ki != NULL && ki->type == MINIC_T_INT) {
+			a.add = (int)((unsigned int)ki->i * (unsigned int)a.mul + (unsigned int)a.add);
+			a.idx = c->k0;
+			a.mul = 0;
+		}
 	}
 	minic_cexpr_t r = minic_expr(MINIC_E_MEM, element, 0);
 	r.addr          = a;
@@ -1966,8 +2235,9 @@ static minic_cexpr_t minic_c_unary(minic_comp_t *c) {
 	}
 	case TOK_STAR:
 		if (r.mode != MINIC_E_ADDR) {
-			r      = minic_c_load(c, r);
-			r.addr = minic_addr_at(c, r.reg);
+			r          = minic_c_load(c, r);
+			r.addr     = minic_addr_at(c, r.reg);
+			r.addr.ptr = !r.loose && r.type.kind == MINIC_T_PTR;
 		}
 		r.mode = MINIC_E_MEM;
 		r.type = minic_element_type(r.type);
@@ -2073,7 +2343,8 @@ static void minic_float_literal(minic_comp_t *c, minic_cexpr_t *e, minic_type_t 
 // The typed instruction of a binary operator on two floats or two ints, or -1
 static int minic_typed_op(int o, minic_type_t t) {
 	static const int f[] = {OP_ADD_F, OP_SUB_F, OP_MUL_F, OP_DIV_F, -1, -1, -1, -1, -1, -1, OP_EQ_F, OP_NE_F, OP_LT_F, OP_LT_F, OP_LE_F, OP_LE_F};
-	static const int i[] = {OP_ADD_I, OP_SUB_I, OP_MUL_I, OP_DIV_I, OP_MOD_I, -1, -1, -1, -1, -1, OP_EQ_I, OP_NE_I, OP_LT_I, OP_LT_I, OP_LE_I, OP_LE_I};
+	static const int i[] = {OP_ADD_I, OP_SUB_I, OP_MUL_I, OP_DIV_I, OP_MOD_I, OP_SHL_I, OP_SHR_I, OP_BAND_I,
+	                        OP_BOR_I, OP_XOR_I, OP_EQ_I,  OP_NE_I,  OP_LT_I,  OP_LT_I,  OP_LE_I,  OP_LE_I};
 	return t == MINIC_T_FLOAT ? f[o] : t == MINIC_T_INT ? i[o] : -1;
 }
 
@@ -2084,9 +2355,17 @@ static minic_cexpr_t minic_c_binop(minic_comp_t *c, int o, minic_cexpr_t a, mini
 	minic_type_t  t = minic_typed(a);
 	minic_cexpr_t r = minic_expr(MINIC_E_VALUE, o <= BIN_MOD ? minic_arith_type(a.type, b.type) : minic_scalar_type(MINIC_T_INT), 0);
 	r.loose         = o <= BIN_MOD && (a.loose || b.loose);
-	int op          = t == minic_typed(b) ? minic_typed_op(o, t) : -1;
-	int x           = o == BIN_GT || o == BIN_GE ? b.reg : a.reg; // 'a > b' is 'b < a'
-	int y           = o == BIN_GT || o == BIN_GE ? a.reg : b.reg;
+	minic_val_t *ka = a.konst ? minic_konst(c, a.reg) : NULL;
+	minic_val_t *kb = b.konst ? minic_konst(c, b.reg) : NULL;
+	if (dest < 0 && ka != NULL && kb != NULL) {
+		r.reg   = minic_const(c, minic_binop(o, *ka, *kb));
+		r.konst = true;
+		r.loose = false;
+		return r;
+	}
+	int op = t == minic_typed(b) ? minic_typed_op(o, t) : -1;
+	int x  = o == BIN_GT || o == BIN_GE ? b.reg : a.reg; // 'a > b' is 'b < a'
+	int y  = o == BIN_GT || o == BIN_GE ? a.reg : b.reg;
 	if (op < 0) {
 		minic_type_t tb  = minic_typed(b);
 		bool         mix = t != tb && t != MINIC_T_VOID && tb != MINIC_T_VOID && o != BIN_MOD && (o <= BIN_DIV || o >= BIN_EQ);
@@ -2095,15 +2374,98 @@ static minic_cexpr_t minic_c_binop(minic_comp_t *c, int o, minic_cexpr_t a, mini
 		return r;
 	}
 	int *code = c->ctx->code;
-	int  p    = op == OP_ADD_F || op == OP_ADD_I ? minic_last(c, op + 2, op + 2) : -1; // MUL_F or MUL_I, the product in 'a + x * y'
-	if (dest < 0 && p >= 0 && (code[p + 1] == x || code[p + 1] == y) && x != y && minic_is_temp(c, code[p + 1])) {
-		int other = code[p + 1] == x ? y : x;
-		int m1    = code[p + 2];
-		int m2    = code[p + 3];
-		minic_unemit(c);
-		r.reg = minic_dest(c, a.reg, b.reg);
-		minic_emit(c, op == OP_ADD_F ? OP_MADD_F : OP_MADD_I, 4, r.reg, other, m1, m2);
-		return r;
+	int  p    = minic_last(c, OP_MOV, OP_MADD_I);
+	if (dest < 0 && p >= 0 && x != y && minic_is_temp(c, code[p + 1])) {
+		int pop = code[p];
+		int pr  = code[p + 1];
+		if (op == OP_MUL_F && pop == OP_LD_FK && (pr == x || pr == y)) {
+			int base = code[p + 2], off = code[p + 3], other = pr == x ? y : x;
+			minic_unemit(c);
+			r.reg = minic_dest(c, a.reg, b.reg);
+			minic_emit(c, OP_MUL_FK, 4, r.reg, base, off, other);
+			return r;
+		}
+		if (op == OP_ADD_F && pop == OP_MUL_FK && (pr == x || pr == y)) {
+			int base = code[p + 2], off = code[p + 3], mult = code[p + 4], other = pr == x ? y : x;
+			int q = c->prev;
+			if (q >= c->label && q >= 0 && minic_is_temp(c, other) && code[q + 1] == other && other != base && other != mult) {
+				int qop = code[q];
+				if (qop == OP_MUL_FK && q + 5 == p && code[q + 2] == base && !minic_is_temp(c, base) && !minic_is_temp(c, code[q + 4])) {
+					int o1 = code[q + 3], c1 = code[q + 4];
+					minic_unemit(c);
+					minic_unemit(c);
+					r.reg = minic_dest(c, a.reg, b.reg);
+					minic_emit(c, OP_MMADD_FK, 6, r.reg, base, o1, c1, off, mult);
+					return r;
+				}
+				if (qop == OP_MMADD_FK && q + 7 == p && code[q + 2] == base && !minic_is_temp(c, base) && !minic_is_temp(c, code[q + 4]) &&
+				    !minic_is_temp(c, code[q + 6])) {
+					int o1 = code[q + 3], c1 = code[q + 4], o2 = code[q + 5], c2 = code[q + 6];
+					minic_unemit(c);
+					minic_unemit(c);
+					r.reg = minic_dest(c, a.reg, b.reg);
+					minic_emit(c, OP_DOT3_FK, 8, r.reg, base, o1, c1, o2, c2, off, mult);
+					return r;
+				}
+			}
+			minic_unemit(c);
+			r.reg = minic_dest(c, a.reg, b.reg);
+			minic_emit(c, OP_MADD_FK, 5, r.reg, other, base, off, mult);
+			return r;
+		}
+		if (op == OP_ADD_F && pop == OP_LD_F && (pr == x || pr == y)) {
+			int b0 = code[p + 2], b1 = code[p + 3], b2 = code[p + 4], b3 = code[p + 5], other = pr == x ? y : x;
+			minic_unemit(c);
+			r.reg = minic_dest(c, a.reg, b.reg);
+			minic_emit(c, OP_ADD_LF, 6, r.reg, b0, b1, b2, b3, other);
+			return r;
+		}
+		if (op == OP_SUB_F && pop == OP_LD_F && pr == x) {
+			int b0 = code[p + 2], b1 = code[p + 3], b2 = code[p + 4], b3 = code[p + 5];
+			minic_unemit(c);
+			r.reg = minic_dest(c, a.reg, b.reg);
+			minic_emit(c, OP_SUB_LF, 6, r.reg, b0, b1, b2, b3, y);
+			return r;
+		}
+		if (op == OP_SUB_F && pop == OP_LD_FK && pr == y) {
+			int base = code[p + 2], off = code[p + 3];
+			minic_unemit(c);
+			r.reg = minic_dest(c, a.reg, b.reg);
+			minic_emit(c, OP_SUB_FK, 4, r.reg, x, base, off);
+			return r;
+		}
+		if ((op == OP_ADD_F && pop == OP_MUL_F && (pr == x || pr == y)) || (op == OP_SUB_F && pop == OP_MUL_F && pr == y) ||
+		    (op == OP_ADD_I && pop == OP_MUL_I && (pr == x || pr == y))) {
+			int other = pr == x ? y : x;
+			int m1    = code[p + 2];
+			int m2    = code[p + 3];
+			int q     = c->prev;
+			if ((op == OP_ADD_F || op == OP_SUB_F) && q >= c->label && q >= 0 && minic_is_temp(c, other) && code[q + 1] == other && other != m1 &&
+			    other != m2) {
+				int qop = code[q];
+				if (qop == OP_MUL_F && q + 4 == p && !minic_is_temp(c, code[q + 2]) && !minic_is_temp(c, code[q + 3])) {
+					int a1 = code[q + 2], a2 = code[q + 3];
+					minic_unemit(c);
+					minic_unemit(c);
+					r.reg = minic_dest(c, a.reg, b.reg);
+					minic_emit(c, op == OP_ADD_F ? OP_MMADD_F : OP_MMSUB_F, 5, r.reg, a1, a2, m1, m2);
+					return r;
+				}
+				if (op == OP_ADD_F && qop == OP_MMADD_F && q + 6 == p && !minic_is_temp(c, code[q + 2]) && !minic_is_temp(c, code[q + 3]) &&
+				    !minic_is_temp(c, code[q + 4]) && !minic_is_temp(c, code[q + 5])) {
+					int a1 = code[q + 2], a2 = code[q + 3], b1 = code[q + 4], b2 = code[q + 5];
+					minic_unemit(c);
+					minic_unemit(c);
+					r.reg = minic_dest(c, a.reg, b.reg);
+					minic_emit(c, OP_DOT3_F, 7, r.reg, a1, a2, b1, b2, m1, m2);
+					return r;
+				}
+			}
+			minic_unemit(c);
+			r.reg = minic_dest(c, a.reg, b.reg);
+			minic_emit(c, op == OP_SUB_F ? OP_MSUB_F : (op == OP_ADD_F ? OP_MADD_F : OP_MADD_I), 4, r.reg, other, m1, m2);
+			return r;
+		}
 	}
 	r.reg = dest >= 0 ? dest : minic_dest(c, a.reg, b.reg);
 	minic_emit(c, op, 3, r.reg, x, y);
@@ -2231,7 +2593,7 @@ static minic_cexpr_t minic_c_assign_to(minic_comp_t *c) {
 		if (var) {
 			return minic_c_store_var(c, target.sym, v);
 		}
-		minic_emit(c, OP_ST, 11, MINIC_ADDR_ARGS(target.addr), v.reg, t.kind, t.size);
+		minic_emit_st(c, target.addr, v, t);
 		return v;
 	}
 	int           o = minic_binops[op].op;
@@ -2316,13 +2678,19 @@ static void minic_c_decl(minic_comp_t *c, minic_ctype_t type) {
 				return;
 			}
 			minic_name(sym, name);
-			minic_emit(c, OP_INIT_ARR, 6, sym->ref, sym->ref >= 0 ? sym->ref + 1 : sym->ref - 1, count, type.kind, type.size, type.alignment);
+			minic_val_t *kc = minic_konst(c, count);
+			if (kc != NULL && kc->type == MINIC_T_INT && kc->i >= 0) {
+				sym->const_len = kc->i;
+			}
+			int len_reg = sym->ref + (sym->ref < 0 ? -1 : 1);
+			minic_emit(c, OP_INIT_ARR, 6, sym->ref, len_reg, count, type.kind, type.size, type.alignment);
 			minic_free(c, c->locals_end);
 			if (listed) {
 				minic_next(c); // Consume '='
 				minic_next(c); // Consume '{'
 				minic_addr_t a = minic_addr_at(c, sym->ref);
-				a.len          = sym->ref >= 0 ? sym->ref + 1 : sym->ref - 1;
+				a.ptr          = true;
+				a.len          = len_reg;
 				a.scale        = type.size;
 				for (int i = 0; minic_cur(c) != TOK_RBRACE && !c->error; ++i) {
 					a.add = i;
@@ -2561,6 +2929,8 @@ static void minic_c_function(minic_comp_t *c, minic_func_t *fn) {
 	c->locals_end  = 0;
 	c->slot_count  = 0;
 	c->loop        = NULL;
+	c->k0          = minic_kint(c, 0);
+	c->kmax        = minic_kint(c, INT_MAX);
 	c->i           = fn->body;
 	fn->entry_ext  = minic_label(c);
 	// Arguments arrive in the first registers, native callers pass them unconverted
@@ -2927,6 +3297,7 @@ static void minic_scan_top_level(minic_comp_t *c, bool globals) {
 		if (fn.body >= 0) {
 			minic_next(c);
 			minic_skip_to(c, TOK_RBRACE);
+			fn.body_end = c->i;
 		}
 		else {
 			minic_skip_to(c, TOK_SEMICOLON);
@@ -2951,6 +3322,20 @@ static void minic_scan_top_level(minic_comp_t *c, bool globals) {
 	}
 }
 
+static void minic_patch_regs(minic_ctx_t *ctx) {
+	int sc = ctx->static_count;
+	for (int pc = 0; pc < ctx->code_len;) {
+		const char *ops = minic_op_operands[ctx->code[pc]];
+		for (int k = 0; ops[k] != '\0'; ++k) {
+			if (ops[k] == 'r') {
+				int r                 = ctx->code[pc + 1 + k];
+				ctx->code[pc + 1 + k] = (r < 0 ? (~r - sc) : r) * (int)sizeof(minic_val_t);
+			}
+		}
+		pc += 1 + (int)strlen(ops);
+	}
+}
+
 static bool minic_compile(minic_ctx_t *ctx) {
 	minic_comp_t c = {0};
 	c.ctx          = ctx;
@@ -2960,8 +3345,6 @@ static bool minic_compile(minic_ctx_t *ctx) {
 	minic_emit_word(&c, OP_HALT); // Offset 0 terminates the jump patch chains
 	c.locals  = malloc(MINIC_MAX_VARS * sizeof(minic_sym_t));
 	c.globals = malloc(MINIC_MAX_GLOBAL_VARS * sizeof(minic_sym_t));
-	c.k0      = minic_kint(&c, 0);
-	c.kmax    = minic_kint(&c, INT_MAX);
 
 	// Seed with globally pre-registered struct definitions
 	for (int i = 0; i < minic_struct_count && ctx->struct_count < MINIC_MAX_STRUCTS; ++i) {
@@ -2981,6 +3364,8 @@ static bool minic_compile(minic_ctx_t *ctx) {
 	ctx->init.entry     = minic_label(&c);
 	ctx->init.entry_ext = ctx->init.entry;
 	c.fn                = &ctx->init;
+	c.k0                = minic_kint(&c, 0);
+	c.kmax              = minic_kint(&c, INT_MAX);
 	if (!c.error) {
 		minic_scan_top_level(&c, true);
 	}
@@ -2995,22 +3380,8 @@ static bool minic_compile(minic_ctx_t *ctx) {
 		}
 	}
 
-	// Registers to byte offsets, statics in reverse: the instructions select the frame or the statics by the sign
-	static const char *operands[] = {
-#define X(name, operands) operands,
-	    MINIC_OPS
-#undef X
-	};
-	for (int pc = 0; pc < ctx->code_len; pc += 1 + (int)strlen(operands[ctx->code[pc]])) {
-		for (int k = 0; operands[ctx->code[pc]][k] != '\0'; ++k) {
-			ctx->code[pc + 1 + k] *= operands[ctx->code[pc]][k] == 'r' ? (int)sizeof(minic_val_t) : 1;
-		}
-	}
-	for (int i = 0; i < ctx->static_count / 2; ++i) {
-		minic_val_t v                           = ctx->statics[i];
-		ctx->statics[i]                         = ctx->statics[ctx->static_count - 1 - i];
-		ctx->statics[ctx->static_count - 1 - i] = v;
-	}
+	// Map statics (~i -> (i - static_count) * sizeof, < 0) and locals (r -> r * sizeof, >= 0) to byte offsets
+	minic_patch_regs(ctx);
 	free(c.toks);
 	free(c.locals);
 	free(c.globals);
@@ -3042,8 +3413,8 @@ static void minic_runtime_error(minic_ctx_t *ctx, int pc, const char *fmt, ...) 
 static bool minic_run(minic_ctx_t *ctx, minic_func_t *fn, minic_val_t *args, int argc, minic_val_t *ret) {
 	minic_val_t *base       = ctx->sp;
 	int          base_depth = ctx->depth;
-	minic_val_t *st         = ctx->statics + ctx->static_count;
 	const int   *code       = ctx->code;
+	minic_val_t *st_end     = ctx->statics + ctx->static_count;
 	*ret                    = minic_val_int(0);
 	if (base + fn->slot_count > ctx->stack_end || ctx->depth >= MINIC_MAX_FRAMES) {
 		minic_runtime_error(ctx, fn->entry, "out of script memory calling '%s', recursion too deep", fn->name);
@@ -3057,7 +3428,7 @@ static bool minic_run(minic_ctx_t *ctx, minic_func_t *fn, minic_val_t *args, int
 	ctx->frames[ctx->depth++] = (minic_frame_t){NULL, NULL, NULL};
 	const int *ip             = code + fn->entry_ext;
 
-#define REG(r) ((minic_val_t *)((r) >= 0 ? (char *)fp + (r) : (char *)st + (r)))
+#define REG(r) ((minic_val_t *)((char *)((r) < 0 ? st_end : fp) + (r)))
 #define MINIC_FAIL(...)                                          \
 	do {                                                         \
 		minic_runtime_error(ctx, (int)(ip - code), __VA_ARGS__); \
@@ -3081,14 +3452,26 @@ static bool minic_run(minic_ctx_t *ctx, minic_func_t *fn, minic_val_t *args, int
 		}                                                                                                                 \
 	}
 // Typed instructions, x and y are the operands in EXPR
-#define MINIC_TYPED(NAME, T, M, MAKE, EXPR) \
-	case OP_##NAME:                         \
-		L_##NAME : {                        \
-			T x         = REG(ip[2])->M;    \
-			T y         = REG(ip[3])->M;    \
-			*REG(ip[1]) = MAKE(EXPR);       \
-			ip += 4;                        \
-			MINIC_NEXT;                     \
+#define SET_F(r, v)                      \
+	do {                                 \
+		minic_val_t *_d = REG(r);        \
+		_d->type        = MINIC_T_FLOAT; \
+		_d->f           = (v);           \
+	} while (0)
+#define SET_I(r, v)                    \
+	do {                               \
+		minic_val_t *_d = REG(r);      \
+		_d->type        = MINIC_T_INT; \
+		_d->i           = (v);         \
+	} while (0)
+#define MINIC_TYPED(NAME, T, M, SET, EXPR) \
+	case OP_##NAME:                        \
+		L_##NAME : {                       \
+			T x = REG(ip[2])->M;           \
+			T y = REG(ip[3])->M;           \
+			SET(ip[1], EXPR);              \
+			ip += 4;                       \
+			MINIC_NEXT;                    \
 		}
 #define MINIC_JUMP(NAME, T, M, EXPR)              \
 	case OP_##NAME:                               \
@@ -3100,13 +3483,21 @@ static bool minic_run(minic_ctx_t *ctx, minic_func_t *fn, minic_val_t *args, int
 		}
 #define MINIC_WRAP(OP) (int)((unsigned int)x OP(unsigned int) y)
 #ifdef MINIC_COMPUTED_GOTO
-	// Each instruction jumps straight to the next one through a table of label addresses
+	// Each instruction jumps straight to the next one via a 32-bit offset from L_HALT stored in code[]
 	static const void *labels[] = {
 #define X(name, operands) &&L_##name,
 	    MINIC_OPS
 #undef X
 	};
-#define MINIC_NEXT goto *labels[*ip]
+	if (!ctx->threaded) {
+		for (int pc = 0; pc < ctx->code_len;) {
+			int op        = ctx->code[pc];
+			ctx->code[pc] = (int)((const char *)labels[op] - (const char *) && L_HALT);
+			pc += 1 + (int)strlen(minic_op_operands[op]);
+		}
+		ctx->threaded = true;
+	}
+#define MINIC_NEXT goto *((const char *) && L_HALT + *ip)
 	MINIC_NEXT;
 #else
 #define MINIC_NEXT break
@@ -3187,6 +3578,164 @@ static bool minic_run(minic_ctx_t *ctx, minic_func_t *fn, minic_val_t *args, int
 				ip += 11;
 				MINIC_NEXT;
 			}
+		case OP_LD_FK:
+		L_LD_FK:
+			{
+				char *p = (char *)REG(ip[2])->p;
+				float v = 0.0f;
+				if (MINIC_LIKELY(p != NULL)) {
+					memcpy(&v, p + ip[3], 4);
+				}
+				SET_F(ip[1], v);
+				ip += 4;
+				MINIC_NEXT;
+			}
+		case OP_LD_IK:
+		L_LD_IK:
+			{
+				char *p = (char *)REG(ip[2])->p;
+				int   v = 0;
+				if (MINIC_LIKELY(p != NULL)) {
+					memcpy(&v, p + ip[3], 4);
+				}
+				SET_I(ip[1], v);
+				ip += 4;
+				MINIC_NEXT;
+			}
+		case OP_LD_PF:
+		L_LD_PF:
+			{
+				char *p = (char *)REG(ip[2])->p;
+				if (MINIC_UNLIKELY(p == NULL)) {
+					minic_struct_t *def_ = &ctx->structs[ip[4] / MINIC_MAX_STRUCT_FIELDS];
+					MINIC_FAIL("null pointer access on '%s->%s'", def_->name, def_->fields[ip[4] % MINIC_MAX_STRUCT_FIELDS]);
+				}
+				void *ptr;
+				memcpy(&ptr, p + ip[3], sizeof(ptr));
+				*REG(ip[1]) = minic_val_typed_ptr(ptr, ip[5]);
+				ip += 6;
+				MINIC_NEXT;
+			}
+		case OP_LD_F:
+		L_LD_F:
+			{
+				char *p  = (char *)REG(ip[2])->p;
+				int   i_ = (int)((unsigned int)REG(ip[3])->i + (unsigned int)ip[4]);
+				if (MINIC_UNLIKELY((unsigned int)i_ >= (unsigned int)ip[5])) {
+					MINIC_FAIL("index %d out of range (length %d)", i_, ip[5] == INT_MAX ? -1 : ip[5]);
+				}
+				float v = 0.0f;
+				if (MINIC_LIKELY(p != NULL)) {
+					memcpy(&v, p + (size_t)i_ * 4, 4);
+				}
+				SET_F(ip[1], v);
+				ip += 6;
+				MINIC_NEXT;
+			}
+		case OP_LD_I:
+		L_LD_I:
+			{
+				char *p  = (char *)REG(ip[2])->p;
+				int   i_ = (int)((unsigned int)REG(ip[3])->i + (unsigned int)ip[4]);
+				if (MINIC_UNLIKELY((unsigned int)i_ >= (unsigned int)ip[5])) {
+					MINIC_FAIL("index %d out of range (length %d)", i_, ip[5] == INT_MAX ? -1 : ip[5]);
+				}
+				int v = 0;
+				if (MINIC_LIKELY(p != NULL)) {
+					memcpy(&v, p + (size_t)i_ * 4, 4);
+				}
+				SET_I(ip[1], v);
+				ip += 6;
+				MINIC_NEXT;
+			}
+		case OP_LD_FM:
+		L_LD_FM:
+			{
+				char *p  = (char *)REG(ip[2])->p;
+				int   i_ = (int)((unsigned int)REG(ip[3])->i * (unsigned int)ip[4] + (unsigned int)ip[5]);
+				if (MINIC_UNLIKELY((unsigned int)i_ >= (unsigned int)ip[6])) {
+					MINIC_FAIL("index %d out of range (length %d)", i_, ip[6] == INT_MAX ? -1 : ip[6]);
+				}
+				float v = 0.0f;
+				if (MINIC_LIKELY(p != NULL)) {
+					memcpy(&v, p + (size_t)i_ * 4, 4);
+				}
+				SET_F(ip[1], v);
+				ip += 7;
+				MINIC_NEXT;
+			}
+		case OP_LD_IM:
+		L_LD_IM:
+			{
+				char *p  = (char *)REG(ip[2])->p;
+				int   i_ = (int)((unsigned int)REG(ip[3])->i * (unsigned int)ip[4] + (unsigned int)ip[5]);
+				if (MINIC_UNLIKELY((unsigned int)i_ >= (unsigned int)ip[6])) {
+					MINIC_FAIL("index %d out of range (length %d)", i_, ip[6] == INT_MAX ? -1 : ip[6]);
+				}
+				int v = 0;
+				if (MINIC_LIKELY(p != NULL)) {
+					memcpy(&v, p + (size_t)i_ * 4, 4);
+				}
+				SET_I(ip[1], v);
+				ip += 7;
+				MINIC_NEXT;
+			}
+		case OP_ADD_LF:
+		L_ADD_LF:
+			{
+				char *p  = (char *)REG(ip[2])->p;
+				int   i_ = (int)((unsigned int)REG(ip[3])->i + (unsigned int)ip[4]);
+				if (MINIC_UNLIKELY((unsigned int)i_ >= (unsigned int)ip[5])) {
+					MINIC_FAIL("index %d out of range (length %d)", i_, ip[5] == INT_MAX ? -1 : ip[5]);
+				}
+				float v = 0.0f;
+				if (MINIC_LIKELY(p != NULL)) {
+					memcpy(&v, p + (size_t)i_ * 4, 4);
+				}
+				SET_F(ip[1], v + REG(ip[6])->f);
+				ip += 7;
+				MINIC_NEXT;
+			}
+		case OP_SUB_LF:
+		L_SUB_LF:
+			{
+				char *p  = (char *)REG(ip[2])->p;
+				int   i_ = (int)((unsigned int)REG(ip[3])->i + (unsigned int)ip[4]);
+				if (MINIC_UNLIKELY((unsigned int)i_ >= (unsigned int)ip[5])) {
+					MINIC_FAIL("index %d out of range (length %d)", i_, ip[5] == INT_MAX ? -1 : ip[5]);
+				}
+				float v = 0.0f;
+				if (MINIC_LIKELY(p != NULL)) {
+					memcpy(&v, p + (size_t)i_ * 4, 4);
+				}
+				SET_F(ip[1], v - REG(ip[6])->f);
+				ip += 7;
+				MINIC_NEXT;
+			}
+		case OP_MUL_FK:
+		L_MUL_FK:
+			{
+				char *p = (char *)REG(ip[2])->p;
+				float v = 0.0f;
+				if (MINIC_LIKELY(p != NULL)) {
+					memcpy(&v, p + ip[3], 4);
+				}
+				SET_F(ip[1], v * REG(ip[4])->f);
+				ip += 5;
+				MINIC_NEXT;
+			}
+		case OP_SUB_FK:
+		L_SUB_FK:
+			{
+				char *p = (char *)REG(ip[3])->p;
+				float v = 0.0f;
+				if (MINIC_LIKELY(p != NULL)) {
+					memcpy(&v, p + ip[4], 4);
+				}
+				SET_F(ip[1], REG(ip[2])->f - v);
+				ip += 5;
+				MINIC_NEXT;
+			}
 		case OP_LEA:
 		L_LEA:
 			{
@@ -3241,36 +3790,162 @@ static bool minic_run(minic_ctx_t *ctx, minic_func_t *fn, minic_val_t *args, int
 			*REG(ip[1]) = minic_cast(*REG(ip[2]), ip[3]);
 			ip += 4;
 			MINIC_NEXT;
-			MINIC_TYPED(ADD_F, float, f, minic_val_float, x + y)
-			MINIC_TYPED(SUB_F, float, f, minic_val_float, x - y)
-			MINIC_TYPED(MUL_F, float, f, minic_val_float, x *y)
-			MINIC_TYPED(DIV_F, float, f, minic_val_float, y != 0.0f ? x / y : 0.0f)
-			MINIC_TYPED(ADD_I, int, i, minic_val_int, MINIC_WRAP(+))
-			MINIC_TYPED(SUB_I, int, i, minic_val_int, MINIC_WRAP(-))
-			MINIC_TYPED(MUL_I, int, i, minic_val_int, MINIC_WRAP(*))
-			MINIC_TYPED(DIV_I, int, i, minic_val_int, y == 0 ? 0 : (y == -1 ? (int)(0u - (unsigned int)x) : x / y))
-			MINIC_TYPED(MOD_I, int, i, minic_val_int, y == 0 || y == -1 ? 0 : x % y)
-			MINIC_TYPED(LT_F, float, f, minic_val_int, x < y)
-			MINIC_TYPED(LE_F, float, f, minic_val_int, x <= y)
-			MINIC_TYPED(EQ_F, float, f, minic_val_int, x == y)
-			MINIC_TYPED(NE_F, float, f, minic_val_int, x != y)
-			MINIC_TYPED(LT_I, int, i, minic_val_int, x < y)
-			MINIC_TYPED(LE_I, int, i, minic_val_int, x <= y)
-			MINIC_TYPED(EQ_I, int, i, minic_val_int, x == y)
-			MINIC_TYPED(NE_I, int, i, minic_val_int, x != y)
+		case OP_ITOF:
+		L_ITOF:
+			SET_F(ip[1], (float)REG(ip[2])->i);
+			ip += 3;
+			MINIC_NEXT;
+		case OP_FTOI:
+		L_FTOI:
+			SET_I(ip[1], (int)REG(ip[2])->f);
+			ip += 3;
+			MINIC_NEXT;
+		case OP_SQRT_F:
+		L_SQRT_F:
+			SET_F(ip[1], sqrtf(REG(ip[2])->f));
+			ip += 3;
+			MINIC_NEXT;
+		case OP_FLOOR_F:
+		L_FLOOR_F:
+			SET_F(ip[1], floorf(REG(ip[2])->f));
+			ip += 3;
+			MINIC_NEXT;
+		case OP_SIN_F:
+		L_SIN_F:
+			SET_F(ip[1], sinf(REG(ip[2])->f));
+			ip += 3;
+			MINIC_NEXT;
+		case OP_COS_F:
+		L_COS_F:
+			SET_F(ip[1], cosf(REG(ip[2])->f));
+			ip += 3;
+			MINIC_NEXT;
+			MINIC_TYPED(ADD_F, float, f, SET_F, x + y)
+			MINIC_TYPED(SUB_F, float, f, SET_F, x - y)
+			MINIC_TYPED(MUL_F, float, f, SET_F, x *y)
+			MINIC_TYPED(DIV_F, float, f, SET_F, y != 0.0f ? x / y : 0.0f)
+			MINIC_TYPED(ADD_I, int, i, SET_I, MINIC_WRAP(+))
+			MINIC_TYPED(SUB_I, int, i, SET_I, MINIC_WRAP(-))
+			MINIC_TYPED(MUL_I, int, i, SET_I, MINIC_WRAP(*))
+			MINIC_TYPED(DIV_I, int, i, SET_I, y == 0 ? 0 : (y == -1 ? (int)(0u - (unsigned int)x) : x / y))
+			MINIC_TYPED(MOD_I, int, i, SET_I, y == 0 || y == -1 ? 0 : x % y)
+			MINIC_TYPED(SHL_I, int, i, SET_I, (int)((unsigned int)x << (y & 31)))
+			MINIC_TYPED(SHR_I, int, i, SET_I, x >> (y & 31))
+			MINIC_TYPED(BAND_I, int, i, SET_I, x &y)
+			MINIC_TYPED(BOR_I, int, i, SET_I, x | y)
+			MINIC_TYPED(XOR_I, int, i, SET_I, x ^ y)
+			MINIC_TYPED(LT_F, float, f, SET_I, x < y)
+			MINIC_TYPED(LE_F, float, f, SET_I, x <= y)
+			MINIC_TYPED(EQ_F, float, f, SET_I, x == y)
+			MINIC_TYPED(NE_F, float, f, SET_I, x != y)
+			MINIC_TYPED(LT_I, int, i, SET_I, x < y)
+			MINIC_TYPED(LE_I, int, i, SET_I, x <= y)
+			MINIC_TYPED(EQ_I, int, i, SET_I, x == y)
+			MINIC_TYPED(NE_I, int, i, SET_I, x != y)
 		case OP_MADD_F:
 		L_MADD_F:
 			{
-				float m     = REG(ip[3])->f * REG(ip[4])->f; // Rounded before the add, no fused multiply-add
-				*REG(ip[1]) = minic_val_float(REG(ip[2])->f + m);
+				float m = REG(ip[3])->f * REG(ip[4])->f; // Rounded before the add, no fused multiply-add
+				SET_F(ip[1], REG(ip[2])->f + m);
 				ip += 5;
+				MINIC_NEXT;
+			}
+		case OP_MSUB_F:
+		L_MSUB_F:
+			{
+				float m = REG(ip[3])->f * REG(ip[4])->f;
+				SET_F(ip[1], REG(ip[2])->f - m);
+				ip += 5;
+				MINIC_NEXT;
+			}
+		case OP_MMADD_F:
+		L_MMADD_F:
+			{
+				float m1 = REG(ip[2])->f * REG(ip[3])->f;
+				float m2 = REG(ip[4])->f * REG(ip[5])->f;
+				SET_F(ip[1], m1 + m2);
+				ip += 6;
+				MINIC_NEXT;
+			}
+		case OP_MMSUB_F:
+		L_MMSUB_F:
+			{
+				float m1 = REG(ip[2])->f * REG(ip[3])->f;
+				float m2 = REG(ip[4])->f * REG(ip[5])->f;
+				SET_F(ip[1], m1 - m2);
+				ip += 6;
+				MINIC_NEXT;
+			}
+		case OP_DOT3_F:
+		L_DOT3_F:
+			{
+				float m1 = REG(ip[2])->f * REG(ip[3])->f;
+				float m2 = REG(ip[4])->f * REG(ip[5])->f;
+				float m3 = REG(ip[6])->f * REG(ip[7])->f;
+				SET_F(ip[1], (m1 + m2) + m3);
+				ip += 8;
+				MINIC_NEXT;
+			}
+		case OP_SQRT_DOT3:
+		L_SQRT_DOT3:
+			{
+				float m1 = REG(ip[2])->f * REG(ip[3])->f;
+				float m2 = REG(ip[4])->f * REG(ip[5])->f;
+				float m3 = REG(ip[6])->f * REG(ip[7])->f;
+				SET_F(ip[1], sqrtf((m1 + m2) + m3));
+				ip += 8;
+				MINIC_NEXT;
+			}
+		case OP_MADD_FK:
+		L_MADD_FK:
+			{
+				char *p = (char *)REG(ip[3])->p;
+				float v = 0.0f;
+				if (MINIC_LIKELY(p != NULL)) {
+					memcpy(&v, p + ip[4], 4);
+				}
+				float m = v * REG(ip[5])->f;
+				SET_F(ip[1], REG(ip[2])->f + m);
+				ip += 6;
+				MINIC_NEXT;
+			}
+		case OP_MMADD_FK:
+		L_MMADD_FK:
+			{
+				char *p  = (char *)REG(ip[2])->p;
+				float v1 = 0.0f, v2 = 0.0f;
+				if (MINIC_LIKELY(p != NULL)) {
+					memcpy(&v1, p + ip[3], 4);
+					memcpy(&v2, p + ip[5], 4);
+				}
+				float m1 = v1 * REG(ip[4])->f;
+				float m2 = v2 * REG(ip[6])->f;
+				SET_F(ip[1], m1 + m2);
+				ip += 7;
+				MINIC_NEXT;
+			}
+		case OP_DOT3_FK:
+		L_DOT3_FK:
+			{
+				char *p  = (char *)REG(ip[2])->p;
+				float v1 = 0.0f, v2 = 0.0f, v3 = 0.0f;
+				if (MINIC_LIKELY(p != NULL)) {
+					memcpy(&v1, p + ip[3], 4);
+					memcpy(&v2, p + ip[5], 4);
+					memcpy(&v3, p + ip[7], 4);
+				}
+				float m1 = v1 * REG(ip[4])->f;
+				float m2 = v2 * REG(ip[6])->f;
+				float m3 = v3 * REG(ip[8])->f;
+				SET_F(ip[1], (m1 + m2) + m3);
+				ip += 9;
 				MINIC_NEXT;
 			}
 		case OP_MADD_I:
 		L_MADD_I:
 			{
 				unsigned int m = (unsigned int)REG(ip[3])->i * (unsigned int)REG(ip[4])->i;
-				*REG(ip[1])    = minic_val_int((int)((unsigned int)REG(ip[2])->i + m));
+				SET_I(ip[1], (int)((unsigned int)REG(ip[2])->i + m));
 				ip += 5;
 				MINIC_NEXT;
 			}
@@ -3302,18 +3977,91 @@ static bool minic_run(minic_ctx_t *ctx, minic_func_t *fn, minic_val_t *args, int
 				ip += 12;
 				MINIC_NEXT;
 			}
+		case OP_ST_FK:
+		L_ST_FK:
+			{
+				char *p = (char *)REG(ip[1])->p;
+				if (MINIC_LIKELY(p != NULL)) {
+					float v = REG(ip[3])->f;
+					memcpy(p + ip[2], &v, 4);
+				}
+				ip += 4;
+				MINIC_NEXT;
+			}
+		case OP_ST_IK:
+		L_ST_IK:
+			{
+				char *p = (char *)REG(ip[1])->p;
+				if (MINIC_LIKELY(p != NULL)) {
+					int v = REG(ip[3])->i;
+					memcpy(p + ip[2], &v, 4);
+				}
+				ip += 4;
+				MINIC_NEXT;
+			}
+		case OP_ST_F:
+		L_ST_F:
+			{
+				char *p  = (char *)REG(ip[1])->p;
+				int   i_ = (int)((unsigned int)REG(ip[2])->i + (unsigned int)ip[3]);
+				if (MINIC_UNLIKELY((unsigned int)i_ >= (unsigned int)ip[4])) {
+					MINIC_FAIL("index %d out of range (length %d)", i_, ip[4] == INT_MAX ? -1 : ip[4]);
+				}
+				if (MINIC_LIKELY(p != NULL)) {
+					float v = REG(ip[5])->f;
+					memcpy(p + (size_t)i_ * 4, &v, 4);
+				}
+				ip += 6;
+				MINIC_NEXT;
+			}
+		case OP_ST_I:
+		L_ST_I:
+			{
+				char *p  = (char *)REG(ip[1])->p;
+				int   i_ = (int)((unsigned int)REG(ip[2])->i + (unsigned int)ip[3]);
+				if (MINIC_UNLIKELY((unsigned int)i_ >= (unsigned int)ip[4])) {
+					MINIC_FAIL("index %d out of range (length %d)", i_, ip[4] == INT_MAX ? -1 : ip[4]);
+				}
+				if (MINIC_LIKELY(p != NULL)) {
+					int v = REG(ip[5])->i;
+					memcpy(p + (size_t)i_ * 4, &v, 4);
+				}
+				ip += 6;
+				MINIC_NEXT;
+			}
+		case OP_ST_FM:
+		L_ST_FM:
+			{
+				char *p  = (char *)REG(ip[1])->p;
+				int   i_ = (int)((unsigned int)REG(ip[2])->i * (unsigned int)ip[3] + (unsigned int)ip[4]);
+				if (MINIC_UNLIKELY((unsigned int)i_ >= (unsigned int)ip[5])) {
+					MINIC_FAIL("index %d out of range (length %d)", i_, ip[5] == INT_MAX ? -1 : ip[5]);
+				}
+				if (MINIC_LIKELY(p != NULL)) {
+					float v = REG(ip[6])->f;
+					memcpy(p + (size_t)i_ * 4, &v, 4);
+				}
+				ip += 7;
+				MINIC_NEXT;
+			}
 		case OP_JMP:
 		L_JMP:
 			ip = code + ip[1];
 			MINIC_NEXT;
 		case OP_JZ:
 		L_JZ:
+			{
+				minic_val_t *v = REG(ip[2]);
+				bool         t = v->type == MINIC_T_INT ? v->i != 0 : minic_val_is_true(*v);
+				ip             = !t ? code + ip[1] : ip + 3;
+				MINIC_NEXT;
+			}
 		case OP_JNZ:
 		L_JNZ:
 			{
 				minic_val_t *v = REG(ip[2]);
 				bool         t = v->type == MINIC_T_INT ? v->i != 0 : minic_val_is_true(*v);
-				ip             = t == (*ip == OP_JNZ) ? code + ip[1] : ip + 3;
+				ip             = t ? code + ip[1] : ip + 3;
 				MINIC_NEXT;
 			}
 			MINIC_JUMP(JLT_F, float, f, x < y)
@@ -3328,14 +4076,18 @@ static bool minic_run(minic_ctx_t *ctx, minic_func_t *fn, minic_val_t *args, int
 			MINIC_JUMP(JNLE_F, float, f, !(x <= y))
 		case OP_LOOP_LT:
 		L_LOOP_LT:
+			{
+				minic_val_t *a = REG(ip[2]);
+				a->i           = (int)((unsigned int)a->i + (unsigned int)ip[3]);
+				ip             = a->i < REG(ip[4])->i ? code + ip[1] : ip + 5;
+				MINIC_NEXT;
+			}
 		case OP_LOOP_LE:
 		L_LOOP_LE:
 			{
 				minic_val_t *a = REG(ip[2]);
 				a->i           = (int)((unsigned int)a->i + (unsigned int)ip[3]);
-				int x          = a->i;
-				int y          = REG(ip[4])->i;
-				ip             = (*ip == OP_LOOP_LT ? x < y : x <= y) ? code + ip[1] : ip + 5;
+				ip             = a->i <= REG(ip[4])->i ? code + ip[1] : ip + 5;
 				MINIC_NEXT;
 			}
 		case OP_CALL:
@@ -3343,7 +4095,7 @@ static bool minic_run(minic_ctx_t *ctx, minic_func_t *fn, minic_val_t *args, int
 			{
 				minic_func_t *f   = &ctx->funcs[ip[1]];
 				minic_val_t  *nfp = REG(ip[2]);
-				if (nfp + f->slot_count > ctx->stack_end || ctx->depth >= MINIC_MAX_FRAMES) {
+				if (MINIC_UNLIKELY(nfp + f->slot_count > ctx->stack_end || ctx->depth >= MINIC_MAX_FRAMES)) {
 					MINIC_FAIL("out of script memory calling '%s', recursion too deep", f->name);
 				}
 				ctx->frames[ctx->depth++] = (minic_frame_t){ip + 3, fp, cur};
@@ -3370,11 +4122,8 @@ static bool minic_run(minic_ctx_t *ctx, minic_func_t *fn, minic_val_t *args, int
 			{
 				minic_val_t  v    = *REG(ip[1]);
 				minic_type_t kind = ip[2];
-				if (kind == MINIC_T_PTR) {
-					v = minic_val_typed_ptr(minic_val_to_ptr(v), ip[3]);
-				}
-				else if (kind != MINIC_T_VOID && kind != MINIC_T_EMBED && v.type != kind) {
-					v = minic_cast(v, kind);
+				if (MINIC_UNLIKELY(kind != MINIC_T_VOID && kind != MINIC_T_EMBED && (kind == MINIC_T_PTR || v.type != kind))) {
+					v = kind == MINIC_T_PTR ? minic_val_typed_ptr(minic_val_to_ptr(v), ip[3]) : minic_cast(v, kind);
 				}
 				minic_frame_t *frame = &ctx->frames[--ctx->depth];
 				if (ctx->depth == base_depth) {
@@ -3396,6 +4145,8 @@ fail:
 	ctx->sp    = base;
 	return false;
 #undef REG
+#undef SET_F
+#undef SET_I
 #undef MINIC_FAIL
 #undef MINIC_ADDR
 #undef MINIC_TYPED
