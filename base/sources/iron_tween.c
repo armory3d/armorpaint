@@ -51,6 +51,10 @@ void tween_reset(void) {
 	_tween_anims = any_array_create(0);
 }
 
+bool tween_active(void) {
+	return _tween_anims != NULL && _tween_anims->length > 0;
+}
+
 static f32 _tween_ease_linear(f32 k) {
 	return k;
 }

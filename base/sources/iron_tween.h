@@ -28,3 +28,4 @@ tween_anim_t *tween_timer(f32 delay, void (*done)(void *data), void *data);
 void          tween_stop(tween_anim_t *anim);
 void          tween_reset(void);
 void          tween_update(void *unused);
+bool          tween_active(void);
