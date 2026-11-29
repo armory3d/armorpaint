@@ -901,7 +901,8 @@ void layers_create_fill_layers_on_next_frame(void *_) {
 		}
 	}
 	history_group_end();
-	g_context->material = active;
+	g_context->material             = active;
+	g_context->layers_preview_dirty = true;
 	if (materials->length > 1) {
 		context_set_material(active);
 	}
@@ -1000,6 +1001,7 @@ void layers_create_image_layers(asset_t_array_t *assets) {
 		layers_create_image_layer(assets->buffer[i]);
 	}
 	history_group_end();
+	g_context->layers_preview_dirty = true;
 }
 
 static void layers_clip_to_paint_object(slot_layer_t *l) {
