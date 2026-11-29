@@ -287,7 +287,7 @@ config_t *config_create_default() {
 	c->large_asset_previews = true;
 	c->tooltips             = true;
 #endif
-#ifdef NDEBUG
+#ifdef WITH_EMBED
 	c->auto_run_scripts = false;
 #else
 	c->auto_run_scripts = true;
