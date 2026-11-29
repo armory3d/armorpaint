@@ -627,3 +627,34 @@ ui_node_link_t   *ui_get_link(ui_node_link_array_t *links, int id);
 int               ui_next_link_id(ui_node_link_array_t *links);
 ui_node_t        *ui_get_node(ui_node_array_t *nodes, int id);
 int               ui_next_node_id(ui_node_array_t *nodes);
+
+#define UI_STOPS_CHANGED  1
+#define UI_STOPS_SELECTED 2
+#define UI_STOPS_CONSUMED 4
+
+typedef struct ui_stops {
+	int   active;
+	bool  drag;
+	bool  moved;
+	float grab;
+} ui_stops_t;
+
+typedef struct ui_stops_ops {
+	int (*count)(void *data);
+	float (*get_pos)(void *data, int i);
+	void (*set_pos)(void *data, int i, float pos);
+	int (*add)(void *data, float pos);
+	uint32_t (*fill)(void *data, int i);
+} ui_stops_ops_t;
+
+typedef struct ui_stops_layout {
+	float x;
+	float y;
+	float w;
+	float bar_h;
+	float marker_h;
+	float hit_h;
+} ui_stops_layout_t;
+
+int ui_stops_update(ui_stops_t *s, const ui_stops_ops_t *ops, void *data, const ui_stops_layout_t *layout);
+int ui_stops_pin_extent(float marker_h);
