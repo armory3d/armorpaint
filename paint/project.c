@@ -15,7 +15,7 @@ project_t *main() {
 	flags->with_raytrace       = true;
 	flags->with_bc7            = true;
 	flags->with_audio          = true;
-	flags->idle_sleep          = !has_arg("--debug");
+	flags->idle_sleep          = flags->embed;
 	flags->export_version_info = true;
 	flags->export_data_list    = platform == PLATFORM_ANDROID; // .apk contents
 	bool with_tcc              = false;                        // Compile scripts with libtcc
