@@ -13,9 +13,11 @@ A
 O programu
 O programu...
 Absolutní
+
 Přidat
 Přidat animaci
 Přidat vzorek
+
 Přidat nový vzorek
 Přidat vybranou barvu do vzorků
 Vše
@@ -178,6 +180,7 @@ Smazat materiál
 Smazat skupinu uzlů
 Smazat vzorek
 Smazat nepoužité
+
 Delta
 Hloubka
 Odmítnout hloubku
@@ -471,6 +474,7 @@ Nový vzorek
 Nové téma
 Nová bílá maska
 Další
+
 Ne
 Žádná odpověď
 Uzel
@@ -566,6 +570,7 @@ Předvolby
 Ovládání tlakem
 Předchozí
 Předchozí složka
+
 Zpracovávání...
 Projekt
 Projekt uložen
