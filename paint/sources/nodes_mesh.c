@@ -1089,6 +1089,32 @@ void nodes_mesh_request_refresh() {
 	nodes_mesh_refresh_pending = true;
 }
 
+static bool nodes_mesh_canvas_reads(ui_node_canvas_t *c, mesh_object_t *src, i32 depth) {
+	for (i32 i = 0; i < c->nodes->length; ++i) {
+		ui_node_t *n = c->nodes->buffer[i];
+		if (string_equals(n->type, "MESH_OBJECT") && nodes_mesh_node_object(n) == src) {
+			return true;
+		}
+		if (string_equals(n->type, "GROUP") && depth < NODES_MESH_MAX_DEPTH) {
+			node_group_t *g = nodes_mesh_get_group(n->name);
+			if (g != NULL && nodes_mesh_canvas_reads(g->canvas, src, depth + 1)) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+void nodes_mesh_source_changed(mesh_object_t *src) {
+	for (i32 i = 0; nodes_mesh_slots != NULL && i < nodes_mesh_slots->length; ++i) {
+		mesh_nodes_t *slot = nodes_mesh_slots->buffer[i];
+		if (nodes_mesh_canvas_reads(slot->canvas, src, 0)) {
+			slot->dirty                = true;
+			nodes_mesh_refresh_pending = true;
+		}
+	}
+}
+
 void nodes_mesh_refresh() {
 	if (!nodes_mesh_refresh_pending || nodes_mesh_slots == NULL || mouse_down("left") || base_player) {
 		return;

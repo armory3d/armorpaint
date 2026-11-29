@@ -743,6 +743,7 @@ typedef struct project {
 	struct i32_array                            *mesh_nodes_objects; // Object index for each mesh_nodes canvas
 	struct f32_array_t_array                    *mesh_paths;         // Path and curve tool points
 	struct ui_node_canvas_t_array               *mesh_groups;
+	struct buffer                               *rigs;
 	project_runtime_t                           *_;
 } project_t;
 

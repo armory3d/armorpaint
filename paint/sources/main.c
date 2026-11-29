@@ -234,6 +234,7 @@
 #include "util/util_shortcut.c"
 #include "util/util_sim.c"
 #include "util/util_skin.c"
+#include "util/util_rig.c"
 #include "util/util_stage.c"
 #include "util/util_stencil.c"
 #include "util/util_text_tool.c"

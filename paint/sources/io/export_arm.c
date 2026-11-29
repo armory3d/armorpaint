@@ -445,6 +445,7 @@ buffer_t *export_arm_encode_project(char *path) {
 
 	// Source mesh bytes
 	// Meshes with no skin data store an empty buffer
+	g_project->rigs = rig_export();
 	buffer_t_array_t *mesh_skins = any_array_create_from_raw((void *[]){}, 0);
 	bool              has_skins  = false;
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {

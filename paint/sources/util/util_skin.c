@@ -123,11 +123,30 @@ static void util_skin_vertex(util_skin_view_t *v, i32 frame, i32 i, f32 *op, f32
 	}
 }
 
+static f32 *util_skin_tmp     = NULL;
+static u32  util_skin_tmp_cap = 0;
+
 static void util_skin_pack(util_skin_view_t *v, i32 frame, i16 *posa, i16 *nora) {
+	u32 vc = v->h->vertex_count;
+	if (util_skin_tmp_cap < vc) {
+		free(util_skin_tmp);
+		util_skin_tmp     = malloc(sizeof(f32) * 6 * vc);
+		util_skin_tmp_cap = vc;
+	}
+	f32 mx = 0.0f;
+	for (u32 i = 0; i < vc; ++i) {
+		f32 *p = &util_skin_tmp[i * 6];
+		util_skin_vertex(v, frame, i, p, p + 3);
+		mx = fmaxf(mx, fmaxf(fabsf(p[0]), fmaxf(fabsf(p[1]), fabsf(p[2]))));
+	}
+	// Posed out of the packed range (rig poses are not known ahead), grow it
+	if (mx > v->h->scale_pos) {
+		v->h->scale_pos = mx * 1.25f;
+	}
 	f32 inv = 32767.0f / v->h->scale_pos;
-	for (u32 i = 0; i < v->h->vertex_count; ++i) {
-		f32 p[3], n[3];
-		util_skin_vertex(v, frame, i, p, n);
+	for (u32 i = 0; i < vc; ++i) {
+		f32 *p = &util_skin_tmp[i * 6];
+		f32 *n = p + 3;
 		posa[i * 4]     = (i16)(p[0] * inv);
 		posa[i * 4 + 1] = (i16)(p[1] * inv);
 		posa[i * 4 + 2] = (i16)(p[2] * inv);

@@ -48,6 +48,8 @@ static i32          tab_timeline_last_frame = 0;
 static any_array_t *tab_timeline_mesh_keyframes = NULL;
 static bool         tab_timeline_capturing      = false;
 static i32          tab_timeline_capture_frame  = 0;
+static bool         tab_timeline_capture_camera = false;
+static mat4_t       tab_timeline_capture_view;
 
 static i32 tab_timeline_pending_from           = -1;
 static i32 tab_timeline_pending_to             = -1;
@@ -754,7 +756,8 @@ static void tab_timeline_load_mesh_from_keyframes(float frame_f) {
 // Poses each skinned mesh at the frame of its own clip
 static void tab_timeline_reskin(f64 nested_frame) {
 	tab_timeline_nested_frame = nested_frame;
-	bool any                  = false;
+	rig_set_frame((f32)fmod(nested_frame, tab_timeline_max_frames));
+	bool any = false;
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 		mesh_object_t *mesh = g_project->_->paint_objects->buffer[i];
 		if (mesh->data->_->skin_blob == NULL || !mesh->base->visible)
@@ -953,6 +956,7 @@ static void tab_timeline_clear_on_next_frame(void *_) {
 			tab_timeline_free_keyframe(tab_timeline_keyframes->buffer[i]);
 		}
 		tab_timeline_keyframes->length = 0;
+		rig_key_clear_all();
 	}
 	for (i32 i = tab_timeline_mesh_keyframes->length - 1; i >= 0; --i) {
 		tab_timeline_mesh_keyframe_t *kf = tab_timeline_mesh_keyframes->buffer[i];
@@ -1065,6 +1069,7 @@ void tab_timeline_reset() {
 	tab_timeline_last_frame     = 0;
 	tab_timeline_playing        = false;
 	tab_timeline_scroll         = 0;
+	rig_reset();
 }
 
 static void tab_timeline_load_camera(i32 frame) {
@@ -1371,11 +1376,48 @@ void tab_timeline_import(project_t *raw) {
 			any_array_push(tab_timeline_mesh_keyframes, kf);
 		}
 	}
+	rig_load();
+}
+
+// Rig rows follow the camera row: per rig a header row, then its bones
+static i32 tab_timeline_bone_row0() {
+	return g_project->_->layers->length + g_project->_->paint_objects->length + 1;
+}
+
+static i32 tab_timeline_rig_rows() {
+	i32 n = 0;
+	for (i32 r = 0; r < rig_count(); ++r) {
+		n += 1 + rig_at_bone_count(r);
+	}
+	return n;
 }
 
 static i32 tab_timeline_row_count() {
-	// Layers, meshes, camera
-	return g_project->_->layers->length + g_project->_->paint_objects->length + 1;
+	// Layers, meshes, camera, rigs
+	return tab_timeline_bone_row0() + tab_timeline_rig_rows();
+}
+
+// Rig and bone of a row, bone is -1 for the rig header row
+static bool tab_timeline_row_to_rig(i32 row, i32 *rig, i32 *bone) {
+	i32 i = row - tab_timeline_bone_row0();
+	for (i32 r = 0; i >= 0 && r < rig_count(); ++r) {
+		i32 n = 1 + rig_at_bone_count(r);
+		if (i < n) {
+			*rig  = r;
+			*bone = i - 1;
+			return true;
+		}
+		i -= n;
+	}
+	return false;
+}
+
+static i32 tab_timeline_rig_row(i32 rig, i32 bone) {
+	i32 row = tab_timeline_bone_row0();
+	for (i32 r = 0; r < rig; ++r) {
+		row += 1 + rig_at_bone_count(r);
+	}
+	return row + 1 + bone;
 }
 
 static i32 tab_timeline_row_to_mesh(i32 row) {
@@ -1384,6 +1426,10 @@ static i32 tab_timeline_row_to_mesh(i32 row) {
 }
 
 static char *tab_timeline_row_name(i32 row) {
+	i32 rig, bone;
+	if (tab_timeline_row_to_rig(row, &rig, &bone)) {
+		return bone >= 0 ? rig_at_bone_name(rig, bone) : rig_name(rig);
+	}
 	i32 layer_count = g_project->_->layers->length;
 	if (row >= layer_count) {
 		return tab_timeline_mesh_name(tab_timeline_row_to_mesh(row));
@@ -1522,6 +1568,10 @@ void tab_timeline_on_mesh_deleted(char *mesh_name) {
 }
 
 static bool tab_timeline_can_delete() {
+	i32 rig, bone;
+	if (tab_timeline_row_to_rig(tab_timeline_selected_row, &rig, &bone)) {
+		return rig_at_key_exists(rig, bone, tab_timeline_selected_frame) || tab_timeline_has_script(tab_timeline_selected_row, tab_timeline_selected_frame);
+	}
 	i32  layer_count = g_project->_->layers->length;
 	bool is_mesh     = tab_timeline_selected_row >= layer_count;
 	bool has_kf;
@@ -1536,6 +1586,18 @@ static bool tab_timeline_can_delete() {
 }
 
 static void tab_timeline_delete_selected() {
+	i32 rig, bone;
+	if (tab_timeline_row_to_rig(tab_timeline_selected_row, &rig, &bone)) {
+		rig_set_active(rig);
+		if (bone >= 0) {
+			rig_key_remove(bone, tab_timeline_selected_frame);
+		}
+		else {
+			rig_key_remove_all(tab_timeline_selected_frame);
+		}
+		tab_timeline_delete_script(tab_timeline_selected_row, tab_timeline_selected_frame);
+		return;
+	}
 	i32  layer_count = g_project->_->layers->length;
 	bool is_mesh     = tab_timeline_selected_row >= layer_count;
 
@@ -1672,6 +1734,13 @@ static void tab_timeline_capture_end() {
 	if (viewport_recording) {
 		viewport_capture_video_end();
 	}
+	if (tab_timeline_capture_camera) {
+		// Camera keys off again and back to the editor view
+		tab_timeline_capture_camera           = false;
+		*tab_timeline_camera_enabled_handle() = false;
+		tab_timeline_set_mesh_transform(TAB_TIMELINE_CAMERA, tab_timeline_capture_view);
+		g_context->ddirty = 2;
+	}
 }
 
 static void tab_timeline_capture_on_next_frame(void *_) {
@@ -1681,6 +1750,12 @@ static void tab_timeline_capture_on_next_frame(void *_) {
 	viewport_capture_video_begin();
 	if (!viewport_recording) {
 		return;
+	}
+	// Record what the player shows: a keyed camera follows its keys
+	if (!tab_timeline_camera_enabled() && tab_timeline_mesh_keyed(TAB_TIMELINE_CAMERA)) {
+		tab_timeline_capture_camera           = true;
+		tab_timeline_capture_view             = scene_camera->base->transform->local;
+		*tab_timeline_camera_enabled_handle() = true;
 	}
 	tab_timeline_set_frame(0);
 	tab_timeline_play_on_next_frame(NULL);
@@ -1704,6 +1779,7 @@ void tab_timeline_update() {
 		}
 		sim_world_update();
 		nodes_mesh_frame_changed();
+		nodes_mesh_refresh(); // Meshes made from skinned meshes
 		return;
 	}
 	iron_delay_idle_sleep();
@@ -1758,9 +1834,252 @@ void tab_timeline_update() {
 	}
 	sim_world_update();
 	nodes_mesh_frame_changed();
+	nodes_mesh_refresh();
+}
+
+// Rig bones
+
+static char *tab_timeline_bone_name     = "";
+static bool  tab_timeline_bone_box_init = false;
+static f32   tab_timeline_bone_pose[6];
+static f32   tab_timeline_bone_rest[6];
+
+static void tab_timeline_bone_box_draw() {
+	i32 b = rig_selected();
+	if (b < 0) {
+		ui_box_hide();
+		return;
+	}
+	if (tab_timeline_bone_box_init) {
+		tab_timeline_bone_name     = string_copy(rig_bone_name(b));
+		tab_timeline_bone_box_init = false;
+	}
+	ui_text_input(&tab_timeline_bone_name, tr("Name"), UI_ALIGN_LEFT, true, false);
+	if (ui_item_changed()) {
+		rig_bone_rename(b, tab_timeline_bone_name);
+	}
+
+	for (i32 c = 0; c < 6; ++c) {
+		tab_timeline_bone_pose[c] = rig_bone_get(b, c);
+		tab_timeline_bone_rest[c] = rig_bone_get(b, 6 + c);
+	}
+	char *axes[] = {"X", "Y", "Z"};
+	bool  posed  = false;
+	bool  rested = false;
+	ui_text(string_tmp("%s - %s %d", tr("Pose"), tr("Frame"), tab_timeline_selected_frame), UI_ALIGN_LEFT, 0x00000000);
+	ui_row3();
+	for (i32 c = 0; c < 3; ++c) {
+		ui_slider(&tab_timeline_bone_pose[c], string_tmp("%s %s", tr("Rot"), axes[c]), -180.0, 180.0, true, 1.0, true, UI_ALIGN_RIGHT, true);
+		posed = posed || ui_item_changed();
+	}
+	ui_row3();
+	for (i32 c = 3; c < 6; ++c) {
+		ui_slider(&tab_timeline_bone_pose[c], string_tmp("%s %s", tr("Loc"), axes[c - 3]), -1.0, 1.0, true, 1000.0, true, UI_ALIGN_RIGHT, true);
+		posed = posed || ui_item_changed();
+	}
+	f32 *p = tab_timeline_bone_pose;
+	if (posed) {
+		rig_pose(b, p[0], p[1], p[2], p[3], p[4], p[5]);
+	}
+
+	ui_row3();
+	if (ui_button(tr("Key"), UI_ALIGN_CENTER, "")) {
+		rig_key(b, tab_timeline_selected_frame);
+	}
+	g_ui->enabled = rig_key_exists(b, tab_timeline_selected_frame);
+	if (ui_button(tr("Delete Key"), UI_ALIGN_CENTER, "")) {
+		rig_key_remove(b, tab_timeline_selected_frame);
+	}
+	g_ui->enabled = true;
+	if (ui_button(tr("Reset Pose"), UI_ALIGN_CENTER, "")) {
+		rig_pose(b, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+	}
+
+	ui_text(string_tmp("%s - %s %s", tr("Rest"), tr("Parent"), rig_bone_parent(b) >= 0 ? rig_bone_name(rig_bone_parent(b)) : "-"), UI_ALIGN_LEFT, 0x00000000);
+	for (i32 r = 0; r < 2; ++r) {
+		ui_row3();
+		for (i32 c = 0; c < 3; ++c) {
+			ui_slider(&tab_timeline_bone_rest[r * 3 + c], string_tmp("%s %s", r == 0 ? tr("Head") : tr("Tail"), axes[c]), -2.0, 2.0, true, 1000.0, true,
+			          UI_ALIGN_RIGHT, true);
+			rested = rested || ui_item_changed();
+		}
+	}
+	f32 *h = tab_timeline_bone_rest;
+	if (rested) {
+		rig_bone_set_rest(b, h[0], h[1], h[2], h[3], h[4], h[5]);
+	}
+
+	ui_row2();
+	if (ui_button(tr("Remove Bone"), UI_ALIGN_CENTER, "")) {
+		rig_bone_remove(b);
+		ui_box_hide();
+		return;
+	}
+	if (ui_button(tr("OK"), UI_ALIGN_CENTER, "") || g_ui->is_return_down) {
+		ui_box_hide();
+	}
+}
+
+static void tab_timeline_bone_box_show() {
+	if (rig_selected() < 0) {
+		return;
+	}
+	tab_timeline_bone_box_init = true;
+	ui_box_show_custom(&tab_timeline_bone_box_draw, 500, 330, NULL, true, tr("Bone"));
+}
+
+// Selects a rig row, bone -1 selects the rig itself
+static void tab_timeline_rig_select(i32 rig, i32 bone) {
+	rig_set_active(rig);
+	rig_select(bone);
+	if (rig_get_active() >= 0) {
+		tab_timeline_selected_row = tab_timeline_rig_row(rig_get_active(), bone);
+	}
+}
+
+static void tab_timeline_bone_select(i32 bone) {
+	tab_timeline_rig_select(rig_get_active(), bone);
+}
+
+static char *tab_timeline_rig_name     = "";
+static bool  tab_timeline_rig_box_init = false;
+
+static void tab_timeline_duplicate_rig_on_next_frame(void *_) {
+	tab_timeline_rig_select(rig_duplicate(rig_get_active()), -1);
+	util_mesh_merge(NULL);
+}
+
+static void tab_timeline_rig_box_draw() {
+	i32 r = rig_get_active();
+	if (r < 0) {
+		ui_box_hide();
+		return;
+	}
+	if (tab_timeline_rig_box_init) {
+		tab_timeline_rig_name     = string_copy(rig_name(r));
+		tab_timeline_rig_box_init = false;
+	}
+	ui_text_input(&tab_timeline_rig_name, tr("Name"), UI_ALIGN_LEFT, true, false);
+	if (ui_item_changed()) {
+		rig_rename(r, tab_timeline_rig_name);
+	}
+	ui_row3();
+	if (ui_button(tr("Duplicate"), UI_ALIGN_CENTER, "")) {
+		ui_box_hide();
+		sys_notify_on_next_frame(&tab_timeline_duplicate_rig_on_next_frame, NULL);
+		return;
+	}
+	if (ui_button(tr("Remove Rig"), UI_ALIGN_CENTER, "")) {
+		rig_remove(r);
+		ui_box_hide();
+		return;
+	}
+	if (ui_button(tr("OK"), UI_ALIGN_CENTER, "") || g_ui->is_return_down) {
+		ui_box_hide();
+	}
+}
+
+static void tab_timeline_rig_box_show() {
+	tab_timeline_rig_box_init = true;
+	ui_box_show_custom(&tab_timeline_rig_box_draw, 400, 140, NULL, true, tr("Rig"));
+}
+
+static void tab_timeline_new_rig_on_next_frame(void *_) {
+	i32 r = rig_create("");
+	tab_timeline_rig_select(r, -1);
+	tab_timeline_rig_box_show();
+}
+
+// New bone continuing the selected one, or a root bone in the middle of the selected mesh
+static void tab_timeline_add_bone_on_next_frame(void *_) {
+	i32 parent = rig_selected();
+	f32 h[3]   = {0.0, 0.0, 0.0};
+	f32 t[3];
+	if (parent >= 0) {
+		for (i32 k = 0; k < 3; ++k) {
+			h[k] = rig_bone_get(parent, 9 + k);
+			t[k] = h[k] + (h[k] - rig_bone_get(parent, 6 + k)) * 0.5;
+		}
+	}
+	else {
+		mesh_object_t  *o     = g_context->paint_object;
+		vertex_array_t *pa    = mesh_data_get_vertex_array(o->data, "pos");
+		f32             lo[3] = {1e30, 1e30, 1e30};
+		f32             hi[3] = {-1e30, -1e30, -1e30};
+		for (i32 i = 0; i < (i32)pa->values->length / 4; ++i) {
+			for (i32 k = 0; k < 3; ++k) {
+				f32 v = pa->values->buffer[i * 4 + k] / 32767.0 * o->data->scale_pos;
+				lo[k] = math_min(lo[k], v);
+				hi[k] = math_max(hi[k], v);
+			}
+		}
+		if (lo[0] > hi[0]) { // No vertices, such as the rig object
+			for (i32 k = 0; k < 3; ++k) {
+				lo[k] = hi[k] = 0.0;
+			}
+		}
+		mat4_t m = o->base->transform->world;
+		vec4_t c = vec4_apply_mat4((vec4_t){(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0, (lo[2] + hi[2]) / 2.0, 1.0}, m);
+		vec4_t e = vec4_apply_mat4((vec4_t){(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0, hi[2], 1.0}, m);
+		h[0]     = c.x;
+		h[1]     = c.y;
+		h[2]     = c.z;
+		t[0]     = c.x;
+		t[1]     = c.y;
+		t[2]     = c.z + math_max(math_abs(e.z - c.z), 0.1);
+		if (rig_get_active() < 0) {
+			rig_create("");
+		}
+		rig_to_local(h);
+		rig_to_local(t);
+	}
+	tab_timeline_bone_select(rig_bone_add("", parent, h[0], h[1], h[2], t[0], t[1], t[2]));
+	tab_timeline_bone_box_show();
+}
+
+static bool tab_timeline_bind_selected_target(mesh_object_t *o) {
+	return o == g_context->paint_object || tab_meshes_is_selected(o);
+}
+
+static void tab_timeline_bind_on_next_frame(void *data) {
+	i32 mode = (i32)(intptr_t)data; // 0 automatic weights, 1 rigid to the selected bone, 2 unbind
+	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
+		mesh_object_t *o = g_project->_->paint_objects->buffer[i];
+		if (!tab_timeline_bind_selected_target(o)) {
+			continue;
+		}
+		if (mode == 0) {
+			rig_bind(o->base, 0.0);
+		}
+		else if (mode == 1) {
+			rig_bind_bone(o->base, rig_selected());
+		}
+		else {
+			rig_unbind(o->base);
+		}
+	}
 }
 
 void tab_timeline_draw_frame_context_menu() {
+	i32 rig, bone;
+	if (tab_timeline_row_to_rig(tab_timeline_selected_row, &rig, &bone)) {
+		if (bone >= 0 && ui_menu_button(tr("Pose"), "", ICON_EDIT)) {
+			tab_timeline_bone_box_show();
+		}
+		if (bone < 0 && ui_menu_button(tr("Rig"), "", ICON_EDIT)) {
+			tab_timeline_rig_box_show();
+		}
+		if (ui_menu_button(tr("Edit Script"), "", ICON_EDIT)) {
+			tab_timeline_edit_script(tab_timeline_selected_row, tab_timeline_selected_frame);
+		}
+		g_ui->enabled = tab_timeline_can_delete();
+		if (ui_menu_button(tr("Delete"), "delete", ICON_DELETE)) {
+			tab_timeline_delete_selected();
+		}
+		g_ui->enabled = true;
+		return;
+	}
+
 	i32  layer_count = g_project->_->layers->length;
 	bool is_mesh     = tab_timeline_selected_row >= layer_count;
 	bool has_kf;
@@ -1827,6 +2146,26 @@ void tab_timeline_draw_edit() {
 
 	if (ui_menu_button(tr("Clear"), "", ICON_ERASE)) {
 		sys_notify_on_next_frame(&tab_timeline_clear_on_next_frame, NULL);
+	}
+
+	if (ui_menu_button(tr("New Rig"), "", ICON_PLUS)) {
+		sys_notify_on_next_frame(&tab_timeline_new_rig_on_next_frame, NULL);
+	}
+	g_ui->enabled = g_context->paint_object != NULL;
+	if (ui_menu_button(tr("Add Bone"), "", ICON_PLUS)) {
+		sys_notify_on_next_frame(&tab_timeline_add_bone_on_next_frame, NULL);
+	}
+	g_ui->enabled = rig_bone_count() > 0;
+	if (ui_menu_button(tr("Bind Selected"), "", ICON_LINK)) {
+		sys_notify_on_next_frame(&tab_timeline_bind_on_next_frame, (void *)(intptr_t)0);
+	}
+	g_ui->enabled = rig_selected() >= 0;
+	if (ui_menu_button(tr("Bind Selected to Bone"), "", ICON_LINK)) {
+		sys_notify_on_next_frame(&tab_timeline_bind_on_next_frame, (void *)(intptr_t)1);
+	}
+	g_ui->enabled = true;
+	if (ui_menu_button(tr("Unbind Selected"), "", ICON_DELETE)) {
+		sys_notify_on_next_frame(&tab_timeline_bind_on_next_frame, (void *)(intptr_t)2);
 	}
 }
 
@@ -1999,12 +2338,22 @@ void tab_timeline_draw(i32 *htab) {
 
 		if (ui_icon_button(tr("Keyframe"), ICON_PLUS, UI_ALIGN_CENTER)) {
 			i32 li = tab_timeline_selected_row;
-			if (li < g_project->_->layers->length && slot_layer_is_layer(g_project->_->layers->buffer[li])) {
+			i32 rig, bone;
+			if (tab_timeline_row_to_rig(li, &rig, &bone)) {
+				rig_set_active(rig);
+				if (bone >= 0) {
+					rig_key(bone, tab_timeline_selected_frame);
+				}
+				else {
+					rig_key_all(tab_timeline_selected_frame);
+				}
+			}
+			else if (li < g_project->_->layers->length && slot_layer_is_layer(g_project->_->layers->buffer[li])) {
 				tab_timeline_pending_kf_frame = tab_timeline_selected_frame;
 				tab_timeline_pending_kf_layer = li;
 				sys_notify_on_next_frame(&tab_timeline_add_keyframe_on_next_frame, NULL);
 			}
-			else if (li >= g_project->_->layers->length && li < tab_timeline_row_count()) {
+			else if (li >= g_project->_->layers->length && li < tab_timeline_bone_row0()) {
 				tab_timeline_pending_mesh_add_frame = tab_timeline_selected_frame;
 				tab_timeline_pending_mesh_add_index = tab_timeline_row_to_mesh(li);
 				sys_notify_on_next_frame(&tab_timeline_add_mesh_keyframe_on_next_frame, NULL);
@@ -2244,6 +2593,72 @@ void tab_timeline_draw(i32 *htab) {
 				if (in_cell && g_ui->input_released_r) {
 					tab_timeline_selected_frame = i;
 					tab_timeline_selected_row   = ri;
+					ui_menu_draw(&tab_timeline_draw_frame_context_menu, -1, -1);
+				}
+			}
+			vis_row++;
+		}
+
+		// Rigs, a header row then the bones of each
+		for (i32 ri = 0; ri < tab_timeline_rig_rows() && tab_timeline_edit_stage == NULL; ++ri) {
+			i32 row = tab_timeline_bone_row0() + ri;
+			i32 rig, b;
+			tab_timeline_row_to_rig(row, &rig, &b);
+			f32 row_y  = start_y + font_h + 2 + vis_row * strip_h;
+			f32 icon_y = row_y + (strip_h - icon_size) / 2.0f;
+			i32 depth  = b >= 0 ? 1 : 0;
+			for (i32 p = rig_at_bone_parent(rig, b); p >= 0 && depth < 8; p = rig_at_bone_parent(rig, p)) {
+				depth++;
+			}
+			bool    active = rig == rig_get_active() && b == rig_selected();
+			f32     indent = depth * 6.0f * UI_SCALE();
+			rect_t *rect   = resource_tile50(icons, b >= 0 ? ICON_LINK : ICON_MOVE);
+			draw_set_color(active ? g_theme->HIGHLIGHT_COL : g_theme->LABEL_COL);
+			draw_scaled_sub_image(icons, rect->x, rect->y, rect->w, rect->h, g_ui->_x + eye_size + 4 + indent, icon_y, icon_size, icon_size);
+			draw_set_color(g_theme->LABEL_COL);
+			draw_string(b >= 0 ? rig_at_bone_name(rig, b) : rig_name(rig), g_ui->_x + eye_size + icon_size + 6 + indent, row_y + (strip_h - font_h) / 2.0f);
+			if (!tab_timeline_scrolling) {
+				bool label_hover = tab_timeline_input_in_rect(g_ui->_x, row_y, start_x - g_ui->_x, strip_h);
+				if (tab_timeline_button(row * 2 + 1, label_hover)) {
+					tab_timeline_rig_select(rig, b);
+					if (b >= 0) {
+						tab_timeline_bone_box_show();
+					}
+					else {
+						tab_timeline_rig_box_show();
+					}
+				}
+			}
+
+			for (i32 i = tab_timeline_scroll; i < tab_timeline_scroll + visible + 1 && i < tab_timeline_max_frames; i++) {
+				f32 x = start_x + (i - tab_timeline_scroll) * frame_w;
+				if (x < start_x) {
+					continue;
+				}
+				bool selected = i == tab_timeline_selected_frame && row == tab_timeline_selected_row;
+				u32  col      = selected ? sel_col : (i % 5 == 0) ? bright_col : base_col;
+				draw_set_color(col);
+				draw_filled_rect(x, row_y, frame_w - 1, strip_h - 1);
+
+				if (tab_timeline_has_script(row, i)) {
+					draw_set_color(sel_col);
+					draw_rect(x, row_y, frame_w - 1, strip_h - 1, 1 * UI_SCALE());
+				}
+				if (rig_at_key_exists(rig, b, i)) {
+					// The header row shows the frames where any bone is keyed
+					draw_set_color(g_theme->LABEL_COL);
+					draw_filled_circle(x + frame_w / 2.0f, row_y + strip_h / 2.0f, (b >= 0 ? 3.0f : 2.0f) * UI_SCALE(), 12);
+				}
+
+				bool in_cell = !tab_timeline_scrolling && tab_timeline_input_in_rect(x, row_y, frame_w, strip_h);
+				if (in_cell && g_ui->input_down) {
+					tab_timeline_selected_frame = i;
+					tab_timeline_rig_select(rig, b);
+					tab_timeline_play_time = sys_time() - (f64)i / tab_timeline_frame_rate;
+				}
+				if (in_cell && g_ui->input_released_r) {
+					tab_timeline_selected_frame = i;
+					tab_timeline_rig_select(rig, b);
 					ui_menu_draw(&tab_timeline_draw_frame_context_menu, -1, -1);
 				}
 			}

@@ -395,14 +395,20 @@ bool project_reskin_object(mesh_object_t *o, i32 frame) {
 	}
 	md->_->skin_pending = false;
 
-	vertex_array_t *pos = mesh_data_get_vertex_array(md, "pos");
-	vertex_array_t *nor = mesh_data_get_vertex_array(md, "nor");
+	vertex_array_t *pos       = mesh_data_get_vertex_array(md, "pos");
+	vertex_array_t *nor       = mesh_data_get_vertex_array(md, "nor");
+	f32             scale_pos = md->scale_pos;
 	if (!util_skin_apply(md->_->skin_blob, mesh_frame, pos->values, nor->values, &md->scale_pos)) {
 		return false;
+	}
+	if (md->scale_pos != scale_pos) {
+		o->base->transform->scale_world = md->scale_pos;
+		transform_build_matrix(o->base->transform);
 	}
 
 	md->_->skin_frame = mesh_frame;
 	mesh_data_build_vertices(md->_->vertex_buffer, md->vertex_arrays);
+	nodes_mesh_source_changed(o);
 	return true;
 }
 

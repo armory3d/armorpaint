@@ -206,14 +206,14 @@ buffer_t *util_encode_project(project_t *raw) {
 	           util_encode_packed_assets_size(raw->packed_assets) + util_encode_buffers_size(raw->brush_icons) + util_encode_buffers_size(raw->material_icons) +
 	           util_encode_buffers_size(raw->mesh_icons) + util_encode_buffers_size(raw->mesh_skins) + util_encode_f32_arrays_size(raw->mesh_transforms) +
 	           util_encode_f32_arrays_size(raw->mesh_paths) + util_encode_timeline_layers_size(raw->timeline_layers) +
-	           util_encode_timeline_meshes_size(raw->timeline_meshes);
+	           util_encode_timeline_meshes_size(raw->timeline_meshes) + (raw->rigs != NULL ? ((buffer_t *)raw->rigs)->length : 0);
 	buffer_t *encoded = malloc(sizeof(buffer_t));
 	encoded->buffer   = malloc(size);
 	encoded->length   = size;
 	encoded->capacity = size;
 
 	armpack_encode_start(encoded->buffer);
-	armpack_encode_map(46);
+	armpack_encode_map(47);
 
 	armpack_encode_string("version");
 	armpack_encode_string(raw->version);
@@ -627,6 +627,14 @@ buffer_t *util_encode_project(project_t *raw) {
 		for (i32 i = 0; i < raw->mesh_groups->length; ++i) {
 			util_encode_node_canvas(raw->mesh_groups->buffer[i]);
 		}
+	}
+	else {
+		armpack_encode_null();
+	}
+
+	armpack_encode_string("rigs");
+	if (raw->rigs != NULL) {
+		armpack_encode_array_u8(raw->rigs);
 	}
 	else {
 		armpack_encode_null();
