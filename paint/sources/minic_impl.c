@@ -131,6 +131,25 @@ void script_set_tilesheet_anim(object_t *o, char *anim) {
 	}
 }
 
+static bool _script_tween_awake = false;
+
+static void script_tween_awake(void *_) {
+	if (tween_active()) {
+		iron_delay_idle_sleep();
+		return;
+	}
+	sys_remove_update(script_tween_awake);
+	_script_tween_awake = false;
+}
+
+static void script_tween_keep_awake(void) {
+	iron_delay_idle_sleep();
+	if (!_script_tween_awake) {
+		_script_tween_awake = true;
+		sys_notify_on_update(script_tween_awake, NULL);
+	}
+}
+
 static transform_t *_script_tween_transform = NULL;
 
 static void script_tween_done(void) {
@@ -154,6 +173,7 @@ void script_tween_to(object_t *o, vec4_t to, f32 speed) {
 	    ALLOC_INIT(tween_anim_t, {.target = &t->loc.x, .to = to.x, .duration = duration, .ease = ease, .tick = script_tween_tick, .done = script_tween_done}));
 	tween_to(ALLOC_INIT(tween_anim_t, {.target = &t->loc.y, .to = to.y, .duration = duration, .ease = ease}));
 	tween_to(ALLOC_INIT(tween_anim_t, {.target = &t->loc.z, .to = to.z, .duration = duration, .ease = ease}));
+	script_tween_keep_awake();
 }
 
 static void script_timer_done(void *fn) {
@@ -162,6 +182,7 @@ static void script_timer_done(void *fn) {
 
 void script_timer(f32 delay, void *fn) {
 	tween_timer(delay, script_timer_done, fn);
+	script_tween_keep_awake();
 }
 
 void *script_update_fn = NULL;
