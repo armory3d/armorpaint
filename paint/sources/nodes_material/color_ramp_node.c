@@ -148,6 +148,8 @@ typedef struct color_ramp_stops {
 } color_ramp_stops_t;
 
 #define COLOR_RAMP_MIN_STOPS 1
+// Blender's limit
+#define COLOR_RAMP_MAX_STOPS 32
 
 static i32 color_ramp_stops_count(void *data) {
 	return (i32)(((color_ramp_stops_t *)data)->vals->length / 5);
@@ -164,7 +166,10 @@ static void color_ramp_stops_set_pos(void *data, i32 i, f32 pos) {
 static i32 color_ramp_stops_add(void *data, f32 pos) {
 	color_ramp_stops_t *ramp = data;
 	i32                 len  = (i32)(ramp->vals->length / 5);
-	f32                 r = 0.0f, g = 0.0f, b = 0.0f, a = 1.0f;
+	if (len >= COLOR_RAMP_MAX_STOPS) {
+		return -1;
+	}
+	f32 r = 0.0f, g = 0.0f, b = 0.0f, a = 1.0f;
 	if (len > 0) {
 		i32 sorted[len];
 		for (i32 i = 0; i < len; i++)
@@ -186,6 +191,10 @@ static void color_ramp_stops_remove(void *data, i32 i) {
 		vals->buffer[j] = vals->buffer[j + 5];
 	}
 	vals->length -= 5;
+}
+
+static bool color_ramp_stops_can_add(i32 count) {
+	return count < COLOR_RAMP_MAX_STOPS;
 }
 
 static bool color_ramp_stops_can_remove(i32 count) {
@@ -328,13 +337,15 @@ void nodes_material_color_ramp_button(i32 node_id) {
 	    },
 	    3);
 	ui_row(row);
-	bool enabled = g_ui->enabled;
+	bool enabled  = g_ui->enabled;
+	g_ui->enabled = enabled && color_ramp_stops_can_add(color_ramp_stops_count(&ramp));
 	color_ramp_node_clear_double_click_over_element(nodes);
 	bool add_stop = ui_button("+", UI_ALIGN_CENTER, "");
 	if (g_ui->is_hovered) {
 		ui_tooltip(tr("Add color stop"));
 	}
-	if (add_stop) {
+	g_ui->enabled = enabled;
+	if (add_stop && color_ramp_stops_can_add(color_ramp_stops_count(&ramp))) {
 		state->stops.active = color_ramp_stops_add(&ramp, color_ramp_stops_add_pos(&ramp, state->stops.active));
 		color_ramp_node_cancel_text_edit(state);
 	}
