@@ -17,6 +17,8 @@ static VkSemaphore                      framebuffer_available_semaphores[GPU_FRA
 static VkSemaphore                      rendering_finished_semaphores[GPU_FRAMEBUFFER_COUNT];
 static VkFence                          fences[GPU_FRAMES_IN_FLIGHT];
 static bool                             fences_pending[GPU_FRAMES_IN_FLIGHT];
+static VkFence                          acquire_fences[GPU_FRAMES_IN_FLIGHT];
+static bool                             acquire_fences_pending[GPU_FRAMES_IN_FLIGHT];
 static VkViewport                       current_viewport;
 static VkRect2D                         current_scissor;
 static gpu_buffer_t                    *current_vb;
@@ -679,8 +681,13 @@ static void create_swapchain() {
 static void acquire_next_image() {
 	bool recreate = surface_destroyed || swapchain_suboptimal;
 	if (!recreate) {
-		VkResult err         = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, framebuffer_available_semaphores[gpu_frame_index], VK_NULL_HANDLE,
-		                                             (uint32_t *)&framebuffer_index);
+		if (acquire_fences_pending[gpu_frame_index]) {
+			vkWaitForFences(device, 1, &acquire_fences[gpu_frame_index], VK_TRUE, UINT64_MAX);
+		}
+		vkResetFences(device, 1, &acquire_fences[gpu_frame_index]);
+		VkResult err = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, framebuffer_available_semaphores[gpu_frame_index], acquire_fences[gpu_frame_index],
+		                                     (uint32_t *)&framebuffer_index);
+		acquire_fences_pending[gpu_frame_index] = err == VK_SUCCESS || err == VK_SUBOPTIMAL_KHR;
 		surface_destroyed    = err == VK_ERROR_SURFACE_LOST_KHR;
 		swapchain_suboptimal = err == VK_SUBOPTIMAL_KHR;
 		recreate             = surface_destroyed || err == VK_ERROR_OUT_OF_DATE_KHR;
@@ -1096,6 +1103,7 @@ void gpu_init_internal(int depth_buffer_bits, bool vsync) {
 	};
 	for (int i = 0; i < GPU_FRAMES_IN_FLIGHT; ++i) {
 		vkCreateFence(device, &fence_info, NULL, &fences[i]);
+		vkCreateFence(device, &fence_info, NULL, &acquire_fences[i]);
 	}
 
 	uint8_t dummy_pixel[4] = {0, 0, 0, 0};
@@ -1277,6 +1285,11 @@ void gpu_present_internal() {
 
 	if (buffers_to_destroy_count > 0 || gpu_cleanup_pending()) {
 		vkQueueWaitIdle(queue);
+	}
+
+	if (window_vsync && acquire_fences_pending[gpu_frame_index]) {
+		vkWaitForFences(device, 1, &acquire_fences[gpu_frame_index], VK_TRUE, UINT64_MAX);
+		acquire_fences_pending[gpu_frame_index] = false;
 	}
 
 	gpu_frame_index = (gpu_frame_index + 1) % GPU_FRAMES_IN_FLIGHT;
