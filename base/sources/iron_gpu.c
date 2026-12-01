@@ -429,8 +429,8 @@ void _gpu_raytrace_dispatch_rays(gpu_texture_t *render_target, buffer_t *buffer)
 
 #ifdef WITH_BC7
 
-#include <iron_thread.h>
 #include "bc7enc.h"
+#include <iron_thread.h>
 #define BC7_THREAD_COUNT 16
 
 typedef struct {

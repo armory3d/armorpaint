@@ -688,9 +688,9 @@ static void acquire_next_image() {
 		VkResult err = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, framebuffer_available_semaphores[gpu_frame_index], acquire_fences[gpu_frame_index],
 		                                     (uint32_t *)&framebuffer_index);
 		acquire_fences_pending[gpu_frame_index] = err == VK_SUCCESS || err == VK_SUBOPTIMAL_KHR;
-		surface_destroyed    = err == VK_ERROR_SURFACE_LOST_KHR;
-		swapchain_suboptimal = err == VK_SUBOPTIMAL_KHR;
-		recreate             = surface_destroyed || err == VK_ERROR_OUT_OF_DATE_KHR;
+		surface_destroyed                       = err == VK_ERROR_SURFACE_LOST_KHR;
+		swapchain_suboptimal                    = err == VK_SUBOPTIMAL_KHR;
+		recreate                                = surface_destroyed || err == VK_ERROR_OUT_OF_DATE_KHR;
 	}
 	if (recreate) {
 		swapchain_suboptimal     = false;

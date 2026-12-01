@@ -173,6 +173,7 @@ char *iron_get_arg(i32 index) {
 // ██║██║  ██║╚██████╔╝██║ ╚████║    ██║  ██║██║     ██║
 // ╚═╝╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚═══╝    ╚═╝  ╚═╝╚═╝     ╚═╝
 
+#include "../tools/kong/dir.h"
 #include "engine.h"
 #include "iron_image.h"
 #include "iron_image_write.h"
@@ -184,7 +185,6 @@ char *iron_get_arg(i32 index) {
 #include "iron_shape.h"
 #include "iron_tween.h"
 #include "iron_zip.h"
-#include "../tools/kong/dir.h"
 #include <limits.h>
 #include <stdio.h>
 #if defined(IDLE_SLEEP) && !defined(IRON_WINDOWS)

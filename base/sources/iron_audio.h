@@ -22,14 +22,14 @@ typedef struct iron_a1_sound {
 
 typedef struct iron_a1_sound_stream {
 	struct iron_ogg *vorbis;
-	int                chans;
-	int                rate;
-	bool               myLooping;
-	float              myVolume;
-	bool               rateDecodedHack;
-	bool               end;
-	float              samples[2];
-	uint8_t           *buffer;
+	int              chans;
+	int              rate;
+	bool             myLooping;
+	float            myVolume;
+	bool             rateDecodedHack;
+	bool             end;
+	float            samples[2];
+	uint8_t         *buffer;
 } iron_a1_sound_stream_t;
 
 typedef struct iron_a2_buffer {
