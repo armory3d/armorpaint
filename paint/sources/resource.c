@@ -17,12 +17,20 @@ rect_t *resource_tile50(gpu_texture_t *img, i32 i) {
 	i32     x    = i % 12;
 	i32     y    = i / 12.0;
 	i32     size = g_config->window_scale > 1 ? 100 : 50;
-	rect_t *r    = TMP_ALLOC_INIT(rect_t, {.x = x * size, .y = y * size, .w = size, .h = size}); // Read by the caller right away
+	rect_t *r    = (rect_t *)string_tmp_alloc(sizeof(rect_t));
+	r->x         = x * size;
+	r->y         = y * size;
+	r->w         = size;
+	r->h         = size; // Read by the caller right away
 	return r;
 }
 
 rect_t *resource_tile18(gpu_texture_t *img, i32 i) {
 	i32     size = g_config->window_scale > 1 ? 36 : 18;
-	rect_t *r    = TMP_ALLOC_INIT(rect_t, {.x = i * size, .y = img->height - size, .w = size, .h = size}); // Read by the caller right away
+	rect_t *r    = (rect_t *)string_tmp_alloc(sizeof(rect_t));
+	r->x         = i * size;
+	r->y         = img->height - size;
+	r->w         = size;
+	r->h         = size; // Read by the caller right away
 	return r;
 }

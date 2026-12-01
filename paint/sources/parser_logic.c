@@ -64,7 +64,8 @@ logic_node_ext_t *parser_logic_create_node_instance(char *node_type, ui_node_t *
 	if (any_map_get(parser_logic_custom_nodes, node_type) != NULL) {
 		logic_node_t *node = logic_node_create(NULL);
 		node->get          = any_map_get(parser_logic_custom_nodes, node_type);
-		node->ext          = ALLOC_INIT(logic_node_ext_t, {.base = node});
+		node->ext          = calloc(1, sizeof(logic_node_ext_t));
+		node->ext->base    = node;
 		return node->ext;
 	}
 	if (nodes_brush_creates == NULL) {

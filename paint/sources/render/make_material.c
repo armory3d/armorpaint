@@ -108,7 +108,9 @@ void make_material_parse_mesh_material() {
 
 	// The first pass decides the layer pass count
 	for (i32 i = 0; i == 0 || i < make_mesh_layer_pass_count; ++i) {
-		material_t            *mm  = ALLOC_INIT(material_t, {.name = "Material", .canvas = NULL});
+		material_t *mm             = calloc(1, sizeof(material_t));
+		mm->name                   = "Material";
+		mm->canvas                 = NULL;
 		node_shader_context_t *con = make_mesh_run(mm, i);
 		shader_context_load(con->data);
 		any_array_push(make_material_mesh_scons, con->data);
@@ -130,7 +132,9 @@ void make_material_parse_mesh_preview_material() {
 	}
 
 	// Replaces the first mesh pass shader, make_material_parse_mesh_material() restores it
-	material_t            *sd  = ALLOC_INIT(material_t, {.name = "Material", .canvas = NULL});
+	material_t *sd             = calloc(1, sizeof(material_t));
+	sd->name                   = "Material";
+	sd->canvas                 = NULL;
 	node_shader_context_t *con = make_mesh_preview_run(sd, false);
 	shader_context_load(con->data);
 	if (make_material_mesh_scons == NULL) {
@@ -326,8 +330,10 @@ void make_material_parse_paint_material(bool bake_previews) {
 			draw_begin(current, false, 0);
 	}
 
-	material_t            *sdata = ALLOC_INIT(material_t, {.name = "Material", .canvas = g_context->material->canvas});
-	node_shader_context_t *con   = make_paint_run(sdata);
+	material_t *sdata          = calloc(1, sizeof(material_t));
+	sdata->name                = "Material";
+	sdata->canvas              = g_context->material->canvas;
+	node_shader_context_t *con = make_paint_run(sdata);
 	shader_context_load(con->data);
 	make_material_set_paint_scon(con->data);
 	node_shader_context_free(con);
@@ -356,7 +362,9 @@ shader_context_t *make_material_parse_node_preview_material(ui_node_t *node, ui_
 		return NULL;
 	}
 
-	material_t            *sdata         = ALLOC_INIT(material_t, {.name = "Material", .canvas = g_context->material->canvas});
+	material_t *sdata                    = calloc(1, sizeof(material_t));
+	sdata->name                          = "Material";
+	sdata->canvas                        = g_context->material->canvas;
 	node_shader_context_t *con           = make_node_preview_run(sdata, node, group, parents);
 	bool                   compile_error = false;
 	shader_context_t      *scon;
@@ -468,8 +476,10 @@ void make_material_parse_depth_material() {
 	if (make_material_depth_scon != NULL) {
 		make_material_delete_context(make_material_depth_scon);
 	}
-	material_t            *sdata = ALLOC_INIT(material_t, {.name = "Material", .canvas = g_context->material->canvas});
-	node_shader_context_t *con   = make_depth_run(sdata);
+	material_t *sdata          = calloc(1, sizeof(material_t));
+	sdata->name                = "Material";
+	sdata->canvas              = g_context->material->canvas;
+	node_shader_context_t *con = make_depth_run(sdata);
 	shader_context_load(con->data);
 	make_material_depth_scon = con->data;
 	node_shader_context_free(con);

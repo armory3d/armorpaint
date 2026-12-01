@@ -21,7 +21,7 @@ ui_node_socket_t_array_t *util_clone_canvas_sockets(ui_node_socket_t_array_t *so
 	}
 	ui_node_socket_t_array_t *r = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < sockets->length; ++i) {
-		ui_node_socket_t *s = ALLOC_INIT(ui_node_socket_t, {0});
+		ui_node_socket_t *s = calloc(1, sizeof(ui_node_socket_t));
 		s->id               = sockets->buffer[i]->id;
 		s->node_id          = sockets->buffer[i]->node_id;
 		s->name             = string_copy(sockets->buffer[i]->name);
@@ -43,7 +43,7 @@ ui_node_button_t_array_t *util_clone_canvas_buttons(ui_node_button_t_array_t *bu
 	}
 	ui_node_button_t_array_t *r = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < buttons->length; ++i) {
-		ui_node_button_t *b = ALLOC_INIT(ui_node_button_t, {0});
+		ui_node_button_t *b = calloc(1, sizeof(ui_node_button_t));
 		b->name             = string_copy(buttons->buffer[i]->name);
 		b->type             = string_copy(buttons->buffer[i]->type);
 		b->output           = buttons->buffer[i]->output;
@@ -62,7 +62,7 @@ ui_node_t *util_clone_canvas_node(ui_node_t *n) {
 	if (n == NULL) {
 		return NULL;
 	}
-	ui_node_t *r = ALLOC_INIT(ui_node_t, {0});
+	ui_node_t *r = calloc(1, sizeof(ui_node_t));
 	r->id        = n->id;
 	r->name      = string_copy(n->name);
 	r->type      = string_copy(n->type);
@@ -106,7 +106,7 @@ ui_node_link_t_array_t *util_clone_canvas_links(ui_node_link_t_array_t *links) {
 	}
 	ui_node_link_t_array_t *r = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < links->length; ++i) {
-		ui_node_link_t *l = ALLOC_INIT(ui_node_link_t, {0});
+		ui_node_link_t *l = calloc(1, sizeof(ui_node_link_t));
 		l->id             = links->buffer[i]->id;
 		l->from_id        = links->buffer[i]->from_id;
 		l->from_socket    = links->buffer[i]->from_socket;
@@ -121,7 +121,7 @@ ui_node_canvas_t *util_clone_canvas(ui_node_canvas_t *c) {
 	if (c == NULL) {
 		return NULL;
 	}
-	ui_node_canvas_t *r = ALLOC_INIT(ui_node_canvas_t, {0});
+	ui_node_canvas_t *r = calloc(1, sizeof(ui_node_canvas_t));
 	r->name             = string_copy(c->name);
 	r->nodes            = util_clone_canvas_nodes(c->nodes);
 	r->links            = util_clone_canvas_links(c->links);
@@ -129,7 +129,7 @@ ui_node_canvas_t *util_clone_canvas(ui_node_canvas_t *c) {
 }
 
 swatch_color_t *util_clone_swatch_color(swatch_color_t *s) {
-	swatch_color_t *r = ALLOC_INIT(swatch_color_t, {0});
+	swatch_color_t *r = calloc(1, sizeof(swatch_color_t));
 	r->base           = s->base;
 	r->opacity        = s->opacity;
 	r->occlusion      = s->occlusion;

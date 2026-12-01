@@ -3,24 +3,25 @@
 
 node_shader_context_t *make_mesh_preview_run(material_t *data, bool viewport) {
 	char             *context_id = "mesh";
-	shader_context_t *props      = ALLOC_INIT(shader_context_t, {.name            = context_id,
-	                                                             .depth_write     = true,
-	                                                             .compare_mode    = "less",
-	                                                             .cull_mode       = "clockwise",
-	                                                             .vertex_elements = any_array_create_from_raw(
-	                                                                 (void *[]){
-	                                                                     ALLOC_INIT(vertex_element_t, {.name = "pos", .data = "short4norm"}),
-	                                                                     ALLOC_INIT(vertex_element_t, {.name = "nor", .data = "short2norm"}),
-	                                                                     ALLOC_INIT(vertex_element_t, {.name = "tex", .data = "short2norm"}),
-	                                                                 },
-	                                                                 3),
-	                                                             .color_attachments = any_array_create_from_raw(
-	                                                                 (void *[]){
-	                                                                     "RGBA64",
-	                                                                     "RGBA64",
-	                                                                 },
-	                                                                 2),
-	                                                             .depth_attachment = "D32"});
+	shader_context_t *props      = calloc(1, sizeof(shader_context_t));
+	props->name                  = context_id;
+	props->depth_write           = true;
+	props->compare_mode          = "less";
+	props->cull_mode             = "clockwise";
+	props->vertex_elements       = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_element_create("pos", "short4norm"),
+	        vertex_element_create("nor", "short2norm"),
+	        vertex_element_create("tex", "short2norm"),
+	    },
+	    3);
+	props->color_attachments = any_array_create_from_raw(
+	    (void *[]){
+	        "RGBA64",
+	        "RGBA64",
+	    },
+	    2);
+	props->depth_attachment = "D32";
 
 	if (viewport && render_path_base_gbuffer_uv()) {
 		string_array_push(props->color_attachments, "RGBA64");
@@ -158,7 +159,9 @@ shader_data_t *make_mesh_preview_viewport(slot_material_t *slot) {
 	slot_material_t *_material = g_context->material;
 	g_context->material        = slot;
 
-	material_t            *mm  = ALLOC_INIT(material_t, {.name = "Material", .canvas = NULL});
+	material_t *mm             = calloc(1, sizeof(material_t));
+	mm->name                   = "Material";
+	mm->canvas                 = NULL;
 	node_shader_context_t *con = make_mesh_preview_run(mm, true);
 	shader_context_load(con->data);
 
@@ -174,7 +177,12 @@ shader_data_t *make_mesh_preview_viewport(slot_material_t *slot) {
 	blend_type_t   _brush_blending       = g_context->brush_blending;
 	g_context->tool                      = TOOL_TYPE_FILL;
 	g_context->fill_type                 = FILL_TYPE_OBJECT;
-	g_context->layer                     = ALLOC_INIT(slot_layer_t, {.fill_material = slot, .uv_type = UV_TYPE_UVMAP, .scale = 1.0, .visible = true});
+	slot_layer_t *preview_layer          = calloc(1, sizeof(slot_layer_t));
+	preview_layer->fill_material         = slot;
+	preview_layer->uv_type               = UV_TYPE_UVMAP;
+	preview_layer->scale                 = 1.0;
+	preview_layer->visible               = true;
+	g_context->layer                     = preview_layer;
 	g_context->select_active             = false;
 	g_context->colorid_picked            = false;
 	g_context->picker_material_mask      = false;
@@ -183,7 +191,9 @@ shader_data_t *make_mesh_preview_viewport(slot_material_t *slot) {
 	g_context->brush_mask_image          = NULL;
 	g_context->brush_blending            = BLEND_TYPE_MIX;
 
-	material_t            *amm  = ALLOC_INIT(material_t, {.name = "Material", .canvas = slot->canvas});
+	material_t *amm             = calloc(1, sizeof(material_t));
+	amm->name                   = "Material";
+	amm->canvas                 = slot->canvas;
 	node_shader_context_t *acon = make_paint_run_context(amm, "atlas");
 	shader_context_load(acon->data);
 
@@ -199,10 +209,10 @@ shader_data_t *make_mesh_preview_viewport(slot_material_t *slot) {
 	g_context->brush_mask_image     = _brush_mask_image;
 	g_context->brush_blending       = _brush_blending;
 
-	shader_data_t *md = ALLOC_INIT(shader_data_t, {0});
+	shader_data_t *md = calloc(1, sizeof(shader_data_t));
 	md->name          = string("_material_%s", i32_to_string(slot->id));
 	md->contexts      = any_array_create_from_raw((void *[]){con->data, acon->data}, 2);
-	md->_             = ALLOC_INIT(shader_data_runtime_t, {.uid = 0});
+	md->_             = calloc(1, sizeof(shader_data_runtime_t));
 	node_shader_context_free(con);
 	node_shader_context_free(acon);
 

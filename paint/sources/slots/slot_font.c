@@ -2,7 +2,7 @@
 #include "../global.h"
 
 slot_font_t *slot_font_create(char *name, draw_font_t *font, char *file) {
-	slot_font_t *raw   = ALLOC_INIT(slot_font_t, {0});
+	slot_font_t *raw   = calloc(1, sizeof(slot_font_t));
 	raw->preview_ready = false;
 	raw->id            = 0;
 

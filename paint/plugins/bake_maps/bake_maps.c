@@ -11,6 +11,7 @@
 #include "engine.h"
 #include "iron_array.h"
 #include "iron_image.h"
+#include "iron_image_write.h"
 #include "iron_input.h"
 #include "iron_map.h"
 #include "iron_obj.h"
@@ -48,8 +49,6 @@ i32                config_get_texture_res_x();
 i32                config_get_texture_res_y();
 extern bool        bake_texture_node_baking;
 extern i32         render_path_raytrace_bake_current_sample;
-unsigned char     *stbi_load_from_memory(unsigned char const *buffer, int len, int *x, int *y, int *comp, int req_comp);
-void               stbi_image_free(void *p);
 
 #define BAKE_TYPE_CAVITY 14 // Cpu only, signed curvature of the sampled surface
 
@@ -2536,12 +2535,12 @@ static minic_val_t bake_maps_inpaint_apply(minic_val_t *a, int n) {
 	}
 	i32 w = bake_rays_w, h = bake_rays_h;
 	i32 iw, ih, comp;
-	u8 *px = stbi_load_from_memory(blob->buffer, blob->length, &iw, &ih, &comp, 4);
+	u8 *px = iron_image_load(blob->buffer, blob->length, &iw, &ih, &comp);
 	free(blob->buffer);
 	free(blob);
 	if (px == NULL || iw != w || ih != h) {
 		if (px != NULL) {
-			stbi_image_free(px);
+			free(px);
 		}
 		return minic_val_int(0);
 	}
@@ -2589,7 +2588,7 @@ static minic_val_t bake_maps_inpaint_apply(minic_val_t *a, int n) {
 	free(j.src);
 	free(todo);
 	free(isl);
-	stbi_image_free(px);
+	free(px);
 	return minic_val_int(count > 0);
 }
 

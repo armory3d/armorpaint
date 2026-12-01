@@ -4,24 +4,25 @@
 static shader_data_t *particle_bullet_material = NULL;
 
 static node_shader_context_t *make_particle_bullet_run() {
-	material_t            *mat   = ALLOC_INIT(material_t, {.name = "particle_bullet", .canvas = NULL});
-	shader_context_t      *props = ALLOC_INIT(shader_context_t, {
-	                                                                .name            = "mesh",
-	                                                                .depth_write     = true,
-	                                                                .compare_mode    = "less",
-	                                                                .cull_mode       = "clockwise",
-	                                                                .vertex_elements = any_array_create_from_raw(
-	                                                                    (void *[]){
-	                                                                        ALLOC_INIT(vertex_element_t, {.name = "pos", .data = "short4norm"}),
-	                                                                        ALLOC_INIT(vertex_element_t, {.name = "nor", .data = "short2norm"}),
-	                                                                        ALLOC_INIT(vertex_element_t, {.name = "tex", .data = "short2norm"}),
-	                                                                    },
-	                                                                    3),
-	                                                                .color_attachments = any_array_create_from_raw((void *[]){"RGBA64", "RGBA64", "RGBA64"}, 3),
-	                                                                .depth_attachment  = "D32",
-	                                                            });
-	node_shader_context_t *con   = node_shader_context_create(mat, props);
-	node_shader_t         *kong  = node_shader_context_make_kong(con);
+	material_t *mat         = calloc(1, sizeof(material_t));
+	mat->name               = "particle_bullet";
+	mat->canvas             = NULL;
+	shader_context_t *props = calloc(1, sizeof(shader_context_t));
+	props->name             = "mesh";
+	props->depth_write      = true;
+	props->compare_mode     = "less";
+	props->cull_mode        = "clockwise";
+	props->vertex_elements  = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_element_create("pos", "short4norm"),
+	        vertex_element_create("nor", "short2norm"),
+	        vertex_element_create("tex", "short2norm"),
+	    },
+	    3);
+	props->color_attachments    = any_array_create_from_raw((void *[]){"RGBA64", "RGBA64", "RGBA64"}, 3);
+	props->depth_attachment     = "D32";
+	node_shader_context_t *con  = node_shader_context_create(mat, props);
+	node_shader_t         *kong = node_shader_context_make_kong(con);
 
 	kong->frag_n   = true;
 	kong->frag_out = "float4[3]";
@@ -61,11 +62,10 @@ shader_data_t *make_particle_get_bullet_material() {
 	node_shader_context_t *con = make_particle_bullet_run();
 	shader_context_load(con->data);
 
-	particle_bullet_material = ALLOC_INIT(shader_data_t, {
-	                                                         .name     = "particle_bullet",
-	                                                         .contexts = any_array_create_from_raw((void *[]){con->data}, 1),
-	                                                         ._        = ALLOC_INIT(shader_data_runtime_t, {.uid = 0.0}),
-	                                                     });
+	particle_bullet_material           = calloc(1, sizeof(shader_data_t));
+	particle_bullet_material->name     = "particle_bullet";
+	particle_bullet_material->contexts = any_array_create_from_raw((void *[]){con->data}, 1);
+	particle_bullet_material->_        = calloc(1, sizeof(shader_data_runtime_t));
 	return particle_bullet_material;
 }
 

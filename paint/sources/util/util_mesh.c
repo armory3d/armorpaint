@@ -286,9 +286,7 @@ mesh_data_t *util_mesh_data_duplicate(mesh_data_t *source) {
 	raw->vertex_arrays = (vertex_array_t_array_t *)any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < source->vertex_arrays->length; ++i) {
 		vertex_array_t *src = source->vertex_arrays->buffer[i];
-		vertex_array_t *va =
-		    ALLOC_INIT(vertex_array_t,
-			           {.attrib = string_copy(src->attrib), .data = string_copy(src->data), .values = i16_array_create_from_array(src->values)});
+		vertex_array_t *va  = vertex_array_create(string_copy(src->attrib), string_copy(src->data), i16_array_create_from_array(src->values));
 		any_array_push(raw->vertex_arrays, va);
 	}
 
@@ -427,23 +425,24 @@ static mesh_data_t *util_mesh_build_merged_data(mesh_object_t_array_t *paint_obj
 		voff += math_floor(vas->buffer[0]->values->length / 4.0);
 		ioff += math_floor(ias->length);
 	}
-	mesh_data_t *raw = ALLOC_INIT(mesh_data_t, {.name          = name,
-	                                            .vertex_arrays = any_array_create_from_raw(
-	                                                (void *[]){
-	                                                    ALLOC_INIT(vertex_array_t, {.values = va0, .attrib = "pos", .data = "short4norm"}),
-	                                                    ALLOC_INIT(vertex_array_t, {.values = va1, .attrib = "nor", .data = "short2norm"}),
-	                                                    ALLOC_INIT(vertex_array_t, {.values = va2, .attrib = "tex", .data = "short2norm"}),
-	                                                },
-	                                                3),
-	                                            .index_array = ia,
-	                                            .scale_pos   = max_scale,
-	                                            .scale_tex   = 1.0});
+	mesh_data_t *raw   = calloc(1, sizeof(mesh_data_t));
+	raw->name          = name;
+	raw->vertex_arrays = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_array_create("pos", "short4norm", va0),
+	        vertex_array_create("nor", "short2norm", va1),
+	        vertex_array_create("tex", "short2norm", va2),
+	    },
+	    3);
+	raw->index_array = ia;
+	raw->scale_pos   = max_scale;
+	raw->scale_tex   = 1.0;
 	if (vatex1 != NULL) {
-		vertex_array_t *va = ALLOC_INIT(vertex_array_t, {.values = vatex1, .attrib = "tex1", .data = "short2norm"});
+		vertex_array_t *va = vertex_array_create("tex1", "short2norm", vatex1);
 		any_array_push(raw->vertex_arrays, va);
 	}
 	if (vacol != NULL) {
-		vertex_array_t *va = ALLOC_INIT(vertex_array_t, {.values = vacol, .attrib = "col", .data = "short4norm"});
+		vertex_array_t *va = vertex_array_create("col", "short4norm", vacol);
 		any_array_push(raw->vertex_arrays, va);
 	}
 	return raw;
@@ -1222,7 +1221,11 @@ void util_mesh_uv_unwrap(mesh_object_t_array_t *objects) {
 	inda->buffer                  = malloc(merged_inda->length * sizeof(u32));
 	memcpy(inda->buffer, merged_inda->buffer, merged_inda->length * sizeof(u32));
 
-	raw_mesh_t *mesh = ALLOC_INIT(raw_mesh_t, {.posa = posa, .nora = nora, .texa = NULL, .inda = inda});
+	raw_mesh_t *mesh = calloc(1, sizeof(raw_mesh_t));
+	mesh->posa       = posa;
+	mesh->nora       = nora;
+	mesh->texa       = NULL;
+	mesh->inda       = inda;
 	util_uv_unwrap_run(mesh);
 
 	i32 ioff = 0;
@@ -1822,17 +1825,18 @@ static void _util_mesh_decimate(mesh_object_t *o, f32 ratio) {
 	free(remap);
 	free(compact_id);
 
-	mesh_data_t *raw = ALLOC_INIT(mesh_data_t, {.name          = string("%s_decimated", o->base->name),
-	                                            .vertex_arrays = any_array_create_from_raw(
-	                                                (void *[]){
-	                                                    ALLOC_INIT(vertex_array_t, {.values = new_va0, .attrib = "pos", .data = "short4norm"}),
-	                                                    ALLOC_INIT(vertex_array_t, {.values = new_va1, .attrib = "nor", .data = "short2norm"}),
-	                                                    ALLOC_INIT(vertex_array_t, {.values = new_va2, .attrib = "tex", .data = "short2norm"}),
-	                                                },
-	                                                3),
-	                                            .index_array = new_inda,
-	                                            .scale_pos   = o->data->scale_pos,
-	                                            .scale_tex   = 1.0});
+	mesh_data_t *raw   = calloc(1, sizeof(mesh_data_t));
+	raw->name          = string("%s_decimated", o->base->name);
+	raw->vertex_arrays = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_array_create("pos", "short4norm", new_va0),
+	        vertex_array_create("nor", "short2norm", new_va1),
+	        vertex_array_create("tex", "short2norm", new_va2),
+	    },
+	    3);
+	raw->index_array = new_inda;
+	raw->scale_pos   = o->data->scale_pos;
+	raw->scale_tex   = 1.0;
 
 	mesh_data_t *new_data    = mesh_data_create(raw);
 	new_data->_->owns_arrays = true;
@@ -2557,17 +2561,18 @@ static void _util_mesh_bevel(mesh_object_t *o, f32 amount) {
 	array_delete(next_ring);
 	array_delete(out);
 
-	mesh_data_t *raw         = ALLOC_INIT(mesh_data_t, {.name          = string("%s_beveled", o->base->name),
-	                                                    .vertex_arrays = any_array_create_from_raw(
-	                                                        (void *[]){
-	                                                            ALLOC_INIT(vertex_array_t, {.values = new_va0, .attrib = "pos", .data = "short4norm"}),
-	                                                            ALLOC_INIT(vertex_array_t, {.values = new_va1, .attrib = "nor", .data = "short2norm"}),
-	                                                            ALLOC_INIT(vertex_array_t, {.values = new_va2, .attrib = "tex", .data = "short2norm"}),
-	                                                        },
-	                                                        3),
-	                                                    .index_array = new_inda,
-	                                                    .scale_pos   = o->data->scale_pos,
-	                                                    .scale_tex   = 1.0});
+	mesh_data_t *raw   = calloc(1, sizeof(mesh_data_t));
+	raw->name          = string("%s_beveled", o->base->name);
+	raw->vertex_arrays = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_array_create("pos", "short4norm", new_va0),
+	        vertex_array_create("nor", "short2norm", new_va1),
+	        vertex_array_create("tex", "short2norm", new_va2),
+	    },
+	    3);
+	raw->index_array         = new_inda;
+	raw->scale_pos           = o->data->scale_pos;
+	raw->scale_tex           = 1.0;
 	mesh_data_t *new_data    = mesh_data_create(raw);
 	new_data->_->owns_arrays = true;
 	if (!util_mesh_data_is_shared(o->data)) {
@@ -2680,17 +2685,18 @@ static void _util_mesh_subdivide(mesh_object_t *o) {
 		new_inda->buffer[b + 11] = e2;
 	}
 
-	mesh_data_t *raw          = ALLOC_INIT(mesh_data_t, {.name          = string("%s_subdivided", o->base->name),
-	                                                     .vertex_arrays = any_array_create_from_raw(
-	                                                         (void *[]){
-	                                                             ALLOC_INIT(vertex_array_t, {.values = new_va0, .attrib = "pos", .data = "short4norm"}),
-	                                                             ALLOC_INIT(vertex_array_t, {.values = new_va1, .attrib = "nor", .data = "short2norm"}),
-	                                                             ALLOC_INIT(vertex_array_t, {.values = new_va2, .attrib = "tex", .data = "short2norm"}),
-	                                                         },
-	                                                         3),
-	                                                     .index_array = new_inda,
-	                                                     .scale_pos   = o->data->scale_pos,
-	                                                     .scale_tex   = o->data->scale_tex});
+	mesh_data_t *raw   = calloc(1, sizeof(mesh_data_t));
+	raw->name          = string("%s_subdivided", o->base->name);
+	raw->vertex_arrays = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_array_create("pos", "short4norm", new_va0),
+	        vertex_array_create("nor", "short2norm", new_va1),
+	        vertex_array_create("tex", "short2norm", new_va2),
+	    },
+	    3);
+	raw->index_array          = new_inda;
+	raw->scale_pos            = o->data->scale_pos;
+	raw->scale_tex            = o->data->scale_tex;
 	mesh_data_t *new_data2    = mesh_data_create(raw);
 	new_data2->_->owns_arrays = true;
 	if (!util_mesh_data_is_shared(o->data)) {
@@ -2967,7 +2973,9 @@ void util_mesh_split(mesh_object_t *o) {
 		for (i32 k = 0; k < vas->length; ++k) {
 			vertex_array_t *src    = vas->buffer[k];
 			i32             stride = math_floor(src->values->length / (f32)num_verts);
-			vertex_array_t *va     = ALLOC_INIT(vertex_array_t, {.attrib = string_copy(src->attrib), .data = string_copy(src->data)});
+			vertex_array_t *va     = calloc(1, sizeof(vertex_array_t));
+			va->attrib             = string_copy(src->attrib);
+			va->data               = string_copy(src->data);
 			va->values             = i16_array_create(vcount[c] * stride);
 			any_array_push(raw->vertex_arrays, va);
 		}

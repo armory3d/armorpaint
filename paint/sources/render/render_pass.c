@@ -23,31 +23,30 @@ static i32 render_pass_builtin(char *name) {
 }
 
 static void render_pass_add_const(shader_context_t *scon, char *name, char *type, char *link) {
-	shader_const_t *c = ALLOC_INIT(shader_const_t, {.name = string_copy(name), .type = type, .link = string_copy(link)});
+	shader_const_t *c = shader_const_create(string_copy(name), type, string_copy(link));
 	any_array_push(scon->constants, c);
 }
 
 render_pass_t *render_pass_create(char *frag, render_pass_stage_t stage) {
-	render_pass_t *p = ALLOC_INIT(render_pass_t, {.stage = stage, .id = render_pass_ids++});
+	render_pass_t *p = calloc(1, sizeof(render_pass_t));
+	p->stage         = stage;
+	p->id            = render_pass_ids++;
 
-	shader_context_t *scon =
-	    ALLOC_INIT(shader_context_t,
-		           {
-	                   .name                    = "pass",
-	                   .depth_write             = false,
-	                   .compare_mode            = "always",
-	                   .cull_mode               = "none",
-	                   .shader_from_source      = true,
-	                   .blend_source            = "source_alpha",
-	                   .blend_destination       = "inverse_source_alpha",
-	                   .alpha_blend_source      = "blend_zero",
-	                   .alpha_blend_destination = "blend_one",
-	                   .color_attachments       = any_array_create_from_raw((void *[]){"RGBA64"}, 1),
-	                   .depth_attachment        = "NONE",
-	                   .vertex_elements         = any_array_create_from_raw((void *[]){ALLOC_INIT(vertex_element_t, {.name = "pos", .data = "float2"})}, 1),
-	                   .constants               = any_array_create_from_raw((void *[]){}, 0),
-	                   .texture_units           = any_array_create_from_raw((void *[]){ALLOC_INIT(tex_unit_t, {.name = "gbufferD"})}, 1),
-	               });
+	shader_context_t *scon        = calloc(1, sizeof(shader_context_t));
+	scon->name                    = "pass";
+	scon->depth_write             = false;
+	scon->compare_mode            = "always";
+	scon->cull_mode               = "none";
+	scon->shader_from_source      = true;
+	scon->blend_source            = "source_alpha";
+	scon->blend_destination       = "inverse_source_alpha";
+	scon->alpha_blend_source      = "blend_zero";
+	scon->alpha_blend_destination = "blend_one";
+	scon->color_attachments       = any_array_create_from_raw((void *[]){"RGBA64"}, 1);
+	scon->depth_attachment        = "NONE";
+	scon->vertex_elements         = any_array_create_from_raw((void *[]){vertex_element_create("pos", "float2")}, 1);
+	scon->constants               = any_array_create_from_raw((void *[]){}, 0);
+	scon->texture_units           = any_array_create_from_raw((void *[]){tex_unit_create("gbufferD", NULL)}, 1);
 
 	// The wrapper reads these, the rest only when the code does
 	for (i32 i = 0; i < 4; ++i) {
@@ -111,7 +110,8 @@ float4 frag(vert_out input) {\n\
 
 	p->scon                     = scon;
 	p->handle                   = string("_pass%d", p->id);
-	cached_shader_context_t *cc = ALLOC_INIT(cached_shader_context_t, {.context = scon});
+	cached_shader_context_t *cc = calloc(1, sizeof(cached_shader_context_t));
+	cc->context                 = scon;
 	if (_render_path_cached_shader_contexts == NULL) {
 		_render_path_cached_shader_contexts = any_map_create();
 	}
@@ -130,7 +130,7 @@ void render_pass_set_vec4(render_pass_t *p, char *name, f32 x, f32 y, f32 z, f32
 	char   *link = string_tmp("_pass%d_%s", p->id, name);
 	vec4_t *v    = any_map_get(render_pass_values, link);
 	if (v == NULL) {
-		v = ALLOC_INIT(vec4_t, {0});
+		v = calloc(1, sizeof(vec4_t));
 		any_map_set(render_pass_values, string_copy(link), v);
 	}
 	if (v->x != x || v->y != y || v->z != z || v->w != w) {

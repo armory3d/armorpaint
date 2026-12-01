@@ -24,7 +24,7 @@ static void _grid_init() {
 	if (_grid_pipeline != NULL) {
 		return;
 	}
-	gpu_vertex_structure_t *vs = ALLOC_INIT(gpu_vertex_structure_t, {0});
+	gpu_vertex_structure_t *vs = calloc(1, sizeof(gpu_vertex_structure_t));
 	gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_4X);
 	gpu_vertex_structure_add(vs, "col", GPU_VERTEX_DATA_F32_4X);
 	_grid_pipeline                          = gpu_create_pipeline();

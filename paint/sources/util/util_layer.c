@@ -915,8 +915,7 @@ void layers_create_filter_on_next_frame(void *_) {
 	n->y                                 = 100;
 
 	for (int i = 0; i < 9; ++i) {
-		ui_node_link_t *l =
-		    ALLOC_INIT(ui_node_link_t, {.id = ui_next_link_id(canvas->links), .from_id = n->id, .from_socket = i, .to_id = nout->id, .to_socket = i});
+		ui_node_link_t *l = ui_node_link_create(ui_next_link_id(canvas->links), n->id, i, nout->id, i);
 		any_array_push(canvas->links, l);
 	}
 
@@ -1020,7 +1019,9 @@ static void layers_bake_opacity(slot_layer_t *l) {
 	}
 	else if (l->mask_opacity < 1.0) {
 		render_target_t *black = any_map_get(render_path_render_targets, "empty_black");
-		slot_layer_t    *m     = ALLOC_INIT(slot_layer_t, {.texpaint = black->_image, .mask_opacity = 1.0 - l->mask_opacity});
+		slot_layer_t    *m     = calloc(1, sizeof(slot_layer_t));
+		m->texpaint            = black->_image;
+		m->mask_opacity        = 1.0 - l->mask_opacity;
 		layers_apply_mask(l, m);
 		free(m);
 		l->mask_opacity = 1.0;
@@ -1427,7 +1428,8 @@ slot_layer_t *layers_flatten(bool height_to_normal, slot_layer_t_array_t *layers
 			layers_make_temp_mask_img();
 			draw_begin(pipes_temp_mask_image, GPU_CLEAR_COLOR, 0xffffffff);
 			draw_end();
-			slot_layer_t *l1 = ALLOC_INIT(slot_layer_t, {.texpaint = pipes_temp_mask_image});
+			slot_layer_t *l1 = calloc(1, sizeof(slot_layer_t));
+			l1->texpaint     = pipes_temp_mask_image;
 			for (i32 i = 0; i < l1masks->length; ++i) {
 				layers_merge_layer(l1, layers_move_preview(l1masks->buffer[i]), false);
 			}
@@ -1526,7 +1528,10 @@ slot_layer_t *layers_flatten(bool height_to_normal, slot_layer_t_array_t *layers
 		layers_draw_mesh_materials();
 	}
 
-	slot_layer_t *l0 = ALLOC_INIT(slot_layer_t, {.texpaint = layers_expa, .texpaint_nor = layers_expb, .texpaint_pack = layers_expc});
+	slot_layer_t *l0  = calloc(1, sizeof(slot_layer_t));
+	l0->texpaint      = layers_expa;
+	l0->texpaint_nor  = layers_expb;
+	l0->texpaint_pack = layers_expc;
 
 	// Merge height map into normal map
 	if (height_to_normal && make_material_height_used) {

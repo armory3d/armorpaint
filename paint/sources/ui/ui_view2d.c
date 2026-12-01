@@ -22,7 +22,7 @@ void ui_view2d_init() {
 
 	ui_view2d_pipe->vertex_shader   = sys_get_shader("layer_view.vert");
 	ui_view2d_pipe->fragment_shader = sys_get_shader("layer_view.frag");
-	gpu_vertex_structure_t *vs      = ALLOC_INIT(gpu_vertex_structure_t, {0});
+	gpu_vertex_structure_t *vs      = calloc(1, sizeof(gpu_vertex_structure_t));
 	gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
 	gpu_vertex_structure_add(vs, "tex", GPU_VERTEX_DATA_F32_2X);
 	gpu_vertex_structure_add(vs, "col", GPU_VERTEX_DATA_F32_4X);

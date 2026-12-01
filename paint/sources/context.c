@@ -2,7 +2,7 @@
 #include "global.h"
 
 void context_init() {
-	g_context = ALLOC_INIT(context_t, {0});
+	g_context = calloc(1, sizeof(context_t));
 
 	g_context->merged_object_is_atlas       = false; // Only objects referenced by atlas are merged
 	g_context->ddirty                       = 0;     // depth

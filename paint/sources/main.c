@@ -349,7 +349,7 @@ void _kickstart() {
 	ui_menubar_w            = ui_menubar_default_w;
 	translator_translations = any_map_create();
 
-	g_project                     = ALLOC_INIT(project_t, {0});
+	g_project                     = calloc(1, sizeof(project_t));
 	g_project->_                  = calloc(1, sizeof(project_runtime_t));
 	g_project->_->filepath        = "";
 	g_project->_->assets          = any_array_create_from_raw((void *[]){}, 0);

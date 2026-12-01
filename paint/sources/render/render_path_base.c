@@ -649,7 +649,7 @@ static gpu_pipeline_t *render_path_base_mesh_pipe(render_path_base_mesh_pipes_t 
 	gpu_pipeline_t *pipe         = gpu_create_pipeline();
 	pipe->vertex_shader          = sys_get_shader(vert);
 	pipe->fragment_shader        = sys_get_shader(frag);
-	gpu_vertex_structure_t *vs   = ALLOC_INIT(gpu_vertex_structure_t, {0});
+	gpu_vertex_structure_t *vs   = calloc(1, sizeof(gpu_vertex_structure_t));
 	*vs                          = *structure;
 	pipe->input_layout           = vs;
 	pipe->color_attachment_count = 1;

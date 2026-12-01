@@ -12,20 +12,19 @@ static mesh_geo_t *nodes_mesh_eval_node(ui_node_t *node);
 
 static ui_node_socket_t *nodes_mesh_socket(char *name, char *type, f32_array_t *value, f32 min, f32 max, f32 precision) {
 	bool is_mesh = string_equals(type, "MESH");
-	return ALLOC_INIT(ui_node_socket_t, {.name          = name,
-	                                     .type          = type,
-	                                     .color         = is_mesh ? NODES_MESH_SOCKET_COL : nodes_material_get_socket_color(type),
-	                                     .default_value = value,
-	                                     .min           = min,
-	                                     .max           = max,
-	                                     .precision     = precision,
-	                                     .display       = string_equals(type, "VECTOR") ? 1 : 0});
+	return ui_node_socket_create((ui_node_socket_t){.name          = name,
+	                                                .type          = type,
+	                                                .color         = is_mesh ? NODES_MESH_SOCKET_COL : nodes_material_get_socket_color(type),
+	                                                .default_value = value,
+	                                                .min           = min,
+	                                                .max           = max,
+	                                                .precision     = precision,
+	                                                .display       = string_equals(type, "VECTOR") ? 1 : 0});
 }
 
 ui_node_t *nodes_mesh_def(ui_node_t_array_t *category, char *name, char *type, u32 color, char *output_type) {
-	ui_node_t *n =
-	    ALLOC_INIT(ui_node_t,
-		           {.name = name, .type = type, .color = color, .inputs = any_array_create(0), .outputs = any_array_create(0), .buttons = any_array_create(0)});
+	ui_node_t *n = ui_node_create(
+	    (ui_node_t){.name = name, .type = type, .color = color, .inputs = any_array_create(0), .outputs = any_array_create(0), .buttons = any_array_create(0)});
 	if (output_type != NULL) {
 		char        *output_name = string_equals(output_type, "MESH") ? _tr("Mesh") : string_equals(output_type, "VECTOR") ? _tr("Vector") : _tr("Value");
 		f32_array_t *value       = string_equals(output_type, "VECTOR") ? f32_array_create_xyz(0.0, 0.0, 0.0) : f32_array_create_x(0.0);
@@ -51,15 +50,15 @@ void nodes_mesh_def_vector(ui_node_t *n, char *name, f32 x, f32 y, f32 z, f32 mi
 }
 
 void nodes_mesh_def_button(ui_node_t *n, char *name, char *type, f32 value, char *texts) {
-	ui_node_button_t *b = ALLOC_INIT(ui_node_button_t, {.name          = name,
-	                                                    .type          = type,
-	                                                    .output        = 0,
-	                                                    .default_value = f32_array_create_x(value),
-	                                                    .data          = texts != NULL ? u8_array_create_from_string(texts) : NULL,
-	                                                    .min           = 0.0,
-	                                                    .max           = 1.0,
-	                                                    .precision     = 100,
-	                                                    .height        = 0});
+	ui_node_button_t *b = ui_node_button_create((ui_node_button_t){.name          = name,
+	                                                               .type          = type,
+	                                                               .output        = 0,
+	                                                               .default_value = f32_array_create_x(value),
+	                                                               .data          = texts != NULL ? u8_array_create_from_string(texts) : NULL,
+	                                                               .min           = 0.0,
+	                                                               .max           = 1.0,
+	                                                               .precision     = 100,
+	                                                               .height        = 0});
 	any_array_push(n->buttons, b);
 }
 
@@ -276,17 +275,18 @@ mesh_data_t *nodes_mesh_geo_to_data(mesh_geo_t *g, char *name) {
 	}
 	memcpy(inda->buffer, g->ind, g->index_count * sizeof(u32));
 
-	mesh_data_t *raw   = ALLOC_INIT(mesh_data_t, {.name          = string_copy(name),
-	                                              .vertex_arrays = any_array_create_from_raw(
-	                                                  (void *[]){
-	                                                      ALLOC_INIT(vertex_array_t, {.values = va0, .attrib = "pos", .data = "short4norm"}),
-	                                                      ALLOC_INIT(vertex_array_t, {.values = va1, .attrib = "nor", .data = "short2norm"}),
-	                                                      ALLOC_INIT(vertex_array_t, {.values = va2, .attrib = "tex", .data = "short2norm"}),
-	                                                  },
-	                                                  3),
-	                                              .index_array = inda,
-	                                              .scale_pos   = scale_pos,
-	                                              .scale_tex   = scale_tex});
+	mesh_data_t *raw   = calloc(1, sizeof(mesh_data_t));
+	raw->name          = string_copy(name);
+	raw->vertex_arrays = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_array_create("pos", "short4norm", va0),
+	        vertex_array_create("nor", "short2norm", va1),
+	        vertex_array_create("tex", "short2norm", va2),
+	    },
+	    3);
+	raw->index_array   = inda;
+	raw->scale_pos     = scale_pos;
+	raw->scale_tex     = scale_tex;
 	mesh_data_t *md    = mesh_data_create(raw);
 	md->_->owns_arrays = true;
 	return md;
@@ -792,16 +792,19 @@ static bool nodes_mesh_is_default(ui_node_canvas_t *c) {
 
 static ui_node_canvas_t *nodes_mesh_default_canvas(ui_nodes_t *nodes) {
 	nodes_mesh_init();
-	ui_node_canvas_t *c  = ALLOC_INIT(ui_node_canvas_t, {.name = "", .nodes = any_array_create(0), .links = any_array_create(0)});
-	ui_node_t        *in = ui_nodes_make_node(nodes_mesh_input_def, nodes, c);
-	in->x                = 100;
-	in->y                = 200;
+	ui_node_canvas_t *c = calloc(1, sizeof(ui_node_canvas_t));
+	c->name             = "";
+	c->nodes            = any_array_create(0);
+	c->links            = any_array_create(0);
+	ui_node_t *in       = ui_nodes_make_node(nodes_mesh_input_def, nodes, c);
+	in->x               = 100;
+	in->y               = 200;
 	any_array_push(c->nodes, in);
 	ui_node_t *out = ui_nodes_make_node(nodes_mesh_output_def, nodes, c);
 	out->x         = 420;
 	out->y         = 200;
 	any_array_push(c->nodes, out);
-	ui_node_link_t *l = ALLOC_INIT(ui_node_link_t, {.id = 0, .from_id = in->id, .from_socket = 0, .to_id = out->id, .to_socket = 0});
+	ui_node_link_t *l = ui_node_link_create(0, in->id, 0, out->id, 0);
 	any_array_push(c->links, l);
 	ui_nodes_node_changed = NULL;
 	return c;
@@ -828,7 +831,10 @@ mesh_nodes_t *nodes_mesh_get(mesh_object_t *o, bool create) {
 		if (nodes_mesh_slots == NULL) {
 			nodes_mesh_slots = any_array_create(0);
 		}
-		slot         = ALLOC_INIT(mesh_nodes_t, {.uid = o->base->uid, .input = o->data, .output = o->data});
+		slot         = calloc(1, sizeof(mesh_nodes_t));
+		slot->uid    = o->base->uid;
+		slot->input  = o->data;
+		slot->output = o->data;
 		slot->nodes  = ui_nodes_create();
 		slot->canvas = nodes_mesh_default_canvas(slot->nodes);
 		slot->hash   = nodes_mesh_hash(slot->canvas, o);
@@ -1020,7 +1026,7 @@ ui_node_t *nodes_mesh_modifier_node(ui_node_t *def) {
 	ui_node_t        *node = ui_nodes_make_node(def, NULL, c);
 	any_array_push(c->nodes, node);
 	c->links->buffer[0]->to_id = node->id;
-	ui_node_link_t *l          = ALLOC_INIT(ui_node_link_t, {.id = 1, .from_id = node->id, .from_socket = 0, .to_id = out->id, .to_socket = 0});
+	ui_node_link_t *l          = ui_node_link_create(1, node->id, 0, out->id, 0);
 	any_array_push(c->links, l);
 	ui_nodes_node_changed      = NULL;
 	nodes_mesh_modifier_canvas = c;
@@ -1230,8 +1236,11 @@ static ui_node_canvas_t *nodes_mesh_import_canvas(ui_node_canvas_t *c) {
 void nodes_mesh_import() {
 	g_project->_->mesh_groups = any_array_create(0);
 	for (i32 i = 0; g_project->mesh_groups != NULL && i < g_project->mesh_groups->length; ++i) {
-		ui_node_canvas_t *c = nodes_mesh_import_canvas(g_project->mesh_groups->buffer[i]);
-		any_array_push(g_project->_->mesh_groups, ALLOC_INIT(node_group_t, {.canvas = c, .nodes = ui_nodes_create()}));
+		ui_node_canvas_t *c  = nodes_mesh_import_canvas(g_project->mesh_groups->buffer[i]);
+		node_group_t     *ng = calloc(1, sizeof(node_group_t));
+		ng->canvas           = c;
+		ng->nodes            = ui_nodes_create();
+		any_array_push(g_project->_->mesh_groups, ng);
 	}
 	if (g_project->mesh_nodes == NULL || g_project->mesh_nodes_objects == NULL) {
 		return;

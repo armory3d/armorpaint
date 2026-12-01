@@ -565,16 +565,21 @@ ui_canvas_control_t *ui_nodes_get_canvas_control(bool controls_down, bool is_nod
 	}
 
 	if (!controls_down) {
-		ui_canvas_control_t *cc = ALLOC_INIT(ui_canvas_control_t, {.pan_x = 0, .pan_y = 0, .zoom = 0, .controls_down = controls_down});
+		ui_canvas_control_t *cc = calloc(1, sizeof(ui_canvas_control_t));
+		cc->pan_x               = 0;
+		cc->pan_y               = 0;
+		cc->zoom                = 0;
+		cc->controls_down       = controls_down;
 		return cc;
 	}
 
 	bool                 pan        = g_ui->input_down_r || keymap_shortcut(any_map_get(g_keymap, "action_pan"), SHORTCUT_TYPE_DOWN);
 	f32                  zoom_delta = keymap_shortcut(any_map_get(g_keymap, "action_zoom"), SHORTCUT_TYPE_DOWN) ? ui_nodes_get_zoom_delta() / 100.0 : 0.0;
-	ui_canvas_control_t *control    = ALLOC_INIT(ui_canvas_control_t, {.pan_x = pan ? g_ui->input_dx : 0.0,
-	                                                                   .pan_y = pan ? g_ui->input_dy : 0.0,
-	                                                                   .zoom  = g_ui->input_wheel_delta != 0.0 ? -g_ui->input_wheel_delta / 10 : zoom_delta,
-	                                                                   .controls_down = controls_down});
+	ui_canvas_control_t *control    = calloc(1, sizeof(ui_canvas_control_t));
+	control->pan_x                  = pan ? g_ui->input_dx : 0.0;
+	control->pan_y                  = pan ? g_ui->input_dy : 0.0;
+	control->zoom                   = g_ui->input_wheel_delta != 0.0 ? -g_ui->input_wheel_delta / 10 : zoom_delta;
+	control->controls_down          = controls_down;
 
 	if (is_node_view && g_ui->input_x < g_ui->_window_x) {
 		control->pan_x = 0.0;

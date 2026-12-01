@@ -224,18 +224,17 @@ vec4_t mesh_image_node_vector(ui_node_t *node) {
 void mesh_image_node_init() {
 	// Texture of the project, button 0 is the asset index like the material image node
 	ui_node_t *n = nodes_mesh_def(nodes_mesh_input, _tr("Image Texture"), "TEX_IMAGE", 0xff4982a0, NULL);
-	any_array_push(n->outputs, ALLOC_INIT(ui_node_socket_t, {.name          = _tr("Color"),
-	                                                         .type          = "RGBA",
-	                                                         .color         = 0xffc7c729,
-	                                                         .default_value = f32_array_create_xyzw(0.0, 0.0, 0.0, 1.0),
-	                                                         .min           = 0.0,
-	                                                         .max           = 1.0,
-	                                                         .precision     = 100}));
+	any_array_push(n->outputs, ui_node_socket_create((ui_node_socket_t){.name          = _tr("Color"),
+	                                                                    .type          = "RGBA",
+	                                                                    .color         = 0xffc7c729,
+	                                                                    .default_value = f32_array_create_xyzw(0.0, 0.0, 0.0, 1.0),
+	                                                                    .min           = 0.0,
+	                                                                    .max           = 1.0,
+	                                                                    .precision     = 100}));
 	any_array_push(
 	    n->outputs,
-	    ALLOC_INIT(
-	        ui_node_socket_t,
-	        {.name = _tr("Alpha"), .type = "VALUE", .color = 0xffa1a1a1, .default_value = f32_array_create_x(1.0), .min = 0.0, .max = 1.0, .precision = 100}));
+	    ui_node_socket_create((ui_node_socket_t){
+	        .name = _tr("Alpha"), .type = "VALUE", .color = 0xffa1a1a1, .default_value = f32_array_create_x(1.0), .min = 0.0, .max = 1.0, .precision = 100}));
 	nodes_mesh_def_button(n, _tr("File"), "ENUM", 0, "");
 	n->buttons->buffer[0]->output = -1;
 	any_map_set(nodes_mesh_node_vectors, "TEX_IMAGE", mesh_image_node_vector);

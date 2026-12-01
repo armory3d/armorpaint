@@ -10,24 +10,25 @@ static mesh_object_t *render_envsphere_metallic = NULL;
 static mesh_object_t *render_envsphere_diffuse  = NULL;
 
 static node_shader_context_t *make_envsphere_shader(char *name, f32 roughness, f32 metallic) {
-	material_t            *mat   = ALLOC_INIT(material_t, {.name = name, .canvas = NULL});
-	shader_context_t      *props = ALLOC_INIT(shader_context_t, {
-	                                                                .name            = "overlay",
-	                                                                .depth_write     = false,
-	                                                                .compare_mode    = "always",
-	                                                                .cull_mode       = "clockwise",
-	                                                                .vertex_elements = any_array_create_from_raw(
-	                                                                    (void *[]){
-	                                                                        ALLOC_INIT(vertex_element_t, {.name = "pos", .data = "short4norm"}),
-	                                                                        ALLOC_INIT(vertex_element_t, {.name = "nor", .data = "short2norm"}),
-	                                                                        ALLOC_INIT(vertex_element_t, {.name = "tex", .data = "short2norm"}),
-	                                                                    },
-	                                                                    3),
-	                                                                .color_attachments = any_array_create_from_raw((void *[]){"RGBA64"}, 1),
-	                                                                .depth_attachment  = "NONE",
-	                                                            });
-	node_shader_context_t *con   = node_shader_context_create(mat, props);
-	node_shader_t         *kong  = node_shader_context_make_kong(con);
+	material_t *mat         = calloc(1, sizeof(material_t));
+	mat->name               = name;
+	mat->canvas             = NULL;
+	shader_context_t *props = calloc(1, sizeof(shader_context_t));
+	props->name             = "overlay";
+	props->depth_write      = false;
+	props->compare_mode     = "always";
+	props->cull_mode        = "clockwise";
+	props->vertex_elements  = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_element_create("pos", "short4norm"),
+	        vertex_element_create("nor", "short2norm"),
+	        vertex_element_create("tex", "short2norm"),
+	    },
+	    3);
+	props->color_attachments    = any_array_create_from_raw((void *[]){"RGBA64"}, 1);
+	props->depth_attachment     = "NONE";
+	node_shader_context_t *con  = node_shader_context_create(mat, props);
+	node_shader_t         *kong = node_shader_context_make_kong(con);
 
 	kong->frag_n = true;
 
@@ -101,11 +102,10 @@ static mesh_object_t *create_envsphere_object(char *name, f32 roughness, f32 met
 	node_shader_context_t *con = make_envsphere_shader(name, roughness, metallic);
 	shader_context_load(con->data);
 
-	shader_data_t *mat = ALLOC_INIT(shader_data_t, {
-	                                                   .name     = name,
-	                                                   .contexts = any_array_create_from_raw((void *[]){con->data}, 1),
-	                                                   ._        = ALLOC_INIT(shader_data_runtime_t, {.uid = 0.0}),
-	                                               });
+	shader_data_t *mat = calloc(1, sizeof(shader_data_t));
+	mat->name          = name;
+	mat->contexts      = any_array_create_from_raw((void *[]){con->data}, 1);
+	mat->_             = calloc(1, sizeof(shader_data_runtime_t));
 
 	mesh_object_t *obj = mesh_object_create(md, mat);
 	obj->base->name    = name;

@@ -14,7 +14,8 @@ logic_node_value_t *vector_node_get(vector_node_t *self, i32 from) {
 	self->value.x         = x;
 	self->value.y         = y;
 	self->value.z         = z;
-	logic_node_value_t *v = TMP_ALLOC_INIT(logic_node_value_t, {._vec4 = self->value});
+	logic_node_value_t *v = (logic_node_value_t *)string_tmp_alloc(sizeof(logic_node_value_t));
+	v->_vec4              = self->value;
 	return v;
 }
 
@@ -46,7 +47,7 @@ void vector_node_set(vector_node_t *self, f32_array_t *value) {
 }
 
 void *vector_node_create(ui_node_t *raw, f32_array_t *args) {
-	vector_node_t *n      = ALLOC_INIT(vector_node_t, {0});
+	vector_node_t *n      = calloc(1, sizeof(vector_node_t));
 	n->base               = logic_node_create(n);
 	n->base->get          = vector_node_get;
 	n->base->get_as_image = vector_node_get_as_image;
@@ -63,64 +64,64 @@ void *vector_node_create(ui_node_t *raw, f32_array_t *args) {
 }
 
 void vector_node_init() {
-	ui_node_t *vector_node_def =
-	    ALLOC_INIT(ui_node_t, {.id     = 0,
-		                       .name   = _tr("Vector"),
-		                       .type   = "vector_node",
-		                       .x      = 0,
-		                       .y      = 0,
-		                       .color  = 0xff4982a0,
-		                       .inputs = any_array_create_from_raw(
-	                               (void *[]){
-	                                   ALLOC_INIT(ui_node_socket_t, {.id            = 0,
-									                                 .node_id       = 0,
-									                                 .name          = _tr("X"),
-									                                 .type          = "VALUE",
-									                                 .color         = 0xffa1a1a1,
-									                                 .default_value = f32_array_create_x(0.0),
-									                                 .min           = 0.0,
-									                                 .max           = 1.0,
-									                                 .precision     = 100,
-									                                 .display       = 0}),
-	                                   ALLOC_INIT(ui_node_socket_t, {.id            = 0,
-									                                 .node_id       = 0,
-									                                 .name          = _tr("Y"),
-									                                 .type          = "VALUE",
-									                                 .color         = 0xffa1a1a1,
-									                                 .default_value = f32_array_create_x(0.0),
-									                                 .min           = 0.0,
-									                                 .max           = 1.0,
-									                                 .precision     = 100,
-									                                 .display       = 0}),
-	                                   ALLOC_INIT(ui_node_socket_t, {.id            = 0,
-									                                 .node_id       = 0,
-									                                 .name          = _tr("Z"),
-									                                 .type          = "VALUE",
-									                                 .color         = 0xffa1a1a1,
-									                                 .default_value = f32_array_create_x(0.0),
-									                                 .min           = 0.0,
-									                                 .max           = 1.0,
-									                                 .precision     = 100,
-									                                 .display       = 0}),
-	                               },
-	                               3),
-		                       .outputs = any_array_create_from_raw(
-	                               (void *[]){
-	                                   ALLOC_INIT(ui_node_socket_t, {.id            = 0,
-									                                 .node_id       = 0,
-									                                 .name          = _tr("Vector"),
-									                                 .type          = "VECTOR",
-									                                 .color         = 0xff6363c7,
-									                                 .default_value = f32_array_create_xyz(0.0, 0.0, 0.0),
-									                                 .min           = 0.0,
-									                                 .max           = 1.0,
-									                                 .precision     = 100,
-									                                 .display       = 0}),
-	                               },
-	                               1),
-		                       .buttons = any_array_create_from_raw((void *[]){}, 0),
-		                       .width   = 0,
-		                       .flags   = 0});
+	ui_node_t *vector_node_def = ui_node_create((
+	    ui_node_t){.id     = 0,
+		           .name   = _tr("Vector"),
+		           .type   = "vector_node",
+		           .x      = 0,
+		           .y      = 0,
+		           .color  = 0xff4982a0,
+		           .inputs = any_array_create_from_raw(
+	                   (void *[]){
+	                       ui_node_socket_create((ui_node_socket_t){.id            = 0,
+						                                            .node_id       = 0,
+						                                            .name          = _tr("X"),
+						                                            .type          = "VALUE",
+						                                            .color         = 0xffa1a1a1,
+						                                            .default_value = f32_array_create_x(0.0),
+						                                            .min           = 0.0,
+						                                            .max           = 1.0,
+						                                            .precision     = 100,
+						                                            .display       = 0}),
+	                       ui_node_socket_create((ui_node_socket_t){.id            = 0,
+						                                            .node_id       = 0,
+						                                            .name          = _tr("Y"),
+						                                            .type          = "VALUE",
+						                                            .color         = 0xffa1a1a1,
+						                                            .default_value = f32_array_create_x(0.0),
+						                                            .min           = 0.0,
+						                                            .max           = 1.0,
+						                                            .precision     = 100,
+						                                            .display       = 0}),
+	                       ui_node_socket_create((ui_node_socket_t){.id            = 0,
+						                                            .node_id       = 0,
+						                                            .name          = _tr("Z"),
+						                                            .type          = "VALUE",
+						                                            .color         = 0xffa1a1a1,
+						                                            .default_value = f32_array_create_x(0.0),
+						                                            .min           = 0.0,
+						                                            .max           = 1.0,
+						                                            .precision     = 100,
+						                                            .display       = 0}),
+	                   },
+	                   3),
+		           .outputs = any_array_create_from_raw(
+	                   (void *[]){
+	                       ui_node_socket_create((ui_node_socket_t){.id            = 0,
+						                                            .node_id       = 0,
+						                                            .name          = _tr("Vector"),
+						                                            .type          = "VECTOR",
+						                                            .color         = 0xff6363c7,
+						                                            .default_value = f32_array_create_xyz(0.0, 0.0, 0.0),
+						                                            .min           = 0.0,
+						                                            .max           = 1.0,
+						                                            .precision     = 100,
+						                                            .display       = 0}),
+	                   },
+	                   1),
+		           .buttons = any_array_create_from_raw((void *[]){}, 0),
+		           .width   = 0,
+		           .flags   = 0});
 
 	any_array_push(nodes_brush_category0, vector_node_def);
 	any_map_set(nodes_brush_creates, "vector_node", vector_node_create);

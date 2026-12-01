@@ -27,7 +27,7 @@ char *slot_brush_unique_name(ui_node_canvas_t *self, char *name) {
 }
 
 slot_brush_t *slot_brush_create(ui_node_canvas_t *c) {
-	slot_brush_t *raw  = ALLOC_INIT(slot_brush_t, {0});
+	slot_brush_t *raw  = calloc(1, sizeof(slot_brush_t));
 	raw->nodes         = ui_nodes_create();
 	raw->preview_ready = false;
 	raw->id            = 0;

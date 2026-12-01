@@ -10,7 +10,11 @@ rect_t *ui_base_get_brush_stencil_rect() {
 	i32     h = math_floor(base_h() * g_context->brush_stencil_scale);
 	i32     x = math_floor(base_x() + g_context->brush_stencil_x * base_w());
 	i32     y = math_floor(base_y() + g_context->brush_stencil_y * base_h());
-	rect_t *r = ALLOC_INIT(rect_t, {.w = w, .h = h, .x = x, .y = y});
+	rect_t *r = calloc(1, sizeof(rect_t));
+	r->w      = w;
+	r->h      = h;
+	r->x      = x;
+	r->y      = y;
 	return r;
 }
 

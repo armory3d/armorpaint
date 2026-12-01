@@ -1310,18 +1310,18 @@ void render_path_paint_set_plane_mesh() {
 		        27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53,
 		    },
 		    54);
-		mesh_data_t *raw =
-		    ALLOC_INIT(mesh_data_t, {.name          = ".PlaneTiled",
-			                         .vertex_arrays = any_array_create_from_raw(
-		                                 (void *[]){
-		                                     ALLOC_INIT(vertex_array_t, {.attrib = "pos", .values = i16_array_create_from_array(posa), .data = "short4norm"}),
-		                                     ALLOC_INIT(vertex_array_t, {.attrib = "nor", .values = i16_array_create_from_array(nora), .data = "short2norm"}),
-		                                     ALLOC_INIT(vertex_array_t, {.attrib = "tex", .values = i16_array_create_from_array(texa), .data = "short2norm"}),
-		                                 },
-		                                 3),
-			                         .index_array = u32_array_create_from_array(inda),
-			                         .scale_pos   = 1.5,
-			                         .scale_tex   = 1.0});
+		mesh_data_t *raw   = calloc(1, sizeof(mesh_data_t));
+		raw->name          = ".PlaneTiled";
+		raw->vertex_arrays = any_array_create_from_raw(
+		    (void *[]){
+		        vertex_array_create("pos", "short4norm", i16_array_create_from_array(posa)),
+		        vertex_array_create("nor", "short2norm", i16_array_create_from_array(nora)),
+		        vertex_array_create("tex", "short2norm", i16_array_create_from_array(texa)),
+		    },
+		    3);
+		raw->index_array        = u32_array_create_from_array(inda);
+		raw->scale_pos          = 1.5;
+		raw->scale_tex          = 1.0;
 		mesh_data_t   *md       = mesh_data_create(raw);
 		mesh_object_t *mo       = scene_get_child(".Plane")->ext;
 		shader_data_t *material = mo->material;

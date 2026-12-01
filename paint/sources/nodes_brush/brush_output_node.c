@@ -37,7 +37,8 @@ void brush_output_node_parse_inputs() {
 
 	logic_node_value_t *opac = input4; // Float or texture name
 	if (opac == NULL) {
-		opac = TMP_ALLOC_INIT(logic_node_value_t, {._f32 = 1.0});
+		opac       = (logic_node_value_t *)string_tmp_alloc(sizeof(logic_node_value_t));
+		opac->_f32 = 1.0;
 	}
 	if (opac->_str != NULL) { // string
 		g_context->brush_mask_image_is_alpha = ends_with(opac->_str, ".a");
@@ -64,7 +65,8 @@ void brush_output_node_parse_inputs() {
 
 	logic_node_value_t *stencil = input6; // Float or texture name
 	if (stencil == NULL) {
-		stencil = TMP_ALLOC_INIT(logic_node_value_t, {._f32 = 1.0});
+		stencil       = (logic_node_value_t *)string_tmp_alloc(sizeof(logic_node_value_t));
+		stencil->_f32 = 1.0;
 	}
 	if (stencil->_str != NULL) { // string
 		g_context->brush_stencil_image_is_alpha = ends_with(stencil->_str, ".a");
@@ -207,7 +209,7 @@ void brush_output_node_run() {
 }
 
 void *brush_output_node_create(ui_node_t *raw, f32_array_t *args) {
-	brush_output_node_t *n = ALLOC_INIT(brush_output_node_t, {0});
+	brush_output_node_t *n = calloc(1, sizeof(brush_output_node_t));
 	n->base                = logic_node_create(n);
 	n->raw                 = raw;
 	brush_output_node_inst = n;

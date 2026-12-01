@@ -159,7 +159,7 @@ static tab_timeline_instance_t *tab_timeline_instance_of(mesh_object_t *mesh) {
 		if (instance->mesh == mesh)
 			return instance;
 	}
-	tab_timeline_instance_t *instance = ALLOC_INIT(tab_timeline_instance_t, {0});
+	tab_timeline_instance_t *instance = calloc(1, sizeof(tab_timeline_instance_t));
 	instance->mesh                    = mesh;
 	instance->delta                   = mat4_identity();
 	any_array_push(tab_timeline_instances, instance);
@@ -403,7 +403,7 @@ static void tab_timeline_init_tween_pipe() {
 	tab_timeline_tween_pipe                  = gpu_create_pipeline();
 	tab_timeline_tween_pipe->vertex_shader   = sys_get_shader("layer_tween.vert");
 	tab_timeline_tween_pipe->fragment_shader = sys_get_shader("layer_tween.frag");
-	gpu_vertex_structure_t *vs               = ALLOC_INIT(gpu_vertex_structure_t, {0});
+	gpu_vertex_structure_t *vs               = calloc(1, sizeof(gpu_vertex_structure_t));
 	gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
 	tab_timeline_tween_pipe->input_layout = vs;
 	gpu_pipeline_compile(tab_timeline_tween_pipe);
@@ -841,7 +841,10 @@ static tab_timeline_keyframe_t *tab_timeline_create_keyframe(i32 frame, i32 li) 
 	gpu_texture_format_t     fmt = tab_timeline_tex_format();
 	i32                      w   = config_get_texture_res_x();
 	i32                      h   = config_get_texture_res_y();
-	tab_timeline_keyframe_t *kf  = ALLOC_INIT(tab_timeline_keyframe_t, {.frame = frame, .layer_index = li, .tween = true});
+	tab_timeline_keyframe_t *kf  = calloc(1, sizeof(tab_timeline_keyframe_t));
+	kf->frame                    = frame;
+	kf->layer_index              = li;
+	kf->tween                    = true;
 	kf->layer                    = li < g_project->_->layers->length ? g_project->_->layers->buffer[li] : NULL;
 	kf->texpaint                 = gpu_create_render_target(w, h, fmt);
 	kf->texpaint_nor             = gpu_create_render_target(w, h, fmt);
@@ -904,7 +907,7 @@ static void tab_timeline_add_mesh_keyframe_at(i32 fr, i32 mi, mat4_t transform, 
 	i32                           kfi = tab_timeline_find_mesh_keyframe(fr, mi);
 	tab_timeline_mesh_keyframe_t *kf;
 	if (kfi < 0) {
-		kf             = ALLOC_INIT(tab_timeline_mesh_keyframe_t, {0});
+		kf             = calloc(1, sizeof(tab_timeline_mesh_keyframe_t));
 		kf->frame      = fr;
 		kf->mesh_index = mi;
 		kf->stage      = tab_timeline_key_stage(mi);
@@ -983,9 +986,12 @@ static void tab_timeline_stash_clip_meshes() {
 	for (i32 mi = 0; mi < g_project->_->paint_objects->length; ++mi) {
 		if (!tab_timeline_mesh_in_edit(mi))
 			continue;
-		mesh_object_t *mesh = g_project->_->paint_objects->buffer[mi];
-		any_array_push(tab_timeline_stash,
-		               ALLOC_INIT(tab_timeline_stash_t, {.mesh = mesh, .local = mesh->base->transform->local, .delta = tab_timeline_instance(mi)->delta}));
+		mesh_object_t        *mesh  = g_project->_->paint_objects->buffer[mi];
+		tab_timeline_stash_t *stash = calloc(1, sizeof(tab_timeline_stash_t));
+		stash->mesh                 = mesh;
+		stash->local                = mesh->base->transform->local;
+		stash->delta                = tab_timeline_instance(mi)->delta;
+		any_array_push(tab_timeline_stash, stash);
 	}
 }
 
@@ -1215,21 +1221,18 @@ void tab_timeline_export(project_t *raw) {
 		tab_timeline_keyframe_t *kf = tab_timeline_keyframes->buffer[i];
 		// Frame 0 matches the layer itself, see tab_timeline_prepare_save
 		bool                            pixels = kf->frame > 0;
-		timeline_layer_keyframe_data_t *d =
-		    ALLOC_INIT(timeline_layer_keyframe_data_t,
-			           {
-		                   .frame              = kf->frame,
-		                   .layer_index        = kf->layer_index,
-		                   .texpaint           = pixels ? tab_timeline_encode_tex(kf->texpaint) : NULL,
-		                   .texpaint_nor       = pixels ? tab_timeline_encode_tex(kf->texpaint_nor) : NULL,
-		                   .texpaint_pack      = pixels ? tab_timeline_encode_tex(kf->texpaint_pack) : NULL,
-		                   .texpaint_sculpt    = pixels && kf->texpaint_sculpt != NULL ? tab_timeline_encode_tex(kf->texpaint_sculpt) : NULL,
-		                   .path_points        = kf->path_points,
-		                   .path_points_world  = kf->path_points_world,
-		                   .path_points_camera = kf->path_points_camera,
-		                   .path_points_parent = kf->path_points_parent,
-		                   .tween              = kf->tween,
-		               });
+		timeline_layer_keyframe_data_t *d      = calloc(1, sizeof(timeline_layer_keyframe_data_t));
+		d->frame                               = kf->frame;
+		d->layer_index                         = kf->layer_index;
+		d->texpaint                            = pixels ? tab_timeline_encode_tex(kf->texpaint) : NULL;
+		d->texpaint_nor                        = pixels ? tab_timeline_encode_tex(kf->texpaint_nor) : NULL;
+		d->texpaint_pack                       = pixels ? tab_timeline_encode_tex(kf->texpaint_pack) : NULL;
+		d->texpaint_sculpt                     = pixels && kf->texpaint_sculpt != NULL ? tab_timeline_encode_tex(kf->texpaint_sculpt) : NULL;
+		d->path_points                         = kf->path_points;
+		d->path_points_world                   = kf->path_points_world;
+		d->path_points_camera                  = kf->path_points_camera;
+		d->path_points_parent                  = kf->path_points_parent;
+		d->tween                               = kf->tween;
 		any_array_push(layers, d);
 	}
 	raw->timeline_layers = layers;
@@ -1239,14 +1242,12 @@ void tab_timeline_export(project_t *raw) {
 		tab_timeline_mesh_keyframe_t *kf = tab_timeline_mesh_keyframes->buffer[i];
 		if (kf->stage != NULL && array_index_of(g_project->stages, kf->stage) < 0)
 			continue;
-		timeline_mesh_keyframe_data_t *d =
-		    ALLOC_INIT(timeline_mesh_keyframe_data_t, {
-		                                                  .frame       = kf->frame,
-		                                                  .mesh_index  = kf->mesh_index,
-		                                                  .stage_index = kf->stage == NULL ? 0 : array_index_of(g_project->stages, kf->stage) + 1,
-		                                                  .transform   = mat4_to_f32_array(kf->transform),
-		                                                  .tween       = kf->tween,
-		                                              });
+		timeline_mesh_keyframe_data_t *d = calloc(1, sizeof(timeline_mesh_keyframe_data_t));
+		d->frame                         = kf->frame;
+		d->mesh_index                    = kf->mesh_index;
+		d->stage_index                   = kf->stage == NULL ? 0 : array_index_of(g_project->stages, kf->stage) + 1;
+		d->transform                     = mat4_to_f32_array(kf->transform);
+		d->tween                         = kf->tween;
 		any_array_push(meshes, d);
 	}
 	raw->timeline_meshes = meshes;
@@ -1331,7 +1332,9 @@ void tab_timeline_import(project_t *raw) {
 			timeline_layer_keyframe_data_t *d  = raw->timeline_layers->buffer[i];
 			tab_timeline_keyframe_t        *kf = NULL;
 			if (d->texpaint != NULL) {
-				kf                  = ALLOC_INIT(tab_timeline_keyframe_t, {.frame = d->frame, .layer_index = d->layer_index});
+				kf                  = calloc(1, sizeof(tab_timeline_keyframe_t));
+				kf->frame           = d->frame;
+				kf->layer_index     = d->layer_index;
 				kf->texpaint        = tab_timeline_tex_from_buffer(d->texpaint, raw->is_bgra);
 				kf->texpaint_nor    = d->texpaint_nor != NULL ? tab_timeline_tex_from_buffer(d->texpaint_nor, raw->is_bgra) : NULL;
 				kf->texpaint_pack   = d->texpaint_pack != NULL ? tab_timeline_tex_from_buffer(d->texpaint_pack, raw->is_bgra) : NULL;
@@ -1367,7 +1370,7 @@ void tab_timeline_import(project_t *raw) {
 	if (raw->timeline_meshes != NULL) {
 		for (i32 i = 0; i < raw->timeline_meshes->length; ++i) {
 			timeline_mesh_keyframe_data_t *d  = raw->timeline_meshes->buffer[i];
-			tab_timeline_mesh_keyframe_t  *kf = ALLOC_INIT(tab_timeline_mesh_keyframe_t, {0});
+			tab_timeline_mesh_keyframe_t  *kf = calloc(1, sizeof(tab_timeline_mesh_keyframe_t));
 			kf->stage = raw->stages != NULL && d->stage_index > 0 && d->stage_index <= raw->stages->length ? raw->stages->buffer[d->stage_index - 1] : NULL;
 			kf->frame = d->frame;
 			kf->mesh_index = d->mesh_index;
@@ -1672,9 +1675,11 @@ void tab_timeline_add_named_keyframe(char *name, i32 frame) {
 	if (name == NULL || frame < 0 || frame >= tab_timeline_max_frames) {
 		return;
 	}
-	tab_timeline_script_key_t *key         = ALLOC_INIT(tab_timeline_script_key_t, {.name = string_copy(name), .frame = frame});
-	i32                        layer_count = g_project->_->layers->length;
-	i32                        row         = 0;
+	tab_timeline_script_key_t *key = calloc(1, sizeof(tab_timeline_script_key_t));
+	key->name                      = string_copy(name);
+	key->frame                     = frame;
+	i32 layer_count                = g_project->_->layers->length;
+	i32 row                        = 0;
 	while (row < layer_count && !string_equals(tab_timeline_row_name(row), name)) {
 		++row;
 	}

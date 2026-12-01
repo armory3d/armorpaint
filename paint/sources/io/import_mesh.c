@@ -384,23 +384,24 @@ void import_mesh_add_mesh(raw_mesh_t *mesh) {
 }
 
 mesh_data_t *import_mesh_raw_mesh(raw_mesh_t *mesh) {
-	mesh_data_t *raw = ALLOC_INIT(mesh_data_t, {.name          = mesh->name,
-	                                            .vertex_arrays = any_array_create_from_raw(
-	                                                (void *[]){
-	                                                    ALLOC_INIT(vertex_array_t, {.values = mesh->posa, .attrib = "pos", .data = "short4norm"}),
-	                                                    ALLOC_INIT(vertex_array_t, {.values = mesh->nora, .attrib = "nor", .data = "short2norm"}),
-	                                                    ALLOC_INIT(vertex_array_t, {.values = mesh->texa, .attrib = "tex", .data = "short2norm"}),
-	                                                },
-	                                                3),
-	                                            .index_array = mesh->inda,
-	                                            .scale_pos   = mesh->scale_pos,
-	                                            .scale_tex   = mesh->scale_tex});
+	mesh_data_t *raw   = calloc(1, sizeof(mesh_data_t));
+	raw->name          = mesh->name;
+	raw->vertex_arrays = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_array_create("pos", "short4norm", mesh->posa),
+	        vertex_array_create("nor", "short2norm", mesh->nora),
+	        vertex_array_create("tex", "short2norm", mesh->texa),
+	    },
+	    3);
+	raw->index_array = mesh->inda;
+	raw->scale_pos   = mesh->scale_pos;
+	raw->scale_tex   = mesh->scale_tex;
 	if (mesh->texa1 != NULL) {
-		vertex_array_t *va = ALLOC_INIT(vertex_array_t, {.values = mesh->texa1, .attrib = "tex1", .data = "short2norm"});
+		vertex_array_t *va = vertex_array_create("tex1", "short2norm", mesh->texa1);
 		any_array_push(raw->vertex_arrays, va);
 	}
 	if (mesh->cola != NULL) {
-		vertex_array_t *va = ALLOC_INIT(vertex_array_t, {.values = mesh->cola, .attrib = "col", .data = "short4norm"});
+		vertex_array_t *va = vertex_array_create("col", "short4norm", mesh->cola);
 		any_array_push(raw->vertex_arrays, va);
 	}
 	return raw;

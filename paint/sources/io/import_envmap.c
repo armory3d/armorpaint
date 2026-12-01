@@ -88,7 +88,7 @@ void import_envmap_run(char *path, gpu_texture_t *image) {
 		import_envmap_pipeline->fragment_shader   = sys_get_shader("prefilter_envmap.frag");
 		import_envmap_pipeline->blend_source      = GPU_BLEND_SOURCE_ALPHA;
 		import_envmap_pipeline->blend_destination = GPU_BLEND_ONE;
-		gpu_vertex_structure_t *vs                = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs                = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
 		import_envmap_pipeline->input_layout           = vs;
 		import_envmap_pipeline->color_attachment_count = 1;

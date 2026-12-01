@@ -68,7 +68,10 @@ void ui_base_init() {
 	resource_load(resources);
 
 	f32           scale = g_config->window_scale;
-	ui_options_t *ops   = ALLOC_INIT(ui_options_t, {.theme = g_theme, .font = g_font, .scale_factor = scale});
+	ui_options_t *ops   = calloc(1, sizeof(ui_options_t));
+	ops->theme          = g_theme;
+	ops->font           = g_font;
+	ops->scale_factor   = scale;
 
 	g_ui = ui_create(ops);
 
@@ -222,7 +225,11 @@ void ui_base_update(void *_) {
 }
 
 tab_draw_t *_draw_callback_create(void (*f)(i32 *), i32 id, char *name, i32 area) {
-	tab_draw_t *cb       = ALLOC_INIT(tab_draw_t, {.f = f, .id = id, .name = name, .area = area});
+	tab_draw_t *cb       = calloc(1, sizeof(tab_draw_t));
+	cb->f                = f;
+	cb->id               = id;
+	cb->name             = name;
+	cb->area             = area;
 	ui_base_all_tabs[id] = cb;
 	return cb;
 }

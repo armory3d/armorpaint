@@ -167,7 +167,7 @@ static bool render_path_raytrace_env_luma(char *file, float *out) {
 		iron_delete_blob(blob);
 		return false;
 	}
-	int decoded = LZ4_decompress_safe((char *)blob->buffer + 12, (char *)px, blob->length - 12, (int)size);
+	int decoded = lz4_decode_blocks(blob->buffer + 12, blob->length - 12, px, (uint32_t)size);
 	iron_delete_blob(blob);
 	if (decoded != (int)size) {
 		free(px);

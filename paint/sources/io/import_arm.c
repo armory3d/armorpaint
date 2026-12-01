@@ -82,8 +82,10 @@ void import_arm_run_mesh(project_t *raw) {
 
 project_t *import_arm_decode_project(buffer_t *b) {
 	if (!import_arm_has_version(b)) { // Mesh only
-		scene_t *scene = armpack_decode(b);
-		return ALLOC_INIT(project_t, {.mesh_datas = scene->mesh_datas});
+		scene_t   *scene = armpack_decode(b);
+		project_t *proj  = calloc(1, sizeof(project_t));
+		proj->mesh_datas = scene->mesh_datas;
+		return proj;
 	}
 	if (import_arm_is_old(b)) {
 		return import_arm_from_old(b);
@@ -336,8 +338,9 @@ static packed_asset_t *import_arm_take_packed_asset(project_t *project, char *ab
 			if (!project_packed_asset_exists(g_project->packed_assets, pa->name)) {
 
 				if (copy) {
-					packed_asset_t *pa_copy = ALLOC_INIT(packed_asset_t, {.name  = string_copy(pa->name),
-					                                                      .bytes = u8_array_create_from_array(pa->bytes)}); // Project data is temporary
+					packed_asset_t *pa_copy = calloc(1, sizeof(packed_asset_t));
+					pa_copy->name           = string_copy(pa->name);
+					pa_copy->bytes          = u8_array_create_from_array(pa->bytes); // Project data is temporary
 					pa                      = pa_copy;
 				}
 
@@ -553,8 +556,8 @@ static i32 import_arm_decode_images(import_arm_image_t *images, i32 start, i32 c
 		i32       w;
 		i32       h;
 		i32       comp;
-		if (b != NULL && stbi_info_from_memory(b->buffer, b->length, &w, &h, &comp)) {
-			size = (i64)w * h * (stbi_is_hdr_from_memory(b->buffer, b->length) ? 16 : 4);
+		if (b != NULL && iron_image_info(b->buffer, b->length, &w, &h, &comp)) {
+			size = (i64)w * h * (iron_image_is_hdr(b->buffer, b->length) ? 16 : 4);
 		}
 		if (end > start && pixel_bytes + size > IMPORT_ARM_DECODE_BUDGET) {
 			break;
@@ -795,7 +798,9 @@ static void import_arm_import_groups(project_t *project, ui_node_canvas_t_array_
 		if (src_to_dest_obj != NULL) {
 			import_arm_remap_mesh_object_nodes(c->nodes, src_to_dest_obj);
 		}
-		node_group_t *ng = ALLOC_INIT(node_group_t, {.canvas = c, .nodes = ui_nodes_create()});
+		node_group_t *ng = calloc(1, sizeof(node_group_t));
+		ng->canvas       = c;
+		ng->nodes        = ui_nodes_create();
 		any_array_push(dest_groups, ng);
 	}
 	array_delete(cloned);
@@ -1105,8 +1110,9 @@ void import_arm_run_project(char *path) {
 	bool       import_as_mesh = false;
 	if (!import_arm_has_version(b)) {
 		import_as_mesh     = true;
-		scene_t *scene_raw = armpack_decode(b);
-		project            = ALLOC_INIT(project_t, {.mesh_datas = scene_raw->mesh_datas});
+		scene_t *scene_raw  = armpack_decode(b);
+		project             = calloc(1, sizeof(project_t));
+		project->mesh_datas = scene_raw->mesh_datas;
 	}
 	else if (import_arm_is_old(b)) {
 		project = import_arm_from_old(b);
@@ -1500,7 +1506,9 @@ void import_arm_run_project(char *path) {
 		for (i32 i = 0; i < g_project->material_groups->length; ++i) {
 			ui_node_canvas_t *g = g_project->material_groups->buffer[i];
 			import_arm_init_nodes(g->nodes);
-			node_group_t *ng = ALLOC_INIT(node_group_t, {.canvas = g, .nodes = ui_nodes_create()});
+			node_group_t *ng = calloc(1, sizeof(node_group_t));
+			ng->canvas       = g;
+			ng->nodes        = ui_nodes_create();
 			any_array_push(g_project->_->material_groups, ng);
 		}
 	}

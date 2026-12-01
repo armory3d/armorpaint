@@ -233,13 +233,10 @@ void terrain_node_init() {
 	nodes_mesh_def_value(n, _tr("Talus"), 0.5, 0.0, 1.0, 100);
 	char *outputs[] = {_tr("Height"), _tr("Flow"), _tr("Water"), _tr("Erosion"), _tr("Deposition"), _tr("Slope")};
 	for (i32 i = 0; i < 6; ++i) {
-		any_array_push(n->outputs, ALLOC_INIT(ui_node_socket_t, {.name          = outputs[i],
-		                                                         .type          = "VALUE",
-		                                                         .color         = 0xffa1a1a1,
-		                                                         .default_value = f32_array_create_x(0.0),
-		                                                         .min           = 0.0,
-		                                                         .max           = 1.0,
-		                                                         .precision     = 100}));
+		any_array_push(
+		    n->outputs,
+		    ui_node_socket_create((ui_node_socket_t){
+		        .name = outputs[i], .type = "VALUE", .color = 0xffa1a1a1, .default_value = f32_array_create_x(0.0), .min = 0.0, .max = 1.0, .precision = 100}));
 	}
 	any_map_set(parser_material_node_values, "TERRAIN", terrain_node_value);
 }

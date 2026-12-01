@@ -68,7 +68,7 @@ slot_layer_t *slot_layer_create_undo(char *ext) {
 }
 
 slot_layer_t *slot_layer_create(char *ext, layer_slot_type_t type, slot_layer_t *parent) {
-	slot_layer_t *raw       = ALLOC_INIT(slot_layer_t, {0});
+	slot_layer_t *raw       = calloc(1, sizeof(slot_layer_t));
 	raw->id                 = 0;
 	raw->ext                = "";
 	raw->visible            = true;

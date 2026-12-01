@@ -297,8 +297,7 @@ void project_import_material() {
 }
 
 ui_node_link_t *project_create_node_link(ui_node_link_t_array_t *links, i32 from_id, i32 from_socket, i32 to_id, i32 to_socket) {
-	ui_node_link_t *link =
-	    ALLOC_INIT(ui_node_link_t, {.id = ui_next_link_id(links), .from_id = from_id, .from_socket = from_socket, .to_id = to_id, .to_socket = to_socket});
+	ui_node_link_t *link = ui_node_link_create(ui_next_link_id(links), from_id, from_socket, to_id, to_socket);
 	return link;
 }
 
@@ -667,28 +666,30 @@ void project_export_swatches() {
 }
 
 swatch_color_t *project_make_swatch(i32 base) {
-	swatch_color_t *s = ALLOC_INIT(swatch_color_t, {.base       = base,
-	                                                .opacity    = 1.0,
-	                                                .occlusion  = 1.0,
-	                                                .roughness  = 0.8,
-	                                                .metallic   = 0.0,
-	                                                .normal     = 0xff8080ff,
-	                                                .emission   = 0.0,
-	                                                .height     = 0.0,
-	                                                .subsurface = 0.0});
+	swatch_color_t *s = calloc(1, sizeof(swatch_color_t));
+	s->base           = base;
+	s->opacity        = 1.0;
+	s->occlusion      = 1.0;
+	s->roughness      = 0.8;
+	s->metallic       = 0.0;
+	s->normal         = 0xff8080ff;
+	s->emission       = 0.0;
+	s->height         = 0.0;
+	s->subsurface     = 0.0;
 	return s;
 }
 
 swatch_color_t *project_clone_swatch(swatch_color_t *swatch) {
-	swatch_color_t *s = ALLOC_INIT(swatch_color_t, {.base       = swatch->base,
-	                                                .opacity    = swatch->opacity,
-	                                                .occlusion  = swatch->occlusion,
-	                                                .roughness  = swatch->roughness,
-	                                                .metallic   = swatch->metallic,
-	                                                .normal     = swatch->normal,
-	                                                .emission   = swatch->emission,
-	                                                .height     = swatch->height,
-	                                                .subsurface = swatch->subsurface});
+	swatch_color_t *s = calloc(1, sizeof(swatch_color_t));
+	s->base           = swatch->base;
+	s->opacity        = swatch->opacity;
+	s->occlusion      = swatch->occlusion;
+	s->roughness      = swatch->roughness;
+	s->metallic       = swatch->metallic;
+	s->normal         = swatch->normal;
+	s->emission       = swatch->emission;
+	s->height         = swatch->height;
+	s->subsurface     = swatch->subsurface;
 	return s;
 }
 

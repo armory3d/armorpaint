@@ -372,16 +372,17 @@ void box_export_tab_presets() {
 		    1);
 		ui_row(row);
 		if (ui_icon_button(tr("Add"), ICON_PLUS, UI_ALIGN_CENTER)) {
-			export_preset_texture_t *tex = ALLOC_INIT(export_preset_texture_t, {.name     = "base",
-			                                                                    .channels = any_array_create_from_raw(
-			                                                                        (void *[]){
-			                                                                            "base_r",
-			                                                                            "base_g",
-			                                                                            "base_b",
-			                                                                            "1.0",
-			                                                                        },
-			                                                                        4),
-			                                                                    .color_space = "linear"});
+			export_preset_texture_t *tex = calloc(1, sizeof(export_preset_texture_t));
+			tex->name                    = "base";
+			tex->channels                = any_array_create_from_raw(
+			    (void *[]){
+			        "base_r",
+			        "base_g",
+			        "base_b",
+			        "1.0",
+			    },
+			    4);
+			tex->color_space = "linear";
 			any_array_push(box_export_preset->textures, tex);
 			box_export_save_preset();
 		}

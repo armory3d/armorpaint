@@ -116,8 +116,9 @@ void viewport_save_texture(gpu_texture_t *screenshot) {
 			abs = string("/packed/screenshot%d.png", num);
 		}
 	}
-	packed_asset_t *pa =
-	    ALLOC_INIT(packed_asset_t, {.name = abs, .bytes = iron_encode_png(gpu_get_texture_pixels(screenshot), screenshot->width, screenshot->height, 0)});
+	packed_asset_t *pa = calloc(1, sizeof(packed_asset_t));
+	pa->name           = abs;
+	pa->bytes          = iron_encode_png(gpu_get_texture_pixels(screenshot), screenshot->width, screenshot->height, 0);
 	any_array_push(g_project->packed_assets, pa);
 	any_map_set(data_cached_textures, abs, screenshot);
 	import_texture_run(abs, true);
@@ -189,9 +190,7 @@ void viewport_capture_video_frame() {
 	for (i32 i = 0; i < h; ++i) {
 		memmove(pixels->buffer + i * w * 4, pixels->buffer + ((y + i) * frame->width + x) * 4, w * 4);
 	}
-#ifdef WITH_VIDEO_WRITE
 	iron_mp4_encode(pixels, time);
-#endif
 }
 
 void viewport_capture_video_draw() {
@@ -248,15 +247,11 @@ void viewport_capture_video_begin() {
 	g_config->rp_vignette   = 0.0;
 	g_config->rp_grain      = 0.0;
 	g_context->ddirty       = 2;
-#ifdef WITH_VIDEO_WRITE
 	iron_mp4_begin(path, viewport_video_w, viewport_video_h);
-#endif
 }
 
 void viewport_capture_video_end() {
-#ifdef WITH_VIDEO_WRITE
 	iron_mp4_end();
-#endif
 	gpu_delete_texture(viewport_video_frame);
 	viewport_video_frame   = NULL;
 	viewport_recording     = false;

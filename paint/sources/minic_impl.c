@@ -160,6 +160,17 @@ static void script_tween_tick(void) {
 	_script_tween_transform->dirty = true;
 }
 
+static void script_tween(f32 *target, f32 to, f32 duration, ease_t ease, void (*tick)(void), void (*done)(void *)) {
+	tween_anim_t *a = calloc(1, sizeof(tween_anim_t));
+	a->target       = target;
+	a->to           = to;
+	a->duration     = duration;
+	a->ease         = ease;
+	a->tick         = tick;
+	a->done         = done;
+	tween_to(a);
+}
+
 void script_tween_to(object_t *o, vec4_t to, f32 speed) {
 	if (_script_tween_transform != NULL) {
 		return;
@@ -169,10 +180,9 @@ void script_tween_to(object_t *o, vec4_t to, f32 speed) {
 	_script_tween_transform = t;
 	f32    duration         = vec4_dist(t->loc, to) / speed;
 	ease_t ease             = EASE_LINEAR;
-	tween_to(
-	    ALLOC_INIT(tween_anim_t, {.target = &t->loc.x, .to = to.x, .duration = duration, .ease = ease, .tick = script_tween_tick, .done = script_tween_done}));
-	tween_to(ALLOC_INIT(tween_anim_t, {.target = &t->loc.y, .to = to.y, .duration = duration, .ease = ease}));
-	tween_to(ALLOC_INIT(tween_anim_t, {.target = &t->loc.z, .to = to.z, .duration = duration, .ease = ease}));
+	script_tween(&t->loc.x, to.x, duration, ease, script_tween_tick, script_tween_done);
+	script_tween(&t->loc.y, to.y, duration, ease, NULL, NULL);
+	script_tween(&t->loc.z, to.z, duration, ease, NULL, NULL);
 	script_tween_keep_awake();
 }
 
@@ -1805,8 +1815,11 @@ i32 script_mesh_group_create(char *name) {
 		return 0;
 	}
 	nodes_mesh_init();
-	ui_node_canvas_t *c = mesh_group_canvas(string_copy(name));
-	any_array_push(g_project->_->mesh_groups, ALLOC_INIT(node_group_t, {.canvas = c, .nodes = ui_nodes_create()}));
+	ui_node_canvas_t *c  = mesh_group_canvas(string_copy(name));
+	node_group_t     *ng = calloc(1, sizeof(node_group_t));
+	ng->canvas           = c;
+	ng->nodes            = ui_nodes_create();
+	any_array_push(g_project->_->mesh_groups, ng);
 	script_mesh_redraw();
 	return 1;
 }
@@ -2546,7 +2559,7 @@ static void script_fade_in_done(void *_) {
 static void script_fade_out_done(void *_) {
 	script_set_stage(_script_fade_stage);
 	tween_reset();
-	tween_to(ALLOC_INIT(tween_anim_t, {.target = &_script_fade_opacity, .to = 0.0f, .duration = 1.0f, .ease = EASE_LINEAR, .done = script_fade_in_done}));
+	script_tween(&_script_fade_opacity, 0.0f, 1.0f, EASE_LINEAR, NULL, script_fade_in_done);
 }
 
 void script_fade_to_stage(char *stage) {
@@ -2559,7 +2572,7 @@ void script_fade_to_stage(char *stage) {
 	sys_notify_on_update(script_fade_draw, NULL);
 
 	// Fade to black, set the stage, then fade back in
-	tween_to(ALLOC_INIT(tween_anim_t, {.target = &_script_fade_opacity, .to = 1.0f, .duration = 1.0f, .ease = EASE_LINEAR, .done = script_fade_out_done}));
+	script_tween(&_script_fade_opacity, 1.0f, 1.0f, EASE_LINEAR, NULL, script_fade_out_done);
 }
 
 void script_timeline_resume(void) {
@@ -2738,7 +2751,10 @@ void script_screenshot_queue(char *path, i32 frames, void (*done)(void)) {
 	if (_script_screenshot_queue == NULL) {
 		_script_screenshot_queue = any_array_create(0);
 	}
-	script_screenshot_request_t *r = ALLOC_INIT(script_screenshot_request_t, {.path = string_copy(path), .frames = frames, .done = done});
+	script_screenshot_request_t *r = calloc(1, sizeof(script_screenshot_request_t));
+	r->path                        = string_copy(path);
+	r->frames                      = frames;
+	r->done                        = done;
 	any_array_push(_script_screenshot_queue, r);
 	if (_script_screenshot_queue->length == 1) {
 		script_screenshot_next();
