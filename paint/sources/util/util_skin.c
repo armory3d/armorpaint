@@ -12,41 +12,15 @@
 #define UTIL_SKIN_VERSION 1
 #define UTIL_SKIN_BONES   0x454e4f42 // "BONE"
 
-typedef struct util_skin_header {
-	u32 magic;
-	u32 version;
-	u32 vertex_count;
-	u32 index_count;
-	u32 joint_count;
-	u32 frame_count;
-	f32 scale_pos;
-	u32 name_len;
-} util_skin_header_t;
-
-typedef struct util_skin_view {
-	util_skin_header_t *h;
-	char               *name;
-	f32                *pos;
-	f32                *nor;
-	f32                *tex;
-	u32                *ind;
-	u16                *joints;
-	f32                *weights;
-	f32                *mats;
-	i32                *parents; // NULL when the blob has no bone section
-	f32                *heads;
-	f32                *tails;
-} util_skin_view_t;
-
 static u32 util_skin_pad4(u32 n) {
 	return (n + 3) & ~3u;
 }
 
-static u32 util_skin_size(u32 vc, u32 ic, u32 jc, u32 fc, u32 name_len) {
+u32 util_skin_size(u32 vc, u32 ic, u32 jc, u32 fc, u32 name_len) {
 	return sizeof(util_skin_header_t) + util_skin_pad4(name_len) + vc * (3 + 3 + 2) * 4 + ic * 4 + vc * 4 * 2 + vc * 4 * 4 + fc * jc * 12 * 4;
 }
 
-static bool util_skin_view(buffer_t *blob, util_skin_view_t *v) {
+bool util_skin_view(buffer_t *blob, util_skin_view_t *v) {
 	if (blob == NULL || blob->length < sizeof(util_skin_header_t)) {
 		return false;
 	}
