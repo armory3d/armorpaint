@@ -460,13 +460,13 @@ static void render_path_raytrace_analyze_override(i32 mat_index, bool is_const[3
 	}
 
 	if (!linked[5] && (!m->paint_emis || !linked[6]) && (!m->paint_subs || !linked[8]) && m->paint_nor) {
-		is_const[1]   = true;
-		rgba[1][0]    = render_path_raytrace_f32_to_u8(s_nor->default_value->buffer[0]);
-		rgba[1][1]    = render_path_raytrace_f32_to_u8(s_nor->default_value->buffer[1]);
-		rgba[1][2]    = render_path_raytrace_f32_to_u8(s_nor->default_value->buffer[2]);
-		i32 matid     = m->id * 3;
-		f32 emis      = s_emis->default_value->buffer[0];
-		f32 subs      = s_subs->default_value->buffer[0];
+		is_const[1] = true;
+		rgba[1][0]  = render_path_raytrace_f32_to_u8(s_nor->default_value->buffer[0]);
+		rgba[1][1]  = render_path_raytrace_f32_to_u8(s_nor->default_value->buffer[1]);
+		rgba[1][2]  = render_path_raytrace_f32_to_u8(s_nor->default_value->buffer[2]);
+		i32 matid   = m->id * 3;
+		f32 emis    = s_emis->default_value->buffer[0];
+		f32 subs    = s_subs->default_value->buffer[0];
 		if (m->paint_emis && emis > 0.0f) {
 			matid += 1;
 		}
@@ -570,8 +570,8 @@ static bool render_path_raytrace_override_targets(i32 count, bool slot_const[OVE
 	render_path_raytrace_override_width  = width;
 	render_path_raytrace_override_height = height;
 
-	const char ch[3]          = {'a', 'b', 'c'};
-	bool       need_mask      = false;
+	const char ch[3]           = {'a', 'b', 'c'};
+	bool       need_mask       = false;
 	bool       need_scratch[3] = {false, false, false};
 
 	for (i32 i = 0; i < count; ++i) {
@@ -584,13 +584,12 @@ static bool render_path_raytrace_override_targets(i32 count, bool slot_const[OVE
 				if (any_textured) {
 					need_scratch[k] = true;
 				}
-				if (render_path_raytrace_override_const_tex[i][k] == NULL ||
-				    memcmp(render_path_raytrace_override_const_rgba[i][k], slot_rgba[i][k], 4) != 0) {
+				if (render_path_raytrace_override_const_tex[i][k] == NULL || memcmp(render_path_raytrace_override_const_rgba[i][k], slot_rgba[i][k], 4) != 0) {
 					if (render_path_raytrace_override_const_tex[i][k] != NULL) {
 						gpu_delete_texture(render_path_raytrace_override_const_tex[i][k]);
 					}
 					memcpy(render_path_raytrace_override_const_rgba[i][k], slot_rgba[i][k], 4);
-					buffer_t b                                   = {.buffer = render_path_raytrace_override_const_rgba[i][k], .length = 4};
+					buffer_t b                                    = {.buffer = render_path_raytrace_override_const_rgba[i][k], .length = 4};
 					render_path_raytrace_override_const_tex[i][k] = gpu_create_texture_from_bytes_raw(&b, 1, 1, GPU_TEXTURE_FORMAT_RGBA32);
 				}
 			}
@@ -676,15 +675,15 @@ static void render_path_raytrace_draw_override(i32 slot) {
 		render_path_raytrace_override_dirty[slot] = false;
 		return;
 	}
-	bool            use_depth = scon->depth_attachment != NULL;
-	char           *depth = use_depth ? render_path_raytrace_override_depth(render_path_raytrace_override_width, render_path_raytrace_override_height) : NULL;
-	gpu_clear_t     clear = use_depth ? (GPU_CLEAR_COLOR | GPU_CLEAR_DEPTH) : GPU_CLEAR_COLOR;
-	char           *ta    = render_path_raytrace_override_const[slot][0] ? render_path_raytrace_override_scratch_target('a')
-	                                                                     : render_path_raytrace_override_target(slot, 'a');
-	char           *tb    = render_path_raytrace_override_const[slot][1] ? render_path_raytrace_override_scratch_target('b')
-	                                                                     : render_path_raytrace_override_target(slot, 'b');
-	char           *tc    = render_path_raytrace_override_const[slot][2] ? render_path_raytrace_override_scratch_target('c')
-	                                                                     : render_path_raytrace_override_target(slot, 'c');
+	bool        use_depth = scon->depth_attachment != NULL;
+	char       *depth     = use_depth ? render_path_raytrace_override_depth(render_path_raytrace_override_width, render_path_raytrace_override_height) : NULL;
+	gpu_clear_t clear     = use_depth ? (GPU_CLEAR_COLOR | GPU_CLEAR_DEPTH) : GPU_CLEAR_COLOR;
+	char       *ta =
+	    render_path_raytrace_override_const[slot][0] ? render_path_raytrace_override_scratch_target('a') : render_path_raytrace_override_target(slot, 'a');
+	char *tb =
+	    render_path_raytrace_override_const[slot][1] ? render_path_raytrace_override_scratch_target('b') : render_path_raytrace_override_target(slot, 'b');
+	char *tc =
+	    render_path_raytrace_override_const[slot][2] ? render_path_raytrace_override_scratch_target('c') : render_path_raytrace_override_target(slot, 'c');
 	string_array_t *additional = any_array_create_from_raw(
 	    (void *[]){
 	        tb,

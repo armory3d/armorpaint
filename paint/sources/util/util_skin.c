@@ -145,8 +145,8 @@ static void util_skin_pack(util_skin_view_t *v, i32 frame, i16 *posa, i16 *nora)
 	}
 	f32 inv = 32767.0f / v->h->scale_pos;
 	for (u32 i = 0; i < vc; ++i) {
-		f32 *p = &util_skin_tmp[i * 6];
-		f32 *n = p + 3;
+		f32 *p          = &util_skin_tmp[i * 6];
+		f32 *n          = p + 3;
 		posa[i * 4]     = (i16)(p[0] * inv);
 		posa[i * 4 + 1] = (i16)(p[1] * inv);
 		posa[i * 4 + 2] = (i16)(p[2] * inv);

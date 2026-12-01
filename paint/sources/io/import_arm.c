@@ -1109,7 +1109,7 @@ void import_arm_run_project(char *path) {
 	project_t *project;
 	bool       import_as_mesh = false;
 	if (!import_arm_has_version(b)) {
-		import_as_mesh     = true;
+		import_as_mesh      = true;
 		scene_t *scene_raw  = armpack_decode(b);
 		project             = calloc(1, sizeof(project_t));
 		project->mesh_datas = scene_raw->mesh_datas;
