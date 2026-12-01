@@ -1728,7 +1728,7 @@ int physics_collider_version() {
 }
 
 physics_body_t *physics_body_create(object_t *obj, physics_shape_t shape, float mass) {
-	physics_body_t *body = ALLOC_INIT(physics_body_t, {0});
+	physics_body_t *body = calloc(1, sizeof(physics_body_t));
 	body->shape          = shape;
 	body->mass           = mass;
 	body->obj            = obj;

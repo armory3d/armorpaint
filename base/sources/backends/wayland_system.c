@@ -1354,7 +1354,7 @@ void iron_gamepad_rumble(int gamepad, float left, float right) {}
 extern void (*iron_save_and_quit)(bool);
 
 #ifdef WITH_NFD // Has gtk
-#include "../libs/nfd_gtk.h"
+#include "../nfd_gtk.h"
 static bool iron_gtk_setlocale_disabled = false;
 void        iron_gtk_disable_setlocale() {
 	if (iron_gtk_setlocale_disabled || !iron_gtk_load()) {

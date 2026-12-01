@@ -1,7 +1,7 @@
 
 // kong wrapper
 
-#include "../../sources/kong/kong.h"
+#include "../kong/kong.h"
 #include "iron_string.h"
 #include <stdbool.h>
 #include <stdio.h>

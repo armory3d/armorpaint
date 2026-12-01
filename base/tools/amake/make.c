@@ -1,7 +1,7 @@
 // Project model, project.c evaluation, asset and shader export
 
 #include "make.h"
-#include "../../sources/libs/minic.h"
+#include "../minic/minic.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -496,9 +496,6 @@ void minic_register_builtins(void) {
 	MINIC_B(embed);
 	MINIC_B(with_physics);
 	MINIC_B(with_nfd);
-	MINIC_B(with_compress);
-	MINIC_B(with_image_write);
-	MINIC_B(with_video_write);
 	MINIC_B(with_eval);
 	MINIC_B(with_plugins);
 	MINIC_B(with_kong);

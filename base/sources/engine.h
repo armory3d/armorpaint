@@ -1,6 +1,5 @@
 #pragma once
 
-#include "iron_alloc.h"
 #include "iron_armpack.h"
 #include "iron_array.h"
 #include "iron_audio.h"
@@ -13,6 +12,7 @@
 #include "iron_system.h"
 #include "iron_thread.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #ifdef WITH_PHYSICS
 #include "iron_physics.h"
@@ -403,6 +403,11 @@ void                world_data_load_envmap(world_data_t *raw);
 // ╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═════╝ ╚══════╝╚═╝  ╚═╝    ╚═════╝ ╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝
 
 extern i32           _shader_data_uid_counter;
+vertex_element_t    *vertex_element_create(char *name, char *data);
+vertex_array_t      *vertex_array_create(char *attrib, char *data, i16_array_t *values);
+shader_const_t      *shader_const_create(char *name, char *type, char *link);
+tex_unit_t          *tex_unit_create(char *name, char *link);
+bind_tex_t          *bind_tex_create(char *name, char *file);
 shader_data_t       *shader_data_create(shader_data_t *raw);
 char                *shader_data_ext();
 shader_data_t       *shader_data_parse(char *file, char *name);

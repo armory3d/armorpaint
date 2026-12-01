@@ -99,8 +99,7 @@ static void make_export(project_t *project, char *ccompiler, char *cflags, char 
 	if (strcmp(ccompiler, "tcc") == 0) {
 		char *tccdir = string("%s/tcc", makedir);
 		linker_flags = "-lc -lm -pthread";
-		ccompiler =
-		    string("%s/bin/%s/tcc -DSTBI_NO_SIMD -DSINFL_NO_SIMD -DIRON_NOSIMD -w -I%s/include -B%s/bin/%s", tccdir, sys_dir(), tccdir, tccdir, sys_dir());
+		ccompiler    = string("%s/bin/%s/tcc -DSTBI_NO_SIMD -DIRON_NOSIMD -w -I%s/include -B%s/bin/%s", tccdir, sys_dir(), tccdir, tccdir, sys_dir());
 	}
 	cflags = string("%s -Wno-incompatible-pointer-types", cflags);
 

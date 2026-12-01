@@ -1,7 +1,7 @@
 
 #include "iron_map.h"
-#include "iron_alloc.h"
 #include "iron_string.h"
+#include <stdlib.h>
 
 static size_t hash(const char *k) {
 	// fnv1a

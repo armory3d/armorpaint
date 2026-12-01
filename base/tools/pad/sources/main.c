@@ -546,18 +546,18 @@ void pad_render(void *_) {
 }
 
 void _kickstart() {
-	iron_window_options_t *ops =
-	    ALLOC_INIT(iron_window_options_t, {.title      = "ArmorPad",
-	                                       .width      = 1280,
-	                                       .height     = 800,
-	                                       .x          = -1,
-	                                       .y          = -1,
-	                                       .features   = IRON_WINDOW_FEATURES_RESIZABLE | IRON_WINDOW_FEATURES_MINIMIZABLE | IRON_WINDOW_FEATURES_MAXIMIZABLE,
-	                                       .mode       = IRON_WINDOW_MODE_WINDOW,
-	                                       .frequency  = sys_display_frequency(),
-	                                       .vsync      = true,
-	                                       .depth_bits = 0});
-	f32 scale = 1.0;
+	iron_window_options_t *ops = calloc(1, sizeof(iron_window_options_t));
+	ops->title                 = "ArmorPad";
+	ops->width                 = 1280;
+	ops->height                = 800;
+	ops->x                     = -1;
+	ops->y                     = -1;
+	ops->features              = IRON_WINDOW_FEATURES_RESIZABLE | IRON_WINDOW_FEATURES_MINIMIZABLE | IRON_WINDOW_FEATURES_MAXIMIZABLE;
+	ops->mode                  = IRON_WINDOW_MODE_WINDOW;
+	ops->frequency             = sys_display_frequency();
+	ops->vsync                 = true;
+	ops->depth_bits            = 0;
+	f32 scale                  = 1.0;
 #ifdef IRON_MACOS
 	ops->width *= 2;
 	ops->height *= 2;
@@ -590,8 +590,12 @@ void _kickstart() {
 	g_font_mono            = data_get_font("font_mono.ttf");
 	draw_font_init(g_font);
 	draw_font_init(g_font_mono);
-	g_ui                = ui_create(ALLOC_INIT(ui_options_t, {.theme = g_theme, .font = g_font, .scale_factor = scale * PAD_UI_SCALE}));
-	g_ui->always_redraw = true;
+	ui_options_t *ui_ops = calloc(1, sizeof(ui_options_t));
+	ui_ops->theme        = g_theme;
+	ui_ops->font         = g_font;
+	ui_ops->scale_factor = scale * PAD_UI_SCALE;
+	g_ui                 = ui_create(ui_ops);
+	g_ui->always_redraw  = true;
 
 	editor_init();
 	browser_init();
@@ -624,7 +628,7 @@ any_map_t *ui_children;
 any_map_t *ui_nodes_custom_buttons;
 i32        pipes_offset;
 char      *strings_check_internet_connection() {
-    return "";
+	return "";
 }
 void  console_error(char *s) {}
 void  console_info(char *s) {}

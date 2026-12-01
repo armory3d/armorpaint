@@ -3,7 +3,6 @@
 #pragma clang diagnostic ignored "-Wincompatible-pointer-types"
 
 #include "const_data.h"
-#include "iron_alloc.h"
 #include "iron_armpack.h"
 #include "iron_array.h"
 #include "iron_draw.h"
@@ -19,7 +18,7 @@
 #include "iron_system.h"
 #include "iron_thread.h"
 #include "iron_ui.h"
-#include "libs/minic.h"
+#include "minic.h"
 #include <ctype.h>
 #include <math.h>
 #include <stdlib.h>
@@ -34,7 +33,7 @@
 #include "iron_audio.h"
 #endif
 #ifdef WITH_BC7
-#include "libs/bc7enc.h"
+#include "bc7enc.h"
 #endif
 #ifdef WITH_EMBED
 #include EMBED_H_PATH
@@ -175,27 +174,19 @@ char *iron_get_arg(i32 index) {
 // ╚═╝╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚═══╝    ╚═╝  ╚═╝╚═╝     ╚═╝
 
 #include "engine.h"
+#include "iron_image.h"
+#include "iron_image_write.h"
 #include "iron_input.h"
 #include "iron_math.h"
+#include "iron_mp4.h"
 #include "iron_net.h"
 #include "iron_raycast.h"
 #include "iron_shape.h"
 #include "iron_tween.h"
-#include "kong/dir.h"
-#include <lz4x.h>
+#include "iron_zip.h"
+#include "../tools/kong/dir.h"
+#include <limits.h>
 #include <stdio.h>
-#define STB_IMAGE_IMPLEMENTATION
-#include <stb_image.h>
-#ifdef WITH_COMPRESS
-#include "iron_compress.h"
-void untar_here(const char *path);
-#endif
-#ifdef WITH_IMAGE_WRITE
-#include "iron_image.h"
-#endif
-#ifdef WITH_VIDEO_WRITE
-#include "iron_image.h"
-#endif
 #if defined(IDLE_SLEEP) && !defined(IRON_WINDOWS)
 #include <time.h>
 #endif
@@ -772,7 +763,7 @@ bool iron_decode_image(buffer_t *data, char *format, iron_image_pixels_t *out) {
 		if (strcmp(fourcc, "LZ4 ") == 0) {
 			int output_size = width * height * 4;
 			texture_data    = (unsigned char *)malloc(output_size);
-			LZ4_decompress_safe((char *)data->buffer + 12, (char *)texture_data, compressed_size, output_size);
+			lz4_decode_blocks(data->buffer + 12, compressed_size, texture_data, output_size);
 			texture_format = GPU_TEXTURE_FORMAT_RGBA32;
 		}
 		else if (strcmp(fourcc, "LZ4G") == 0) {
@@ -780,7 +771,7 @@ bool iron_decode_image(buffer_t *data, char *format, iron_image_pixels_t *out) {
 			int pixels        = width * height;
 			texture_data      = (unsigned char *)malloc(pixels * 4);
 			unsigned char *la = texture_data + pixels * 2;
-			LZ4_decompress_safe((char *)data->buffer + 12, (char *)la, compressed_size, pixels * 2);
+			lz4_decode_blocks(data->buffer + 12, compressed_size, la, pixels * 2);
 			for (int i = 0; i < pixels; ++i) {
 				unsigned char l         = la[i * 2];
 				unsigned char a         = la[i * 2 + 1];
@@ -794,19 +785,19 @@ bool iron_decode_image(buffer_t *data, char *format, iron_image_pixels_t *out) {
 		else if (strcmp(fourcc, "LZ4R") == 0) {
 			int output_size = width * height;
 			texture_data    = (unsigned char *)malloc(output_size);
-			LZ4_decompress_safe((char *)data->buffer + 12, (char *)texture_data, compressed_size, output_size);
+			lz4_decode_blocks(data->buffer + 12, compressed_size, texture_data, output_size);
 			texture_format = GPU_TEXTURE_FORMAT_R8;
 		}
 		else { // "LZ4F"
 			int output_size = width * height * 8;
 			texture_data    = (unsigned char *)malloc(output_size);
-			LZ4_decompress_safe((char *)data->buffer + 12, (char *)texture_data, compressed_size, output_size);
+			lz4_decode_blocks(data->buffer + 12, compressed_size, texture_data, output_size);
 			texture_format = GPU_TEXTURE_FORMAT_RGBA64;
 		}
 	}
 	else if (path_has_ext(format, "hdr")) {
 		int comp;
-		texture_data = (unsigned char *)stbi_loadf_from_memory(data->buffer, data->length, &width, &height, &comp, 4);
+		texture_data = (unsigned char *)iron_image_loadf(data->buffer, data->length, &width, &height, &comp);
 		if (texture_data == NULL) {
 			return false;
 		}
@@ -820,7 +811,7 @@ bool iron_decode_image(buffer_t *data, char *format, iron_image_pixels_t *out) {
 	}
 	else { // jpg, png, ..
 		int comp;
-		texture_data   = stbi_load_from_memory(data->buffer, data->length, &width, &height, &comp, 4);
+		texture_data   = iron_image_load(data->buffer, data->length, &width, &height, &comp);
 		texture_format = GPU_TEXTURE_FORMAT_RGBA32;
 	}
 

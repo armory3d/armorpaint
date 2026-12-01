@@ -310,7 +310,7 @@ static void editor_open_image(char *path) {
 		free(pixels.data);
 		return;
 	}
-	editor_buffer_t *b = ALLOC_INIT(editor_buffer_t, {0});
+	editor_buffer_t *b = calloc(1, sizeof(editor_buffer_t));
 	b->path            = string_copy(path);
 	b->text            = string_copy("");
 	b->saved           = string_copy("");
@@ -330,7 +330,7 @@ void editor_open(char *path) {
 		return;
 	}
 
-	b       = ALLOC_INIT(editor_buffer_t, {0});
+	b       = calloc(1, sizeof(editor_buffer_t));
 	b->path = string_copy(path);
 	if (!editor_load(b)) {
 		free(b->path);
@@ -351,7 +351,7 @@ bool editor_open_diff(char *path, char *diff, i32 length) {
 	if (!editor_is_text(&blob)) {
 		return false;
 	}
-	editor_buffer_t *b = ALLOC_INIT(editor_buffer_t, {0});
+	editor_buffer_t *b = calloc(1, sizeof(editor_buffer_t));
 	b->path            = string_copy(path);
 	b->text            = string_replace_all(string_replace_all(diff, "\r", ""), "\t", "    ");
 	b->saved           = b->text;
@@ -1094,8 +1094,8 @@ void editor_render(i32 x, i32 y, i32 w, i32 h) {
 		                                "Build and Run",
 		                                "Clean Build and Run",
 		                                "Toggle Fullscreen"};
-		static char       *keys[]    = {"Ctrl+P", "Ctrl+Tab", "Ctrl+S", "Ctrl+F", "Ctrl+D", "Ctrl+/", "Ctrl+Z", "Ctrl+Shift+Z", "Ctrl+Shift+F", "Ctrl+E", "Ctrl+G",
-		                                "Ctrl+J", "Ctrl+M", "Ctrl+K", "Ctrl+W", "Ctrl+B", "F5",           "Shift+F5",     "F11"};
+		static char       *keys[]    = {"Ctrl+P", "Ctrl+Tab", "Ctrl+S", "Ctrl+F", "Ctrl+D", "Ctrl+/", "Ctrl+Z", "Ctrl+Shift+Z", "Ctrl+Shift+F", "Ctrl+E",
+		                                "Ctrl+G", "Ctrl+J",   "Ctrl+M", "Ctrl+K", "Ctrl+W", "Ctrl+B", "F5",     "Shift+F5",     "F11"};
 		static f32         ratio[2]  = {0.5, 0.5};
 		static f32_array_t ratios    = {.buffer = ratio, .length = 2};
 		i32                count     = sizeof(names) / sizeof(names[0]);
@@ -1316,9 +1316,9 @@ void editor_render(i32 x, i32 y, i32 w, i32 h) {
 	if (minimap_on) {
 		g_ui->_w = mm_x - g_ui->_x; // Text ends where the minimap starts
 	}
-	f32 text_x = g_ui->_x;
-	f32 text_y = g_ui->_y;
-	f32 text_w = g_ui->_w;
+	f32   text_x    = g_ui->_x;
+	f32   text_y    = g_ui->_y;
+	f32   text_w    = g_ui->_w;
 	char *prev_text = editor_current->text;
 	ui_text_area(&editor_current->text, &editor_current->line, UI_ALIGN_LEFT, !editor_current->diff, "", false);
 	if (editor_current->text != prev_text && editor_current->saved != prev_text) { // Edited, the text area made a new string

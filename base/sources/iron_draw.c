@@ -1,6 +1,5 @@
 #include "iron_draw.h"
 #include "const_data.h"
-#include "iron_alloc.h"
 #include "iron_file.h"
 #include "iron_gpu.h"
 #include "iron_math.h"
@@ -8,6 +7,7 @@
 #include "iron_string.h"
 #include "iron_system.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define DRAW_BATCH_QUADS         512
@@ -441,8 +441,13 @@ void draw_line_aa(float x0, float y0, float x1, float y1, float strength) {
 	draw_set_color(_color);
 }
 
-#define STB_TRUETYPE_IMPLEMENTATION
-#include <stb_truetype.h>
+#define IRON_TTF_HEADER_ONLY
+#include <iron_ttf.c>
+
+typedef struct draw_font_bakedchar {
+	uint16_t x0, y0, x1, y1;
+	float    xoff, yoff, xadvance;
+} draw_font_bakedchar_t;
 
 typedef struct draw_font_aligned_quad {
 	float x0, y0, s0, t0; // Top-left
@@ -451,11 +456,11 @@ typedef struct draw_font_aligned_quad {
 } draw_font_aligned_quad_t;
 
 typedef struct draw_font_image {
-	float            m_size;
-	stbtt_bakedchar *chars;
-	gpu_texture_t   *tex;
-	int              width, height, first_unused_y;
-	float            baseline, descent, line_gap;
+	float                  m_size;
+	draw_font_bakedchar_t *chars;
+	gpu_texture_t         *tex;
+	int                    width, height, first_unused_y;
+	float                  baseline, descent, line_gap;
 } draw_font_image_t;
 
 draw_font_image_t *draw_font_get_image_internal(draw_font_t *font, int size) {
@@ -492,24 +497,24 @@ typedef struct draw_font_fit {
 	float dst[6];
 } draw_font_fit_t;
 
-static void draw_font_fit_init(draw_font_fit_t *fit, stbtt_fontinfo *f, float scale) {
+static void draw_font_fit_init(draw_font_fit_t *fit, iron_ttf_t *f, float scale) {
 	fit->count = 0;
-	int gx     = stbtt_FindGlyphIndex(f, 'x');
-	int go     = stbtt_FindGlyphIndex(f, 'o');
-	int gh     = stbtt_FindGlyphIndex(f, 'H');
-	int gO     = stbtt_FindGlyphIndex(f, 'O');
+	int gx     = iron_ttf_find_glyph(f, 'x');
+	int go     = iron_ttf_find_glyph(f, 'o');
+	int gh     = iron_ttf_find_glyph(f, 'H');
+	int gO     = iron_ttf_find_glyph(f, 'O');
 	if (gx == 0 || go == 0 || gh == 0 || gO == 0) {
 		return;
 	}
 	int x0, y0, x1, y1;
-	stbtt_GetGlyphBox(f, gx, &x0, &y0, &x1, &y1);
+	iron_ttf_get_glyph_box(f, gx, &x0, &y0, &x1, &y1);
 	float xh = (float)y1;
-	stbtt_GetGlyphBox(f, gh, &x0, &y0, &x1, &y1);
+	iron_ttf_get_glyph_box(f, gh, &x0, &y0, &x1, &y1);
 	float cap = (float)y1;
-	stbtt_GetGlyphBox(f, go, &x0, &y0, &x1, &y1);
+	iron_ttf_get_glyph_box(f, go, &x0, &y0, &x1, &y1);
 	float o_bottom = y0 < 0 ? (float)y0 : 0.0f;
 	float o_top    = y1 > xh ? (float)y1 : xh;
-	stbtt_GetGlyphBox(f, gO, &x0, &y0, &x1, &y1);
+	iron_ttf_get_glyph_box(f, gO, &x0, &y0, &x1, &y1);
 	float o_cap = y1 > cap ? (float)y1 : cap;
 	if (xh <= 0.0f || o_top >= cap) {
 		return;
@@ -558,11 +563,11 @@ static float draw_font_fit_y(draw_font_fit_t *fit, float y) {
 	return y + fit->dst[fit->count - 1] - fit->src[fit->count - 1];
 }
 
-static stbtt_vertex_type draw_font_fit_round(draw_font_fit_t *fit, stbtt_vertex_type y) {
-	return (stbtt_vertex_type)floorf(draw_font_fit_y(fit, (float)y) + 0.5f);
+static int16_t draw_font_fit_round(draw_font_fit_t *fit, int16_t y) {
+	return (int16_t)floorf(draw_font_fit_y(fit, (float)y) + 0.5f);
 }
 
-static float draw_font_fit_x(stbtt_vertex *verts, int num_verts, float scale, float shift, float shift_min, float shift_max, int bx0, int bx1, int iy0,
+static float draw_font_fit_x(iron_ttf_vertex_t *verts, int num_verts, float scale, float shift, float shift_min, float shift_max, int bx0, int bx1, int iy0,
                              int gh) {
 	int            tw         = (int)ceilf((bx1 - bx0) * scale) + 3;
 	unsigned char *tmp        = (unsigned char *)malloc(tw * gh);
@@ -577,8 +582,8 @@ static float draw_font_fit_x(stbtt_vertex *verts, int num_verts, float scale, fl
 		float sh     = shift + offset;
 		sh           = sh < shift_min ? shift_min : sh > shift_max ? shift_max : sh;
 		memset(tmp, 0, tw * gh);
-		stbtt__bitmap bm = {tw, gh, tw, tmp};
-		stbtt_Rasterize(&bm, DRAW_FONT_FLATNESS, verts, num_verts, scale, scale, sh, 0.0f, (int)floorf(bx0 * scale + sh), iy0, 1, NULL);
+		iron_ttf_bitmap_t bm = {tw, gh, tw, tmp};
+		iron_ttf_rasterize(&bm, DRAW_FONT_FLATNESS, verts, num_verts, scale, scale, sh, 0.0f, (int)floorf(bx0 * scale + sh), iy0, 1);
 		float blur = 0.15f * fabsf(sh - shift) * gh;
 		for (int i = 0; i < tw * gh; ++i) {
 			float c = tmp[i] / 255.0f;
@@ -593,22 +598,21 @@ static float draw_font_fit_x(stbtt_vertex *verts, int num_verts, float scale, fl
 	return best_shift;
 }
 
-static int stbtt_BakeFontBitmapArr(unsigned char *data, int offset,       // Font location (use offset=0 for plain .ttf)
-                                   float          pixel_height,           // Height of font in pixels
-                                   unsigned char *pixels, int pw, int ph, // Bitmap to be filled in
-                                   int *chars, int num_chars,             // Characters to bake
-                                   stbtt_bakedchar *chardata) {
-	float          scale;
-	int            x, y, bottom_y, i;
-	stbtt_fontinfo f;
-	f.userdata = NULL;
-	if (!stbtt_InitFont(&f, data, offset))
+static int draw_font_bake_bitmap_arr(unsigned char *data, int offset,       // Font location (use offset=0 for plain .ttf)
+                                     float          pixel_height,           // Height of font in pixels
+                                     unsigned char *pixels, int pw, int ph, // Bitmap to be filled in
+                                     int *chars, int num_chars,             // Characters to bake
+                                     draw_font_bakedchar_t *chardata) {
+	float      scale;
+	int        x, y, bottom_y, i;
+	iron_ttf_t f;
+	if (!iron_ttf_init(&f, data, offset))
 		return -1;
-	STBTT_memset(pixels, 0, pw * ph); // Background of 0 around pixels
+	memset(pixels, 0, pw * ph); // Background of 0 around pixels
 	x = y    = 1;
 	bottom_y = 1;
 
-	scale = stbtt_ScaleForPixelHeight(&f, pixel_height);
+	scale = iron_ttf_scale_for_pixel_height(&f, pixel_height);
 
 	draw_font_fit_t fit;
 	draw_font_fit_init(&fit, &f, scale);
@@ -617,12 +621,12 @@ static int stbtt_BakeFontBitmapArr(unsigned char *data, int offset,       // Fon
 	for (i = 0; i < num_chars; ++i) {
 		int advance, lsb, x0, y0, x1, y1, gw, gh;
 		int bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;
-		int g = stbtt_FindGlyphIndex(&f, chars[i]);
-		stbtt_GetGlyphHMetrics(&f, g, &advance, &lsb);
-		stbtt_vertex *verts;
-		int           num_verts = stbtt_GetGlyphShape(&f, g, &verts);
+		int g = iron_ttf_find_glyph(&f, chars[i]);
+		iron_ttf_get_hmetrics(&f, g, &advance, &lsb);
+		iron_ttf_vertex_t *verts;
+		int                num_verts = iron_ttf_get_glyph_shape(&f, g, &verts);
 		if (num_verts > 0) {
-			stbtt_GetGlyphBox(&f, g, &bx0, &by0, &bx1, &by1);
+			iron_ttf_get_glyph_box(&f, g, &bx0, &by0, &bx1, &by1);
 		}
 
 		// Whole pixel advance
@@ -656,20 +660,18 @@ static int stbtt_BakeFontBitmapArr(unsigned char *data, int offset,       // Fon
 			x = 1;
 		}
 		if (y + gh + 1 >= ph) {
-			stbtt_FreeShape(&f, verts);
+			iron_ttf_free_shape(verts);
 			return -i;
 		}
-		STBTT_assert(x + gw < pw);
-		STBTT_assert(y + gh < ph);
 		if (gw > 0 && gh > 0) {
-			stbtt__bitmap bm = {gw, gh, pw, pixels + x + y * pw};
-			stbtt_Rasterize(&bm, DRAW_FONT_FLATNESS, verts, num_verts, scale, scale, shift, 0.0f, x0, y0, 1, NULL);
+			iron_ttf_bitmap_t bm = {gw, gh, pw, pixels + x + y * pw};
+			iron_ttf_rasterize(&bm, DRAW_FONT_FLATNESS, verts, num_verts, scale, scale, shift, 0.0f, x0, y0, 1);
 		}
-		stbtt_FreeShape(&f, verts);
-		chardata[i].x0       = (stbtt_int16)x;
-		chardata[i].y0       = (stbtt_int16)y;
-		chardata[i].x1       = (stbtt_int16)(x + gw);
-		chardata[i].y1       = (stbtt_int16)(y + gh);
+		iron_ttf_free_shape(verts);
+		chardata[i].x0       = (uint16_t)x;
+		chardata[i].y0       = (uint16_t)y;
+		chardata[i].x1       = (uint16_t)(x + gw);
+		chardata[i].y1       = (uint16_t)(y + gh);
 		chardata[i].xadvance = xadvance;
 		chardata[i].xoff     = (float)x0;
 		chardata[i].yoff     = (float)y0;
@@ -699,10 +701,10 @@ bool draw_font_load(draw_font_t *font, int size) {
 
 	draw_font_image_t *img = &(font->images[font->m_images_len]);
 	font->m_images_len += 1;
-	int              width  = 64;
-	int              height = 32;
-	stbtt_bakedchar *baked  = (stbtt_bakedchar *)malloc(draw_font_glyphs->length * sizeof(stbtt_bakedchar));
-	unsigned char   *pixels = NULL;
+	int                    width  = 64;
+	int                    height = 32;
+	draw_font_bakedchar_t *baked  = (draw_font_bakedchar_t *)malloc(draw_font_glyphs->length * sizeof(draw_font_bakedchar_t));
+	unsigned char         *pixels = NULL;
 
 	int status = -1;
 	while (status <= 0) {
@@ -717,21 +719,21 @@ bool draw_font_load(draw_font_t *font, int size) {
 		if (pixels == NULL)
 			return false;
 		status =
-		    stbtt_BakeFontBitmapArr(font->blob, font->offset, (float)size, pixels, width, height, draw_font_glyphs->buffer, draw_font_glyphs->length, baked);
+		    draw_font_bake_bitmap_arr(font->blob, font->offset, (float)size, pixels, width, height, draw_font_glyphs->buffer, draw_font_glyphs->length, baked);
 	}
 
-	stbtt_fontinfo info;
-	int            ascent, descent, line_gap;
-	stbtt_InitFont(&info, font->blob, font->offset);
-	stbtt_GetFontVMetrics(&info, &ascent, &descent, &line_gap);
+	iron_ttf_t info;
+	int        ascent, descent, line_gap;
+	iron_ttf_init(&info, font->blob, font->offset);
+	iron_ttf_get_vmetrics(&info, &ascent, &descent, &line_gap);
 	// Glyphs not present in the font draw as '?'
-	stbtt_bakedchar missing = baked[draw_font_get_char_index_internal('?')];
+	draw_font_bakedchar_t missing = baked[draw_font_get_char_index_internal('?')];
 	for (int i = 0; i < draw_font_glyphs->length; ++i) {
-		if (draw_font_glyphs->buffer[i] > 126 && stbtt_FindGlyphIndex(&info, draw_font_glyphs->buffer[i]) == 0) {
+		if (draw_font_glyphs->buffer[i] > 126 && iron_ttf_find_glyph(&info, draw_font_glyphs->buffer[i]) == 0) {
 			baked[i] = missing;
 		}
 	}
-	float scale         = stbtt_ScaleForPixelHeight(&info, (float)size);
+	float scale         = iron_ttf_scale_for_pixel_height(&info, (float)size);
 	img->m_size         = (float)size;
 	img->baseline       = (float)((int)((float)ascent * scale + 0.5f));
 	img->descent        = (float)((int)((float)descent * scale + 0.5f));
@@ -776,11 +778,11 @@ bool draw_font_get_baked_quad(draw_font_t *font, int size, draw_font_aligned_qua
 	if (char_index >= draw_font_glyphs->length) {
 		return false;
 	}
-	float           ipw     = 1.0f / (float)img->width;
-	float           iph     = 1.0f / (float)img->height;
-	stbtt_bakedchar b       = img->chars[char_index];
-	int             round_x = (int)(xpos + b.xoff + 0.5);
-	int             round_y = (int)(ypos + b.yoff + 0.5);
+	float                 ipw     = 1.0f / (float)img->width;
+	float                 iph     = 1.0f / (float)img->height;
+	draw_font_bakedchar_t b       = img->chars[char_index];
+	int                   round_x = (int)(xpos + b.xoff + 0.5);
+	int                   round_y = (int)(ypos + b.yoff + 0.5);
 
 	q->x0 = (float)round_x;
 	q->y0 = (float)round_y;
@@ -837,9 +839,9 @@ void draw_font_init(draw_font_t *font) {
 		font->images         = NULL;
 		font->m_images_len   = 0;
 		font->m_capacity     = 0;
-		font->offset         = stbtt_GetFontOffsetForIndex(font->blob, font->index);
+		font->offset         = iron_ttf_get_font_offset(font->blob, font->index);
 		if (font->offset == -1) {
-			font->offset = stbtt_GetFontOffsetForIndex(font->blob, 0);
+			font->offset = iron_ttf_get_font_offset(font->blob, 0);
 		}
 	}
 }
@@ -873,7 +875,7 @@ void draw_font_13(draw_font_t *font) {
 	img->tex            = (gpu_texture_t *)malloc(sizeof(gpu_texture_t));
 	gpu_texture_init_from_bytes(img->tex, (void *)iron_font_13_pixels, 128, 128, GPU_TEXTURE_FORMAT_R8, false);
 
-	stbtt_bakedchar *baked = (stbtt_bakedchar *)malloc(95 * sizeof(stbtt_bakedchar));
+	draw_font_bakedchar_t *baked = (draw_font_bakedchar_t *)malloc(95 * sizeof(draw_font_bakedchar_t));
 	for (int i = 0; i < 95; ++i) {
 		baked[i].x0       = iron_font_13_x0[i];
 		baked[i].x1       = iron_font_13_x1[i];
@@ -945,7 +947,7 @@ void draw_font_add_glyph(int glyph) {
 }
 
 int draw_font_count(draw_font_t *font) {
-	return stbtt_GetNumberOfFonts(font->blob);
+	return iron_ttf_get_number_of_fonts(font->blob);
 }
 
 int draw_font_height(draw_font_t *font, int font_size) {

@@ -20,8 +20,10 @@
 // ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+#ifdef WITH_BC7
+
 #include "bc7enc.h"
-#include "../iron_simd.h"
+#include "iron_simd.h"
 #include <limits.h>
 #include <math.h>
 #include <memory.h>
@@ -1195,3 +1197,5 @@ void bc7enc_decompress(void *pPixelsRGBA, const void *pBC7Blocks, int width, int
 		}
 	}
 }
+
+#endif

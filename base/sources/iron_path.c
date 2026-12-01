@@ -1,9 +1,9 @@
 #include "iron_path.h"
 
 #include <ctype.h>
+#include <stdlib.h>
 #include <string.h>
 
-#include "iron_alloc.h"
 #include "iron_array.h"
 #include "iron_file.h"
 #include "iron_map.h"
@@ -42,7 +42,6 @@ string_array_t *path_texture_formats(void) {
 		string_array_push(_path_texture_formats, "png");
 		string_array_push(_path_texture_formats, "tga");
 		string_array_push(_path_texture_formats, "bmp");
-		string_array_push(_path_texture_formats, "psd");
 		string_array_push(_path_texture_formats, "gif");
 		string_array_push(_path_texture_formats, "hdr");
 		string_array_push(_path_texture_formats, "k");

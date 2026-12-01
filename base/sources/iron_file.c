@@ -1,13 +1,12 @@
 
 #include "iron_file.h"
-#include "iron_alloc.h"
 #include "iron_json.h"
 #include "iron_map.h"
 #include "iron_net.h"
 #include "iron_path.h"
 #include "iron_string.h"
 #include "iron_system.h"
-#include "kong/dir.h"
+#include "../tools/kong/dir.h"
 #ifdef IRON_ANDROID
 #include "backends/android_system.h"
 #endif

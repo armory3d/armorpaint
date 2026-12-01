@@ -1,6 +1,6 @@
 // General purpose natives for minic scripts, and `amake --c <file.c> [args]`
 
-#include "../../sources/libs/minic.h"
+#include "../minic/minic.h"
 #include "make.h"
 #include <stddef.h>
 #include <stdio.h>

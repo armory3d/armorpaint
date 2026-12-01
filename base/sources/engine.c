@@ -509,6 +509,43 @@ void shader_data_delete(shader_data_t *raw) {
 	}
 }
 
+vertex_element_t *vertex_element_create(char *name, char *data) {
+	vertex_element_t *e = calloc(1, sizeof(vertex_element_t));
+	e->name             = name;
+	e->data             = data;
+	return e;
+}
+
+vertex_array_t *vertex_array_create(char *attrib, char *data, i16_array_t *values) {
+	vertex_array_t *va = calloc(1, sizeof(vertex_array_t));
+	va->attrib         = attrib;
+	va->data           = data;
+	va->values         = values;
+	return va;
+}
+
+shader_const_t *shader_const_create(char *name, char *type, char *link) {
+	shader_const_t *c = calloc(1, sizeof(shader_const_t));
+	c->name           = name;
+	c->type           = type;
+	c->link           = link;
+	return c;
+}
+
+tex_unit_t *tex_unit_create(char *name, char *link) {
+	tex_unit_t *t = calloc(1, sizeof(tex_unit_t));
+	t->name       = name;
+	t->link       = link;
+	return t;
+}
+
+bind_tex_t *bind_tex_create(char *name, char *file) {
+	bind_tex_t *t = calloc(1, sizeof(bind_tex_t));
+	t->name       = name;
+	t->file       = file;
+	return t;
+}
+
 shader_context_t *shader_data_get_context(shader_data_t *raw, char *name) {
 	for (i32 i = 0; i < raw->contexts->length; ++i) {
 		shader_context_t *c = (shader_context_t *)raw->contexts->buffer[i];

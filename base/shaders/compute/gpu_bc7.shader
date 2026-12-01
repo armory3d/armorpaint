@@ -1,4 +1,4 @@
-// BC7 mode 6 encoder, a port of libs/bc7enc.c
+// BC7 mode 6 encoder, a port of bc7enc.c
 // One thread per 4x4 block (dispatched as ceil(blocks_x / 64) x blocks_y groups), rgba8 pixels in, 128-bit blocks out
 
 cbuffer constant_buffer {

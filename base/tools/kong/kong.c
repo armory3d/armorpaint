@@ -1,3 +1,6 @@
+// minikong with c-like syntax based on Kongruent revision 1b0f3b70673122e3b20701cdb434781a065555d7 by RobDangerous.
+// https://github.com/Kode/Kongruent
+
 #include "kong.h"
 #include "dir.h"
 #include <assert.h>

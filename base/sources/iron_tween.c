@@ -1,9 +1,9 @@
 #include "iron_tween.h"
 
-#include "iron_alloc.h"
 #include "iron_array.h"
 #include <math.h>
 #include <stdbool.h>
+#include <stdlib.h>
 
 static any_array_t *_tween_anims      = NULL;
 static bool         _tween_registered = false;

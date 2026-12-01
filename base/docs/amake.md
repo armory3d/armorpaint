@@ -4,7 +4,7 @@
 
 [`ashader.c`](https://github.com/armory3d/armorpaint/blob/main/base/docs/ashader.md): Converts a `.shader` source into a graphics api specific format.
 
-`make.c`: Evaluates `project.c` files with the embedded [minic](https://github.com/armory3d/armorpaint/blob/main/base/sources/libs/minic.c) interpreter, then exports assets and shaders. The api available to `project.c` files is documented in [`amake.h`](https://github.com/armory3d/armorpaint/blob/main/base/tools/amake/amake.h).
+`make.c`: Evaluates `project.c` files with the embedded [minic](https://github.com/armory3d/armorpaint/blob/main/base/tools/minic/minic.c) interpreter, then exports assets and shaders. The api available to `project.c` files is documented in [`amake.h`](https://github.com/armory3d/armorpaint/blob/main/base/tools/amake/amake.h).
 
 `script.c`: `amake --c <file.c> [args]` runs a C file with minic, e.g. [`extract_locales.c`](https://github.com/armory3d/armorpaint/blob/main/base/tools/extract_locales.c).
 

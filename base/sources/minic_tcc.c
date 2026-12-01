@@ -1,6 +1,8 @@
 
 // Scripts compiled in memory with libtcc
 
+#ifdef WITH_TCC
+
 #include "minic_tcc.h"
 #include "iron_array.h"
 #include "iron_string.h"
@@ -410,3 +412,5 @@ void minic_tcc_eval(char *text, char *name) {
 	}
 	tcc_delete(s);
 }
+
+#endif

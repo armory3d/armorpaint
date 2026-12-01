@@ -68,9 +68,6 @@ typedef struct {
 	bool  embed;
 	bool  with_physics;
 	bool  with_nfd;
-	bool  with_compress;
-	bool  with_image_write;
-	bool  with_video_write;
 	bool  with_eval;
 	bool  with_plugins;
 	bool  with_kong;

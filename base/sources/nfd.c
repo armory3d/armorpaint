@@ -13,8 +13,10 @@
 // 3. This notice may not be removed or altered from any source distribution.
 // https://github.com/mlabbe/nativefiledialog
 
+#ifdef WITH_NFD
+
 #include "nfd.h"
-#include "../iron_global.h"
+#include "iron_global.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1109,5 +1111,7 @@ end:
 
 	return nfdResult;
 }
+
+#endif
 
 #endif

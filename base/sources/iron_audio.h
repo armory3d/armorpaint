@@ -21,7 +21,7 @@ typedef struct iron_a1_sound {
 } iron_a1_sound_t;
 
 typedef struct iron_a1_sound_stream {
-	struct stb_vorbis *vorbis;
+	struct iron_ogg *vorbis;
 	int                chans;
 	int                rate;
 	bool               myLooping;

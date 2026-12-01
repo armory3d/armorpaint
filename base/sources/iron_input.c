@@ -1,10 +1,10 @@
 #include "iron_input.h"
 
-#include "iron_alloc.h"
 #include "iron_string.h"
 #include "iron_system.h"
 #include <math.h>
 #include <stdbool.h>
+#include <stdlib.h>
 
 f64 sys_time(void);
 i32 sys_x(void);
