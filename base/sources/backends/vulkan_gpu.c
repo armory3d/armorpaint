@@ -1311,6 +1311,10 @@ void gpu_present_internal() {
 	gpu_cleanup_internal();
 }
 
+void gpu_draw_indexed_internal(int start, int count) {
+	vkCmdDrawIndexed(command_buffer, (uint32_t)count, 1, (uint32_t)start, current_vb->start, 0);
+}
+
 void gpu_draw_internal() {
 	vkCmdDrawIndexed(command_buffer, current_ib->count, 1, 0, current_vb->start, 0);
 }

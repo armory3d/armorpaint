@@ -472,11 +472,15 @@ void gpu_present_internal() {
 	framebuffer_acquired = false;
 }
 
-void gpu_draw_internal() {
+void gpu_draw_indexed_internal(int start, int count) {
 	if (unfilterable_texture_bound()) {
 		wgpuRenderPassEncoderSetPipeline(render_pass_encoder, current_pipeline->impl.pipeline_unfilterable);
 	}
-	wgpuRenderPassEncoderDrawIndexed(render_pass_encoder, current_ib->count, 1, 0, current_vb->start, 0);
+	wgpuRenderPassEncoderDrawIndexed(render_pass_encoder, count, 1, start, current_vb->start, 0);
+}
+
+void gpu_draw_internal() {
+	gpu_draw_indexed_internal(0, current_ib->count);
 }
 
 void gpu_viewport(int x, int y, int width, int height) {
