@@ -2,7 +2,16 @@
 #include "../global.h"
 
 void import_obj_run(char *path, bool replace_existing) {
-	buffer_t *b = data_get_blob(path);
+	buffer_t *b = (data_cached_blobs == NULL || any_map_get(data_cached_blobs, path) == NULL) ? iron_file_map(data_resolve_path(path)) : NULL;
+	if (b != NULL) {
+		import_obj_parse(b, replace_existing);
+		iron_file_unmap(b);
+		return;
+	}
+	b = data_get_blob(path);
+	if (b == NULL) {
+		return;
+	}
 	import_obj_parse(b, replace_existing);
 	data_delete_blob(path);
 }

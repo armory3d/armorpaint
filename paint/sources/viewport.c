@@ -2,13 +2,17 @@
 #include "global.h"
 
 void viewport_scale_to_bounds(f32 bounds) {
-	mesh_object_t *po = context_main_object();
+	mesh_object_t *po    = context_main_object();
+	bool           moved = false;
 	for (i32 i = 0; i < po->base->children->length; ++i) {
-		object_t *c       = po->base->children->buffer[i];
-		c->transform->loc = (vec4_t){0, 0, 0, 1.0};
-		transform_build_matrix(c->transform);
+		object_t *c = po->base->children->buffer[i];
+		if (c->transform->loc.x != 0.0f || c->transform->loc.y != 0.0f || c->transform->loc.z != 0.0f) {
+			c->transform->loc = (vec4_t){0, 0, 0, 1.0};
+			transform_build_matrix(c->transform);
+			moved = true;
+		}
 	}
-	if (g_context->merged_object != NULL) {
+	if (moved && g_context->merged_object != NULL) {
 		util_mesh_transform_changed();
 	}
 

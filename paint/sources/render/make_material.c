@@ -95,6 +95,8 @@ void make_material_delete_context(shader_context_t *c) {
 	sys_notify_on_next_frame(&make_material_delete_context_on_next_frame, c);
 }
 
+i32 make_material_mesh_version = 0;
+
 void make_material_parse_mesh_material() {
 	if (make_material_mesh_scons == NULL) {
 		make_material_mesh_scons = any_array_create(0);
@@ -120,6 +122,7 @@ void make_material_parse_mesh_material() {
 
 	g_context->ddirty  = 2;
 	g_context->rtdirty = 1;
+	make_material_mesh_version++;
 
 	if (g_project->_->translucency) {
 		make_material_parse_depth_material();
@@ -147,6 +150,7 @@ void make_material_parse_mesh_preview_material() {
 		make_material_delete_context(make_material_mesh_scons->buffer[0]);
 	}
 	make_material_mesh_scons->buffer[0] = con->data;
+	make_material_mesh_version++;
 	node_shader_context_free(con);
 	free(sd);
 }

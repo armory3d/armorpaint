@@ -1349,6 +1349,7 @@ bool                   render_path_paint_mirrored();
 vec4_t                 render_path_paint_mirror_begin(mesh_object_t *o);
 void                   render_path_paint_mirror_end(mesh_object_t *o, vec4_t scale);
 gpu_texture_t         *uniforms_ext_tex_link(object_t *object, shader_data_t *mat, char *link);
+f32                    uniforms_ext_f32_link(object_t *object, shader_data_t *mat, char *link);
 void                   render_path_paint_use_live_layer(bool use);
 void                   render_path_paint_commands_cursor();
 bool                   render_path_paint_paint_enabled();
