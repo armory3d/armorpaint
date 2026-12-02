@@ -744,8 +744,8 @@ void render_path_base_draw_outline() {
 	}
 
 	mesh_object_t *drop_object = NULL;
-	if (base_is_dragging && base_is_dragging_material()) {
-		drop_object = base_material_drop_object();
+	if (base_is_dragging && (base_is_dragging_material() || base_drag_swatch != NULL)) {
+		drop_object = base_drop_object();
 		if (drop_object == NULL) {
 			return;
 		}

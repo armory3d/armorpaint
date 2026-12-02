@@ -192,7 +192,7 @@ void tab_swatches_draw_menu() {
 		i32 color = g_project->swatches->buffer[i]->base;
 		color     = color_set_ab(color, g_project->swatches->buffer[i]->opacity * 255);
 		layers_create_color_layer(color, g_project->swatches->buffer[i]->occlusion, g_project->swatches->buffer[i]->roughness,
-		                          g_project->swatches->buffer[i]->metallic, -1);
+		                          g_project->swatches->buffer[i]->metallic, -1, -1);
 	}
 }
 

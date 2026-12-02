@@ -949,17 +949,23 @@ void layers_create_image_layer(asset_t *asset) {
 void layers_create_color_layer_on_next_frame(void *_) {
 	slot_layer_t *l = layers_new_layer(false, _layers_position, NULL);
 	history_new_layer();
-	l->uv_type     = UV_TYPE_UVMAP;
-	l->object_mask = g_context->layer_filter;
+	l->uv_type = UV_TYPE_UVMAP;
+	if (_layers_object_mask >= 0 && _layers_object_mask != l->object_mask) {
+		l->object_mask = _layers_object_mask;
+		layers_set_object_mask();
+		make_material_parse_mesh_material();
+	}
 	slot_layer_clear(l, _layers_base_color, NULL, _layers_occlusion, _layers_roughness, _layers_metallic);
 }
 
-void layers_create_color_layer(i32 base_color, f32 occlusion, f32 roughness, f32 metallic, i32 position) {
-	_layers_base_color = base_color;
-	_layers_occlusion  = occlusion;
-	_layers_roughness  = roughness;
-	_layers_metallic   = metallic;
-	_layers_position   = position;
+// object_mask -1 keeps the layer filter
+void layers_create_color_layer(i32 base_color, f32 occlusion, f32 roughness, f32 metallic, i32 position, i32 object_mask) {
+	_layers_base_color  = base_color;
+	_layers_occlusion   = occlusion;
+	_layers_roughness   = roughness;
+	_layers_metallic    = metallic;
+	_layers_position    = position;
+	_layers_object_mask = object_mask;
 
 	sys_notify_on_next_frame(&layers_create_color_layer_on_next_frame, NULL);
 }
