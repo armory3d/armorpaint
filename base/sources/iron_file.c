@@ -23,6 +23,9 @@
 #elif defined(IRON_WASM)
 #else
 #include <sys/stat.h>
+#if defined(IRON_LINUX) || defined(IRON_MACOS) || defined(IRON_IOS)
+#include <sys/mman.h>
+#endif
 #endif
 
 i32         iron_sys_command(char *cmd);
@@ -195,8 +198,12 @@ bool iron_internal_file_reader_open(iron_file_reader_t *reader, const char *file
 #endif
 
 #ifdef IRON_WINDOWS
-	// TODO: make this 64-bit compliant
-	reader->size = (size_t)GetFileSize(reader->data, NULL);
+	LARGE_INTEGER file_size;
+	if (!GetFileSizeEx(reader->data, &file_size)) {
+		CloseHandle(reader->data);
+		return false;
+	}
+	reader->size = (size_t)file_size.QuadPart;
 #else
 	fseek((FILE *)reader->data, 0, SEEK_END);
 	reader->size = ftell((FILE *)reader->data);
@@ -236,6 +243,57 @@ size_t iron_file_reader_pos(iron_file_reader_t *reader) {
 
 size_t iron_file_reader_size(iron_file_reader_t *reader) {
 	return reader->size;
+}
+
+buffer_t *iron_file_map(const char *path) {
+#if defined(IRON_LINUX) || defined(IRON_MACOS) || defined(IRON_IOS) || defined(IRON_WINDOWS)
+	iron_file_reader_t reader;
+	if (!iron_file_reader_open(&reader, path, IRON_FILE_TYPE_ASSET)) {
+		return NULL;
+	}
+	size_t size = iron_file_reader_size(&reader);
+	if (size == 0 || size > UINT32_MAX) {
+		iron_file_reader_close(&reader);
+		return NULL;
+	}
+#ifdef IRON_WINDOWS
+	HANDLE mapping = CreateFileMappingW(reader.data, NULL, PAGE_READONLY, 0, 0, NULL);
+	void  *p       = mapping != NULL ? MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0) : NULL;
+	if (mapping != NULL) {
+		CloseHandle(mapping); // The view keeps the mapping alive
+	}
+	iron_file_reader_close(&reader);
+	if (p == NULL) {
+		return NULL;
+	}
+#else
+	void *p = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fileno((FILE *)reader.data), 0);
+	iron_file_reader_close(&reader);
+	if (p == MAP_FAILED) {
+		return NULL;
+	}
+#endif
+	buffer_t *b = malloc(sizeof(buffer_t));
+	b->buffer   = p;
+	b->length   = (uint32_t)size;
+	b->capacity = (uint32_t)size;
+	return b;
+#else
+	(void)path;
+	return NULL;
+#endif
+}
+
+void iron_file_unmap(buffer_t *b) {
+	if (b == NULL) {
+		return;
+	}
+#ifdef IRON_WINDOWS
+	UnmapViewOfFile(b->buffer);
+#elif defined(IRON_LINUX) || defined(IRON_MACOS) || defined(IRON_IOS)
+	munmap(b->buffer, b->length);
+#endif
+	free(b);
 }
 
 float iron_read_f32le(uint8_t *data) {

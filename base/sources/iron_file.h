@@ -34,6 +34,8 @@ size_t   iron_file_reader_read(iron_file_reader_t *reader, void *data, size_t si
 size_t   iron_file_reader_size(iron_file_reader_t *reader);
 size_t   iron_file_reader_pos(iron_file_reader_t *reader);
 bool     iron_file_reader_seek(iron_file_reader_t *reader, size_t pos);
+buffer_t *iron_file_map(const char *path);
+void      iron_file_unmap(buffer_t *b);
 float    iron_read_f32le(uint8_t *data);
 uint64_t iron_read_u64le(uint8_t *data);
 int64_t  iron_read_s64le(uint8_t *data);

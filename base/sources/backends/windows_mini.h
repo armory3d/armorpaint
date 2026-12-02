@@ -49,6 +49,12 @@ typedef CONST void *LPCVOID;
 #define FILE_BEGIN               0
 #define FILE_CURRENT             1
 #define MAX_PATH                 260
+#define PAGE_READONLY            0x02
+#define FILE_MAP_READ            0x0004
+
+typedef union _LARGE_INTEGER {
+	__int64 QuadPart;
+} LARGE_INTEGER, *PLARGE_INTEGER;
 
 typedef struct _SECURITY_ATTRIBUTES {
 	DWORD  nLength;
@@ -84,6 +90,12 @@ WINBASEAPI DWORD WINAPI  GetFileType(HANDLE hFile);
 WINBASEAPI HANDLE WINAPI CreateFileW(LPCWSTR lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode, LPSECURITY_ATTRIBUTES lpSecurityAttributes,
                                      DWORD dwCreationDisposition, DWORD dwFlagsAndAttributes, HANDLE hTemplateFile);
 WINBASEAPI DWORD WINAPI  GetFileSize(HANDLE hFile, LPDWORD lpFileSizeHigh);
+WINBASEAPI BOOL WINAPI   GetFileSizeEx(HANDLE hFile, PLARGE_INTEGER lpFileSize);
+WINBASEAPI HANDLE WINAPI CreateFileMappingW(HANDLE hFile, LPSECURITY_ATTRIBUTES lpFileMappingAttributes, DWORD flProtect, DWORD dwMaximumSizeHigh,
+                                            DWORD dwMaximumSizeLow, LPCWSTR lpName);
+WINBASEAPI LPVOID WINAPI MapViewOfFile(HANDLE hFileMappingObject, DWORD dwDesiredAccess, DWORD dwFileOffsetHigh, DWORD dwFileOffsetLow,
+                                       ULONG_PTR dwNumberOfBytesToMap);
+WINBASEAPI BOOL WINAPI   UnmapViewOfFile(LPCVOID lpBaseAddress);
 WINBASEAPI DWORD WINAPI  GetFileAttributesW(LPCWSTR lpFileName);
 WINBASEAPI BOOL WINAPI   ReadFile(HANDLE hFile, LPVOID lpBuffer, DWORD nNumberOfBytesToRead, LPDWORD lpNumberOfBytesRead, LPOVERLAPPED lpOverlapped);
 WINBASEAPI DWORD WINAPI  SetFilePointer(HANDLE hFile, LONG lDistanceToMove, PLONG lpDistanceToMoveHigh, DWORD dwMoveMethod);
