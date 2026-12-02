@@ -13,17 +13,17 @@
 #else
 #define PTR_SIZE 8
 #endif
-static uint32_t di;     // Decoded index
-static uint32_t ei;     // Encoded index
-static uint32_t bottom; // Decoded bottom
+static size_t   di;     // Decoded index
+static size_t   ei;     // Encoded index
+static size_t   bottom; // Decoded bottom
 static uint8_t *decoded;
 static uint8_t *encoded;
-static uint32_t capacity;
-static uint32_t array_count;
-static uint32_t str_len;
+static size_t   capacity;
+static size_t   array_count;
+static size_t   str_len;
 static void     read_store();
 
-static inline uint64_t pad(int di, int n) {
+static inline size_t pad(size_t di, size_t n) {
 	return (n - (di % n)) % n;
 }
 
@@ -50,13 +50,19 @@ static void store_i32(int32_t i32) {
 	di += 4;
 }
 
+static void store_size(size_t s) {
+	di += pad(di, sizeof(size_t));
+	*(size_t *)(decoded + di) = s;
+	di += sizeof(size_t);
+}
+
 static void store_f32(float f32) {
 	di += pad(di, 4);
 	*(float *)(decoded + di) = f32;
 	di += 4;
 }
 
-static void store_ptr(uint32_t ptr) {
+static void store_ptr(size_t ptr) {
 	di += pad(di, PTR_SIZE);
 	*(uintptr_t *)(decoded + di) = (uintptr_t)decoded + (uintptr_t)ptr;
 	di += PTR_SIZE;
@@ -69,7 +75,7 @@ static void store_ptr_abs(void *ptr) {
 }
 
 static void store_string_bytes(char *str) {
-	for (int i = 0; i < str_len; ++i) {
+	for (size_t i = 0; i < str_len; ++i) {
 		store_u8(str[i]);
 	}
 	store_u8('\0');
@@ -78,8 +84,8 @@ static void store_string_bytes(char *str) {
 static void store_string(char *str) {
 	// Put string at the bottom and store a pointer to it
 	store_ptr(bottom);
-	uint32_t _di = di;
-	di           = bottom;
+	size_t _di = di;
+	di         = bottom;
 	store_string_bytes(str);
 	bottom = pad(di, PTR_SIZE) + di;
 	di     = _di;
@@ -109,6 +115,13 @@ static uint32_t read_u32() {
 	return u32;
 }
 
+static uint64_t read_u64() {
+	uint64_t u64;
+	memcpy(&u64, encoded + ei, 8);
+	ei += 8;
+	return u64;
+}
+
 static float read_f32() {
 	float f32 = *(float *)(encoded + ei);
 	ei += 4;
@@ -122,7 +135,7 @@ static char *read_string() {
 	return str;
 }
 
-static uint32_t traverse(int di, bool count_arrays) {
+static size_t traverse(size_t di, bool count_arrays) {
 	uint8_t flag = read_u8();
 	switch (flag) {
 	case 0xc0: // NULL
@@ -138,9 +151,9 @@ static uint32_t traverse(int di, bool count_arrays) {
 		ei += 4;
 		return pad(di, 4) + 4;
 	case 0xdf: { // map
-		uint32_t len   = 0;
-		int      count = read_i32();
-		for (int i = 0; i < count; ++i) {
+		size_t   len   = 0;
+		uint32_t count = read_u32();
+		for (uint32_t i = 0; i < count; ++i) {
 			read_u8();                               // 0xdb string
 			read_string();                           // key
 			len += traverse(di + len, count_arrays); // value
@@ -148,10 +161,11 @@ static uint32_t traverse(int di, bool count_arrays) {
 		len += pad(di + len, PTR_SIZE) + PTR_SIZE; // void *_
 		return len;
 	}
-	case 0xdd: { // array
-		uint32_t len   = 0;
-		uint32_t count = read_u32();
-		uint8_t  flag2 = count > 0 ? read_u8() : 0x0;
+	case 0xdd:   // array (u32 count)
+	case 0xc1: { // array (u64 count)
+		size_t  len   = 0;
+		size_t  count = flag == 0xc1 ? (size_t)read_u64() : (size_t)read_u32();
+		uint8_t flag2 = count > 0 ? read_u8() : 0x0;
 		switch (flag2) {
 		case 0x0: // Empty array
 			break;
@@ -177,11 +191,11 @@ static uint32_t traverse(int di, bool count_arrays) {
 			break;
 		default:     // Dynamic (type (array / map / string) - value)
 			ei -= 1; // Undo flag2 read
-			for (uint32_t j = 0; j < count; ++j) {
+			for (size_t j = 0; j < count; ++j) {
 				len += traverse(0, count_arrays);
 			}
 		}
-		len += PTR_SIZE + 4 + 4 + 16; // buffer ptr, length, capacity + align
+		len += PTR_SIZE + sizeof(size_t) + sizeof(size_t) + 16; // buffer ptr, length, capacity + align
 		if (!count_arrays) {
 			len = 0;
 		}
@@ -189,8 +203,8 @@ static uint32_t traverse(int di, bool count_arrays) {
 		len += pad(di, PTR_SIZE) + PTR_SIZE;
 		return len;
 	}
-	case 0xdb: {                   // string
-		uint32_t len = read_u32(); // string_length
+	case 0xdb: {                 // string
+		size_t len = read_u32(); // string_length
 		ei += len;
 		len += 1; // '\0'
 		if (!count_arrays) {
@@ -204,16 +218,16 @@ static uint32_t traverse(int di, bool count_arrays) {
 	}
 }
 
-static uint32_t get_struct_length() {
-	uint32_t _ei = ei;
-	uint32_t len = traverse(0, false);
-	ei           = _ei;
+static size_t get_struct_length() {
+	size_t _ei = ei;
+	size_t len = traverse(0, false);
+	ei         = _ei;
 	return len;
 }
 
 static void read_store_map(uint32_t count) {
 	ei -= 5; // u8 map, i32 count
-	uint32_t size = get_struct_length();
+	size_t size = get_struct_length();
 	size += pad(size, PTR_SIZE);
 	bottom += size * array_count;
 	array_count = 0;
@@ -248,13 +262,13 @@ static uint8_t flag_to_byte_size(uint8_t flag) {
 	return 0;
 }
 
-static void store_typed_array(uint8_t flag, uint32_t count) {
-	uint32_t size = flag_to_byte_size(flag) * count;
+static void store_typed_array(uint8_t flag, size_t count) {
+	size_t size = (size_t)flag_to_byte_size(flag) * count;
 	if (size > 4096) {
 		void *data = malloc(size);
 		memcpy(data, encoded + ei, size);
-		*(uintptr_t *)(decoded + di - 4 - 4 - PTR_SIZE) = (uintptr_t)data; // Set buffer ptr
-		*(uint32_t *)(decoded + di - 4)                 = count;           // Set capacity
+		*(uintptr_t *)(decoded + di - sizeof(size_t) - sizeof(size_t) - PTR_SIZE) = (uintptr_t)data; // Set buffer ptr
+		*(size_t *)(decoded + di - sizeof(size_t))                                = count;           // Set capacity
 	}
 	else {
 		memcpy(decoded + di, encoded + ei, size);
@@ -263,7 +277,7 @@ static void store_typed_array(uint8_t flag, uint32_t count) {
 	ei += size;
 }
 
-static void read_store_array(uint32_t count) { // Store in any/i32/../_array_t format
+static void read_store_array(size_t count) { // Store in any/i32/../_array_t format
 	// Store pointer to array_t struct
 	// Put array contents at the bottom
 	// - pointer to array_t buffer
@@ -272,17 +286,17 @@ static void read_store_array(uint32_t count) { // Store in any/i32/../_array_t f
 	// - buffer
 	store_ptr(bottom);
 
-	uint32_t _di = di;
-	di           = bottom;
+	size_t _di = di;
+	di         = bottom;
 
 	if (count > 0) {
-		store_ptr(di + PTR_SIZE + 4 + 4); // Pointer to buffer contents
+		store_ptr(di + PTR_SIZE + sizeof(size_t) + sizeof(size_t)); // Pointer to buffer contents
 	}
 	else {
 		store_ptr_abs(NULL);
 	}
-	store_u32(count); // Element count
-	store_u32(0);     // Capacity = 0 -> do not free on first realloc
+	store_size(count); // Element count
+	store_size(0);     // Capacity = 0 -> do not free on first realloc
 	bottom = di;
 
 	if (count == 0) {
@@ -305,9 +319,9 @@ static void read_store_array(uint32_t count) { // Store in any/i32/../_array_t f
 		// Strings
 		if (flag == 0xdb) {
 			// String pointers
-			uint32_t _ei            = ei;
-			uint32_t strings_length = 0;
-			for (uint32_t i = 0; i < count; ++i) {
+			size_t _ei            = ei;
+			size_t strings_length = 0;
+			for (size_t i = 0; i < count; ++i) {
 				store_ptr(bottom + count * PTR_SIZE + strings_length);
 				if (i < count - 1) {
 					ei += 1;                      // String flag
@@ -320,29 +334,29 @@ static void read_store_array(uint32_t count) { // Store in any/i32/../_array_t f
 			ei = _ei;
 
 			// String bytes
-			for (uint32_t i = 0; i < count; ++i) {
+			for (size_t i = 0; i < count; ++i) {
 				ei += 1; // String flag
 				store_string_bytes(read_string());
 			}
 			bottom = pad(di, PTR_SIZE) + di;
 		}
 		// Arrays
-		else if (flag == 0xdd) {
-			uint32_t outer_start = di;
-			bottom               = outer_start + count * PTR_SIZE;
-			for (uint32_t i = 0; i < count; ++i) {
-				di = outer_start + i * PTR_SIZE;
-				/*uint8_t flag =*/read_u8();
-				read_store_array(read_u32());
+		else if (flag == 0xdd || flag == 0xc1) {
+			size_t outer_start = di;
+			bottom             = outer_start + count * PTR_SIZE;
+			for (size_t i = 0; i < count; ++i) {
+				di               = outer_start + i * PTR_SIZE;
+				uint8_t sub_flag = read_u8();
+				read_store_array(sub_flag == 0xc1 ? (size_t)read_u64() : (size_t)read_u32());
 			}
 		}
 		// Structs
 		else {
-			uint32_t size = get_struct_length();
+			size_t size = get_struct_length();
 			size += pad(size, PTR_SIZE);
 
 			// Struct pointers
-			for (uint32_t i = 0; i < count; ++i) {
+			for (size_t i = 0; i < count; ++i) {
 				store_ptr(bottom + count * PTR_SIZE + i * size);
 			}
 
@@ -351,7 +365,7 @@ static void read_store_array(uint32_t count) { // Store in any/i32/../_array_t f
 
 			array_count = count;
 
-			for (uint32_t i = 0; i < count; ++i) {
+			for (size_t i = 0; i < count; ++i) {
 				di = pad(di, PTR_SIZE) + di;
 				/*uint8_t flag =*/read_u8();
 				read_store_map(read_u32());
@@ -382,11 +396,14 @@ static void read_store() {
 		break;
 	case 0xdf: {
 		array_count = 1;
-		read_store_map(read_i32());
+		read_store_map(read_u32());
 		break;
 	}
 	case 0xdd:
-		read_store_array(read_i32());
+		read_store_array(read_u32());
+		break;
+	case 0xc1:
+		read_store_array((size_t)read_u64());
 		break;
 	case 0xdb:
 		store_string(read_string());
@@ -415,7 +432,7 @@ void armpack_encode_start(void *_encoded) {
 	ei      = 0;
 }
 
-int armpack_encode_end() {
+size_t armpack_encode_end() {
 	return ei;
 }
 
@@ -434,6 +451,11 @@ void armpack_write_u32(uint32_t i) {
 	ei += 4;
 }
 
+void armpack_write_u64(uint64_t i) {
+	memcpy(encoded + ei, &i, 8);
+	ei += 8;
+}
+
 void armpack_write_i32(int32_t i) {
 	*(int32_t *)(encoded + ei) = i;
 	ei += 4;
@@ -446,12 +468,18 @@ void armpack_write_f32(float i) {
 
 void armpack_encode_map(uint32_t count) {
 	armpack_write_u8(0xdf);
-	armpack_write_i32(count);
+	armpack_write_u32(count);
 }
 
-void armpack_encode_array(uint32_t count) { // array of arrays / array of maps
-	armpack_write_u8(0xdd);
-	armpack_write_u32(count);
+void armpack_encode_array(size_t count) { // array of arrays / array of maps
+	if (count > UINT32_MAX) {
+		armpack_write_u8(0xc1);
+		armpack_write_u64((uint64_t)count);
+	}
+	else {
+		armpack_write_u8(0xdd);
+		armpack_write_u32((uint32_t)count);
+	}
 }
 
 void armpack_encode_array_f32(f32_array_t *f32a) {
@@ -459,11 +487,10 @@ void armpack_encode_array_f32(f32_array_t *f32a) {
 		armpack_write_u8(0xc0); // NULL
 		return;
 	}
-	armpack_write_u8(0xdd);
-	armpack_write_u32(f32a->length);
+	armpack_encode_array(f32a->length);
 	if (f32a->length > 0) {
 		armpack_write_u8(0xca);
-		size_t bytes = (size_t)f32a->length * 4;
+		size_t bytes = f32a->length * 4;
 		memcpy(encoded + ei, f32a->buffer, bytes);
 		ei += bytes;
 	}
@@ -474,11 +501,10 @@ void armpack_encode_array_i32(i32_array_t *i32a) {
 		armpack_write_u8(0xc0); // NULL
 		return;
 	}
-	armpack_write_u8(0xdd);
-	armpack_write_u32(i32a->length);
+	armpack_encode_array(i32a->length);
 	if (i32a->length > 0) {
 		armpack_write_u8(0xd2);
-		size_t bytes = (size_t)i32a->length * 4;
+		size_t bytes = i32a->length * 4;
 		memcpy(encoded + ei, i32a->buffer, bytes);
 		ei += bytes;
 	}
@@ -489,11 +515,10 @@ void armpack_encode_array_i16(i16_array_t *i16a) {
 		armpack_write_u8(0xc0); // NULL
 		return;
 	}
-	armpack_write_u8(0xdd);
-	armpack_write_u32(i16a->length);
+	armpack_encode_array(i16a->length);
 	if (i16a->length > 0) {
 		armpack_write_u8(0xd1);
-		size_t bytes = (size_t)i16a->length * 2;
+		size_t bytes = i16a->length * 2;
 		memcpy(encoded + ei, i16a->buffer, bytes);
 		ei += bytes;
 	}
@@ -504,8 +529,7 @@ void armpack_encode_array_u8(u8_array_t *u8a) {
 		armpack_write_u8(0xc0); // NULL
 		return;
 	}
-	armpack_write_u8(0xdd);
-	armpack_write_u32(u8a->length);
+	armpack_encode_array(u8a->length);
 	if (u8a->length > 0) {
 		armpack_write_u8(0xc4);
 		memcpy(encoded + ei, u8a->buffer, u8a->length);
@@ -518,9 +542,8 @@ void armpack_encode_array_string(string_array_t *strings) {
 		armpack_write_u8(0xc0); // NULL
 		return;
 	}
-	armpack_write_u8(0xdd);
-	armpack_write_u32(strings->length);
-	for (uint32_t i = 0; i < strings->length; ++i) {
+	armpack_encode_array(strings->length);
+	for (size_t i = 0; i < strings->length; ++i) {
 		armpack_encode_string(strings->buffer[i]);
 	}
 }
@@ -532,7 +555,7 @@ void armpack_encode_string(char *str) {
 	}
 	armpack_write_u8(0xdb);
 	size_t len = strlen(str);
-	armpack_write_u32(len);
+	armpack_write_u32((uint32_t)len);
 	memcpy(encoded + ei, str, len);
 	ei += len;
 }
@@ -555,35 +578,35 @@ void armpack_encode_null() {
 	armpack_write_u8(0xc0);
 }
 
-uint32_t armpack_size_map() {
+size_t armpack_size_map() {
 	return 1 + 4; // u8 tag + u32 count
 }
 
-uint32_t armpack_size_array() {
+size_t armpack_size_array() {
 	return 1 + 4; // u8 tag + u32 count
 }
 
-uint32_t armpack_size_array_f32(f32_array_t *f32a) {
-	return 1 + 4 + 1 + f32a->length * 4; // u8 tag + u32 count + u8 flag + f32* contents
+size_t armpack_size_array_f32(f32_array_t *f32a) {
+	return (f32a->length > UINT32_MAX ? 1 + 8 : 1 + 4) + 1 + f32a->length * 4;
 }
 
-uint32_t armpack_size_array_u8(u8_array_t *u8a) {
-	return 1 + 4 + 1 + u8a->length; // u8 tag + u32 count + u8 flag + u8* contents
+size_t armpack_size_array_u8(u8_array_t *u8a) {
+	return (u8a->length > UINT32_MAX ? 1 + 8 : 1 + 4) + 1 + u8a->length;
 }
 
-uint32_t armpack_size_string(char *str) {
+size_t armpack_size_string(char *str) {
 	return 1 + 4 + strlen(str); // u8 tag + u32 length + contents
 }
 
-uint32_t armpack_size_i32() {
+size_t armpack_size_i32() {
 	return 1 + 4; // u8 tag + i32
 }
 
-uint32_t armpack_size_f32() {
+size_t armpack_size_f32() {
 	return 1 + 4; // u8 tag + f32
 }
 
-uint32_t armpack_size_bool() {
+size_t armpack_size_bool() {
 	return 1; // u8 tag
 }
 
@@ -606,44 +629,42 @@ typedef union ptr_storage {
 
 any_map_t *_armpack_decode_to_map();
 
-void *_armpack_decode_to_array() {
-	uint32_t array_count = read_u32();
+void *_armpack_decode_to_array(size_t array_count) {
 	if (array_count == 0) {
 		return any_array_create(0);
 	}
 	uint8_t element_flag = read_u8();
 	if (element_flag == 0xca) { // f32
 		f32_array_t *array = f32_array_create(array_count);
-		for (uint32_t j = 0; j < array_count; j++) {
-			array->buffer[j] = read_f32();
-		}
+		size_t       bytes = array_count * 4;
+		memcpy(array->buffer, encoded + ei, bytes);
+		ei += bytes;
 		return array;
 	}
 	else if (element_flag == 0xd2) { // i32
 		i32_array_t *array = i32_array_create(array_count);
-		for (uint32_t j = 0; j < array_count; j++) {
-			array->buffer[j] = read_i32();
-		}
+		size_t       bytes = array_count * 4;
+		memcpy(array->buffer, encoded + ei, bytes);
+		ei += bytes;
 		return array;
 	}
 	else if (element_flag == 0xd1) { // i16
 		i16_array_t *array = i16_array_create(array_count);
-		for (uint32_t j = 0; j < array_count; j++) {
-			array->buffer[j] = read_i16();
-		}
+		size_t       bytes = array_count * 2;
+		memcpy(array->buffer, encoded + ei, bytes);
+		ei += bytes;
 		return array;
 	}
 	else if (element_flag == 0xc4) { // u8
 		u8_array_t *array = u8_array_create(array_count);
-		for (uint32_t j = 0; j < array_count; j++) {
-			array->buffer[j] = read_u8();
-		}
+		memcpy(array->buffer, encoded + ei, array_count);
+		ei += array_count;
 		return array;
 	}
 	else if (element_flag == 0xdb) { // string
 		ei--;
 		string_array_t *array = string_array_create(array_count);
-		for (uint32_t j = 0; j < array_count; j++) {
+		for (size_t j = 0; j < array_count; j++) {
 			read_u8(); // flag
 			array->buffer[j] = read_string_alloc();
 		}
@@ -652,18 +673,18 @@ void *_armpack_decode_to_array() {
 	else if (element_flag == 0xdf) { // map
 		ei--;
 		any_array_t *array = any_array_create(array_count);
-		for (uint32_t j = 0; j < array_count; j++) {
+		for (size_t j = 0; j < array_count; j++) {
 			read_u8(); // flag
 			array->buffer[j] = _armpack_decode_to_map();
 		}
 		return array;
 	}
-	else if (element_flag == 0xdd) { // array
+	else if (element_flag == 0xdd || element_flag == 0xc1) { // array
 		ei--;
 		any_array_t *nested_array = any_array_create(array_count);
-		for (uint32_t j = 0; j < array_count; j++) {
-			read_u8(); // flag
-			nested_array->buffer[j] = _armpack_decode_to_array();
+		for (size_t j = 0; j < array_count; j++) {
+			uint8_t sub_flag         = read_u8();
+			nested_array->buffer[j]  = _armpack_decode_to_array(sub_flag == 0xc1 ? (size_t)read_u64() : (size_t)read_u32());
 		}
 		return nested_array;
 	}
@@ -721,8 +742,13 @@ any_map_t *_armpack_decode_to_map() {
 			any_map_set(result, key, nested_map);
 			break;
 		}
-		case 0xdd: { // array
-			void *array = _armpack_decode_to_array();
+		case 0xdd: { // array (u32 count)
+			void *array = _armpack_decode_to_array(read_u32());
+			any_map_set(result, key, array);
+			break;
+		}
+		case 0xc1: { // array (u64 count)
+			void *array = _armpack_decode_to_array((size_t)read_u64());
 			any_map_set(result, key, array);
 			break;
 		}
@@ -746,11 +772,12 @@ static buffer_t json_sb;
 #define JSON_OMIT_LARGE_ARRAYS_MAX_ELEMENTS 64
 
 static const char *peek_typed_array_suffix() {
-	if (encoded[ei] != 0xdd)
+	uint8_t tag = encoded[ei];
+	if (tag != 0xdd && tag != 0xc1)
 		return "";
-	uint32_t saved_ei = ei;
+	size_t saved_ei = ei;
 	ei++;
-	uint32_t    count  = read_u32();
+	size_t      count  = tag == 0xc1 ? (size_t)read_u64() : (size_t)read_u32();
 	const char *suffix = "";
 	if (count > 0) {
 		uint8_t flag2 = read_u8();
@@ -827,19 +854,20 @@ static void armpack_to_json_value() {
 	case 0xdf:
 		armpack_to_json_map(read_i32());
 		return;
-	case 0xdd: {
-		uint32_t count = read_u32();
+	case 0xdd:
+	case 0xc1: {
+		size_t count = flag == 0xc1 ? (size_t)read_u64() : (size_t)read_u32();
 		if (count == 0) {
 			string_buffer_append(&json_sb, "[]");
 			return;
 		}
 		uint8_t flag2 = read_u8();
 		if (json_omit_large_arrays && count > JSON_OMIT_LARGE_ARRAYS_MAX_ELEMENTS) {
-			uint32_t elem_size = flag2 == 0xca || flag2 == 0xd2 ? 4 : flag2 == 0xd1 ? 2 : flag2 == 0xc4 ? 1 : 0;
+			size_t elem_size = flag2 == 0xca || flag2 == 0xd2 ? 4 : flag2 == 0xd1 ? 2 : flag2 == 0xc4 ? 1 : 0;
 			if (elem_size > 0) {
 				ei += count * elem_size;
 				char s[48];
-				snprintf(s, sizeof(s), "\"<%u values omitted>\"", count);
+				snprintf(s, sizeof(s), "\"<%zu values omitted>\"", count);
 				string_buffer_append(&json_sb, s);
 				return;
 			}
@@ -848,7 +876,7 @@ static void armpack_to_json_value() {
 			ei--; // Dynamic (string, array, map), undo flag2 read
 		}
 		string_buffer_append(&json_sb, "[");
-		for (uint32_t i = 0; i < count; i++) {
+		for (size_t i = 0; i < count; i++) {
 			if (i > 0) {
 				string_buffer_append(&json_sb, ",");
 			}

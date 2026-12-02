@@ -2357,7 +2357,7 @@ void gpu_render_target_init(gpu_texture_t *target, uint32_t width, uint32_t heig
 	gpu_render_target_init2(target, width, height, format, -1);
 }
 
-void _gpu_buffer_init(VkBuffer *buf, VkDeviceMemory *mem, uint32_t size, uint32_t usage, uint32_t memory_requirements) {
+void _gpu_buffer_init(VkBuffer *buf, VkDeviceMemory *mem, VkDeviceSize size, uint32_t usage, uint32_t memory_requirements) {
 	if (buf != NULL && *buf != NULL) {
 		queue_buffer_destroy(*buf, *mem);
 	}
@@ -2401,7 +2401,7 @@ void _gpu_buffer_init(VkBuffer *buf, VkDeviceMemory *mem, uint32_t size, uint32_
 	vkBindBufferMemory(device, *buf, *mem, 0);
 }
 
-void _gpu_buffer_copy(VkBuffer dest, VkBuffer source, uint32_t size) {
+void _gpu_buffer_copy(VkBuffer dest, VkBuffer source, VkDeviceSize size) {
 	if (gpu_in_use) {
 		vkCmdEndRendering(command_buffer);
 	}

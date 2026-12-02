@@ -1516,8 +1516,8 @@ void ui_node_canvas_encode(ui_node_canvas_t *canvas) {
 	}
 }
 
-uint32_t ui_node_canvas_encoded_size(ui_node_canvas_t *canvas) {
-	uint32_t size = 0;
+size_t ui_node_canvas_encoded_size(ui_node_canvas_t *canvas) {
+	size_t size = 0;
 	size += armpack_size_map();
 	size += armpack_size_string("name");
 	size += armpack_size_string(canvas->name);
@@ -1791,8 +1791,8 @@ ui_nodes_t *ui_nodes_create() {
 
 typedef struct ui_node_t_array {
 	ui_node_t **buffer;
-	int         length;
-	int         capacity;
+	size_t      length;
+	size_t      capacity;
 } ui_node_t_array_t;
 
 ui_node_socket_t *ui_get_socket(ui_node_t_array_t *nodes, i32 id) {

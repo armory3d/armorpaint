@@ -105,12 +105,15 @@ bool obj_parse_y_to_z_up = true;
 // ---- Generic grow & arena helpers ----
 
 static void obj_grow(void **data, uint32_t *cap, uint32_t need, size_t elem) {
-	uint32_t c = *cap ? (*cap < 65536 ? *cap * 2 : *cap + *cap / 2) : 4096;
+	uint64_t c = *cap ? (*cap < 65536 ? (uint64_t)*cap * 2 : (uint64_t)*cap + (uint64_t)*cap / 2) : 4096;
+	if (c > UINT32_MAX) {
+		c = UINT32_MAX;
+	}
 	if (c < need) {
 		c = need;
 	}
 	*data = realloc(*data, (size_t)c * elem);
-	*cap  = c;
+	*cap  = (uint32_t)c;
 }
 
 #define OBJ_ENSURE(b, extra)                                                              \
@@ -1718,14 +1721,14 @@ raw_mesh_t *obj_parse(buffer_t *file_bytes, char split_code, uint64_t start_pos,
 		part->index_count  = (int)total_corners;
 
 		part->posa         = calloc(1, sizeof(i16_array_t));
-		part->posa->length = part->posa->capacity = vcount * 4;
+		part->posa->length = part->posa->capacity = (size_t)vcount * 4;
 		part->posa->buffer                        = malloc((size_t)vcount * 4 * sizeof(int16_t));
 		part->nora                                = calloc(1, sizeof(i16_array_t));
-		part->nora->length = part->nora->capacity = vcount * 2;
+		part->nora->length = part->nora->capacity = (size_t)vcount * 2;
 		part->nora->buffer                        = malloc((size_t)vcount * 2 * sizeof(int16_t));
 		if (has_uv) {
 			part->texa         = calloc(1, sizeof(i16_array_t));
-			part->texa->length = part->texa->capacity = vcount * 2;
+			part->texa->length = part->texa->capacity = (size_t)vcount * 2;
 			part->texa->buffer                        = malloc((size_t)vcount * 2 * sizeof(int16_t));
 		}
 		wctx->posa = part->posa->buffer;

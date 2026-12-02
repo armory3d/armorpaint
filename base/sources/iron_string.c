@@ -382,12 +382,12 @@ void string_buffer_reset(buffer_t *sb) {
 	sb->buffer[0] = '\0';
 }
 
-static void string_buffer_ensure(buffer_t *sb, int extra) {
-	uint32_t needed = sb->length + extra + 1;
+static void string_buffer_ensure(buffer_t *sb, size_t extra) {
+	size_t needed = sb->length + extra + 1;
 	if (needed <= sb->capacity) {
 		return;
 	}
-	uint32_t new_cap = sb->capacity * 2;
+	size_t new_cap = sb->capacity * 2;
 	if (new_cap < needed) {
 		new_cap = needed;
 	}
@@ -396,7 +396,7 @@ static void string_buffer_ensure(buffer_t *sb, int extra) {
 }
 
 void string_buffer_append(buffer_t *sb, char *s) {
-	int n = (int)strlen(s);
+	size_t n = strlen(s);
 	string_buffer_ensure(sb, n);
 	memcpy(sb->buffer + sb->length, s, n);
 	sb->length += n;

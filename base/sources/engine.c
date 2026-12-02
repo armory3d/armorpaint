@@ -16,8 +16,8 @@ f64 sys_time(void);
 gpu_pipeline_t *_mesh_object_last_pipeline   = NULL;
 vec4_t          _camera_object_sphere_center = {0};
 
-gpu_buffer_t   *gpu_create_vertex_buffer(i32 count, gpu_vertex_structure_t *structure);
-gpu_buffer_t   *gpu_create_index_buffer(i32 count);
+gpu_buffer_t   *gpu_create_vertex_buffer(uint32_t count, gpu_vertex_structure_t *structure);
+gpu_buffer_t   *gpu_create_index_buffer(uint32_t count);
 void            gpu_delete_buffer(gpu_buffer_t *buffer);
 f32             math_floor(f32 x);
 gpu_shader_t   *gpu_create_shader(buffer_t *data, i32 shader_type);
@@ -935,8 +935,8 @@ void mesh_data_build_vertices(gpu_buffer_t *vertex_buffer, any_array_t *vertex_a
 	vertex_array_t *va0       = (vertex_array_t *)vertex_arrays->buffer[0];
 	int16_t        *vertices  = gpu_vertex_buffer_lock(vertex_buffer);
 	i32             size      = mesh_data_get_vertex_size(va0->data);
-	i32             num_verts = va0->values->length / size;
-	i32             count     = vertex_arrays->length;
+	size_t          num_verts = va0->values->length / (size_t)size;
+	i32             count     = (i32)vertex_arrays->length;
 
 	i32      sizes[GPU_MAX_VERTEX_ELEMENTS];
 	int16_t *srcs[GPU_MAX_VERTEX_ELEMENTS];
@@ -955,8 +955,8 @@ void mesh_data_build_vertices(gpu_buffer_t *vertex_buffer, any_array_t *vertex_a
 			mesh_v3_job_t jobs[MESH_BUILD_MAX_THREADS];
 			iron_thread_t workers[MESH_BUILD_MAX_THREADS];
 			for (int ti = 0; ti < threads; ++ti) {
-				size_t s = (size_t)num_verts * ti / threads;
-				size_t e = (size_t)num_verts * (ti + 1) / threads;
+				size_t s = num_verts * (size_t)ti / (size_t)threads;
+				size_t e = num_verts * (size_t)(ti + 1) / (size_t)threads;
 				jobs[ti] = (mesh_v3_job_t){srcs[0], srcs[1], srcs[2], vertices, s, e};
 				if (ti > 0) {
 					iron_thread_init(&workers[ti], mesh_v3_worker, &jobs[ti]);
@@ -968,16 +968,16 @@ void mesh_data_build_vertices(gpu_buffer_t *vertex_buffer, any_array_t *vertex_a
 			}
 		}
 		else {
-			mesh_v3_job_t job = {srcs[0], srcs[1], srcs[2], vertices, 0, (size_t)num_verts};
+			mesh_v3_job_t job = {srcs[0], srcs[1], srcs[2], vertices, 0, num_verts};
 			mesh_v3_worker(&job);
 		}
 	}
 	else {
 		size_t di = 0;
-		for (i32 i = 0; i < num_verts; ++i) {
+		for (size_t i = 0; i < num_verts; ++i) {
 			for (i32 va = 0; va < count; ++va) {
 				i32            l = sizes[va];
-				const int16_t *s = srcs[va] + (size_t)i * l;
+				const int16_t *s = srcs[va] + i * (size_t)l;
 				for (i32 o = 0; o < l; ++o) {
 					vertices[di++] = s[o];
 				}
@@ -1029,10 +1029,10 @@ vertex_array_t *mesh_data_get_vertex_array(mesh_data_t *raw, char *name) {
 
 void mesh_data_build(mesh_data_t *raw) {
 	vertex_array_t *positions = mesh_data_get_vertex_array(raw, "pos");
-	i32             size      = mesh_data_get_vertex_size(positions->data);
-	raw->_->vertex_buffer     = gpu_create_vertex_buffer(positions->values->length / size, &raw->_->structure);
+	size_t          size      = (size_t)mesh_data_get_vertex_size(positions->data);
+	raw->_->vertex_buffer     = gpu_create_vertex_buffer((uint32_t)(positions->values->length / size), &raw->_->structure);
 	mesh_data_build_vertices(raw->_->vertex_buffer, raw->vertex_arrays);
-	raw->_->index_buffer = gpu_create_index_buffer(raw->index_array->length);
+	raw->_->index_buffer = gpu_create_index_buffer((uint32_t)raw->index_array->length);
 	mesh_data_build_indices(raw->_->index_buffer, raw->index_array);
 }
 

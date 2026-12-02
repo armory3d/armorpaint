@@ -22,44 +22,44 @@ typedef struct object object_t;
 
 typedef struct object_desc_t_array {
 	struct object_desc **buffer;
-	int                  length;
-	int                  capacity;
+	size_t               length;
+	size_t               capacity;
 } object_desc_t_array_t;
 
 typedef struct vertex_array_t_array {
 	struct vertex_array **buffer;
-	int                   length;
-	int                   capacity;
+	size_t                length;
+	size_t                capacity;
 } vertex_array_t_array_t;
 
 typedef struct shader_data_t_array {
 	struct shader_data **buffer;
-	int                  length;
-	int                  capacity;
+	size_t               length;
+	size_t               capacity;
 } shader_data_t_array_t;
 
 typedef struct tex_unit_t_array {
 	struct tex_unit **buffer;
-	int               length;
-	int               capacity;
+	size_t            length;
+	size_t            capacity;
 } tex_unit_t_array_t;
 
 typedef struct shader_const_t_array {
 	struct shader_const **buffer;
-	int                   length;
-	int                   capacity;
+	size_t                length;
+	size_t                capacity;
 } shader_const_t_array_t;
 
 typedef struct vertex_element_t_array {
 	struct vertex_element **buffer;
-	int                     length;
-	int                     capacity;
+	size_t                  length;
+	size_t                  capacity;
 } vertex_element_t_array_t;
 
 typedef struct bind_tex_t_array {
 	struct bind_tex **buffer;
-	int               length;
-	int               capacity;
+	size_t            length;
+	size_t            capacity;
 } bind_tex_t_array_t;
 
 typedef struct object_desc {
@@ -121,8 +121,8 @@ typedef struct frustum_plane {
 
 typedef struct frustum_plane_array {
 	frustum_plane_t **buffer;
-	int               length;
-	int               capacity;
+	size_t            length;
+	size_t            capacity;
 } frustum_plane_array_t;
 
 typedef struct camera_object {

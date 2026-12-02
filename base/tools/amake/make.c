@@ -738,7 +738,7 @@ static any_array_t *export_assets(project_t *project) {
 		any_array_t *files = search_files2(basedir, pattern);
 		for (int j = 0; j < files->length; ++j) {
 			char *file = files->buffer[j];
-			printf("Exporting asset %d of %d (%s).\n", j + 1, files->length, path_basename(file));
+			printf("Exporting asset %d of %d (%s).\n", j + 1, (int)files->length, path_basename(file));
 			char    *ext   = str_lower(path_extname(file));
 			bool     embed = flags.embed && !(m->options & ASSET_NOEMBED);
 			asset_t *asset = calloc(1, sizeof(asset_t));
@@ -828,7 +828,7 @@ static any_array_t *export_shaders(project_t *project, char *to_dir, char *temp)
 		for (int j = 0; j < files->length; ++j) {
 			char *file = files->buffer[j];
 			char *name = alone ? m->destination : path_basename_noext(file);
-			printf("Compiling shader %d of %d (%s).\n", j + 1, files->length, alone ? string("%s as %s", path_basename(file), name) : path_basename(file));
+			printf("Compiling shader %d of %d (%s).\n", j + 1, (int)files->length, alone ? string("%s as %s", path_basename(file), name) : path_basename(file));
 			compile_shader(file, name, m->defines, to_dir, temp);
 			compiled_shader_t *shader  = calloc(1, sizeof(compiled_shader_t));
 			char              *base    = path_resolve("build", "temp", name);
@@ -898,7 +898,7 @@ static void write_embed_header(any_array_t *assets, any_array_t *shaders) {
 		string_buffer_append(&sb, string("sizeof(%s),\n", embed_symbol(files->buffer[i])));
 	}
 	string_buffer_append(&sb, "};\n");
-	string_buffer_append(&sb, string("int embed_count = %d;\n", files->length));
+	string_buffer_append(&sb, string("int embed_count = %d;\n", (int)files->length));
 	fs_writefile(path_join("build", "embed.h"), string_buffer_get(&sb));
 }
 

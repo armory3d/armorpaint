@@ -951,10 +951,10 @@ void gpu_vertex_buffer_init(gpu_buffer_t *buffer, uint32_t count, gpu_vertex_str
 		buffer->stride += gpu_vertex_data_size(structure->elements[i].data);
 	}
 
-	uint32_t             size   = gpu_buffer_alloc_size(buffer->count, buffer->stride);
+	uint64_t             size   = gpu_buffer_alloc_size(buffer->count, buffer->stride);
 	WGPUBufferDescriptor desc   = {.size = size, .usage = WGPUBufferUsage_Vertex | WGPUBufferUsage_CopyDst};
 	buffer->impl.buf            = wgpuDeviceCreateBuffer(device, &desc);
-	buffer->impl.mem            = malloc(size);
+	buffer->impl.mem            = malloc((size_t)size);
 	buffer->impl.allocated_size = size;
 }
 
@@ -964,18 +964,18 @@ void *gpu_vertex_buffer_lock(gpu_buffer_t *buffer) {
 
 void gpu_vertex_buffer_unlock(gpu_buffer_t *buffer) {
 	buffer->version = ++gpu_buffer_versions;
-	uint32_t start  = buffer->start * buffer->stride;
-	wgpuQueueWriteBuffer(queue, buffer->impl.buf, start, (uint8_t *)buffer->impl.mem + start, buffer->count * buffer->stride);
+	uint64_t start  = (uint64_t)buffer->start * buffer->stride;
+	wgpuQueueWriteBuffer(queue, buffer->impl.buf, start, (uint8_t *)buffer->impl.mem + start, (uint64_t)buffer->count * buffer->stride);
 }
 
 void gpu_index_buffer_init(gpu_buffer_t *buffer, uint32_t count) {
 	buffer->count  = count;
 	buffer->stride = sizeof(uint32_t);
 
-	uint32_t             size   = gpu_buffer_alloc_size(buffer->count, buffer->stride);
+	uint64_t             size   = gpu_buffer_alloc_size(buffer->count, buffer->stride);
 	WGPUBufferDescriptor desc   = {.size = size, .usage = WGPUBufferUsage_Index | WGPUBufferUsage_CopyDst};
 	buffer->impl.buf            = wgpuDeviceCreateBuffer(device, &desc);
-	buffer->impl.mem            = malloc(size);
+	buffer->impl.mem            = malloc((size_t)size);
 	buffer->impl.allocated_size = size;
 }
 
@@ -985,7 +985,7 @@ void *gpu_index_buffer_lock(gpu_buffer_t *buffer) {
 
 void gpu_index_buffer_unlock(gpu_buffer_t *buffer) {
 	buffer->version = ++gpu_buffer_versions;
-	wgpuQueueWriteBuffer(queue, buffer->impl.buf, 0, buffer->impl.mem, buffer->count * buffer->stride);
+	wgpuQueueWriteBuffer(queue, buffer->impl.buf, 0, buffer->impl.mem, (uint64_t)buffer->count * buffer->stride);
 }
 
 void gpu_constant_buffer_init(gpu_buffer_t *buffer, uint32_t size) {

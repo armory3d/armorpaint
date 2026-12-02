@@ -919,7 +919,7 @@ buffer_t *json_encode_to_armpack(char *json) {
 	jenc_forced       = 0;
 	armpack_encode_start(buf);
 	jenc_val();
-	int size = armpack_encode_end();
+	size_t size = armpack_encode_end();
 	jtok_free(&b);
 
 	buffer_t *out = buffer_create(size);

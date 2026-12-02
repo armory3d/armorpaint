@@ -90,7 +90,8 @@ typedef struct ui_window {
 
 typedef struct ui_window_array {
 	ui_window_t **buffer;
-	int           length, capacity;
+	size_t        length;
+	size_t        capacity;
 } ui_window_array_t;
 
 typedef uintptr_t ui_id_t;
@@ -125,8 +126,8 @@ typedef struct ui_coloring {
 
 typedef struct ui_coloring_array {
 	ui_coloring_t **buffer;
-	int             length;
-	int             capacity;
+	size_t          length;
+	size_t          capacity;
 } ui_coloring_array_t;
 
 typedef struct ui_text_coloring {
@@ -489,14 +490,14 @@ typedef struct ui_node_button {
 
 typedef struct ui_node_socket_array {
 	ui_node_socket_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } ui_node_socket_array_t;
 
 typedef struct ui_node_button_array {
 	ui_node_button_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } ui_node_button_array_t;
 
 typedef enum ui_node_flag {
@@ -530,14 +531,14 @@ typedef struct ui_node_link {
 
 typedef struct ui_node_array {
 	ui_node_t **buffer;
-	int         length;
-	int         capacity;
+	size_t      length;
+	size_t      capacity;
 } ui_node_array_t;
 
 typedef struct ui_node_link_array {
 	ui_node_link_t **buffer;
-	int              length;
-	int              capacity;
+	size_t           length;
+	size_t           capacity;
 } ui_node_link_array_t;
 
 typedef struct ui_node_canvas {
@@ -599,7 +600,7 @@ extern void (*ui_nodes_on_node_changed)(ui_node_t *);
 extern bool ui_nodes_grid_snap;
 
 void     ui_node_canvas_encode(ui_node_canvas_t *canvas);
-uint32_t ui_node_canvas_encoded_size(ui_node_canvas_t *canvas);
+size_t ui_node_canvas_encoded_size(ui_node_canvas_t *canvas);
 char    *ui_node_canvas_to_json(ui_node_canvas_t *canvas);
 
 float UI_NODE_X(ui_node_t *node);

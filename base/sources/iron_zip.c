@@ -62,10 +62,10 @@ static inline uint32_t zip_match_len(const uint8_t *a, const uint8_t *b, const u
 	return (uint32_t)(a - start);
 }
 
-static uint32_t zip_adler32(const uint8_t *p, int len) {
+static uint32_t zip_adler32(const uint8_t *p, size_t len) {
 	uint32_t s1 = 1, s2 = 0;
 	while (len > 0) {
-		int n = len > 5552 ? 5552 : len;
+		size_t n = len > 5552 ? 5552 : len;
 		len -= n;
 		while (n >= 16) {
 			uint32_t b = 0, w = 0;
@@ -770,7 +770,7 @@ static inline uint32_t zip_get_bits(const uint8_t **ip, const uint8_t *ie, uint6
 	return v;
 }
 
-int iron_zip_inflate(void *out_ptr, int cap, const void *in_ptr, int in_len) {
+int64_t iron_zip_inflate(void *out_ptr, size_t cap, const void *in_ptr, size_t in_len) {
 	const uint8_t *ip = (const uint8_t *)in_ptr;
 	const uint8_t *ie = ip + in_len;
 	uint8_t       *os = (uint8_t *)out_ptr;
@@ -810,7 +810,7 @@ int iron_zip_inflate(void *out_ptr, int cap, const void *in_ptr, int in_len) {
 			ip += len;
 			op += len;
 			if (is_last) {
-				return (int)(op - os);
+				return (int64_t)(op - os);
 			}
 			continue;
 		}
@@ -1061,21 +1061,21 @@ int iron_zip_inflate(void *out_ptr, int cap, const void *in_ptr, int in_len) {
 
 	block_done:
 		if (is_last) {
-			return (int)(op - os);
+			return (int64_t)(op - os);
 		}
 	}
 }
 
-int iron_zip_zinflate(void *out, int cap, const void *in_ptr, int in_len) {
+int64_t iron_zip_zinflate(void *out, size_t cap, const void *in_ptr, size_t in_len) {
 	const uint8_t *in = (const uint8_t *)in_ptr;
 	if (in_len < 6 || (in[0] & 0x0f) != 8 || ((in[0] * 256 + in[1]) % 31) != 0 || (in[1] & 0x20) != 0) {
 		return -1;
 	}
-	int n = iron_zip_inflate(out, cap, in + 2, in_len - 6);
+	int64_t n = iron_zip_inflate(out, cap, in + 2, in_len - 6);
 	if (n < 0) {
 		return n;
 	}
-	uint32_t       got = zip_adler32((const uint8_t *)out, n);
+	uint32_t       got = zip_adler32((const uint8_t *)out, (size_t)n);
 	const uint8_t *tr  = in + in_len - 4;
 	uint32_t       exp = ((uint32_t)tr[0] << 24) | ((uint32_t)tr[1] << 16) | ((uint32_t)tr[2] << 8) | (uint32_t)tr[3];
 	return got == exp ? n : -1;
@@ -1083,15 +1083,15 @@ int iron_zip_zinflate(void *out, int cap, const void *in_ptr, int in_len) {
 
 buffer_t *iron_inflate(buffer_t *bytes, bool raw) {
 	unsigned char *inflated     = NULL;
-	int            inflated_len = (int)bytes->length * 2;
+	size_t         inflated_len = bytes->length * 2;
 	if (inflated_len < 64) {
 		inflated_len = 64;
 	}
-	int out_len;
+	int64_t out_len;
 	while (1) {
-		inflated = (unsigned char *)realloc(inflated, (size_t)inflated_len);
-		out_len  = raw ? iron_zip_inflate(inflated, inflated_len, bytes->buffer, (int)bytes->length)
-		               : iron_zip_zinflate(inflated, inflated_len, bytes->buffer, (int)bytes->length);
+		inflated = (unsigned char *)realloc(inflated, inflated_len);
+		out_len  = raw ? iron_zip_inflate(inflated, inflated_len, bytes->buffer, bytes->length)
+		               : iron_zip_zinflate(inflated, inflated_len, bytes->buffer, bytes->length);
 		if (out_len == -2) {
 			inflated_len *= 2;
 			continue;
@@ -1103,8 +1103,8 @@ buffer_t *iron_inflate(buffer_t *bytes, bool raw) {
 	}
 	buffer_t *output = (buffer_t *)malloc(sizeof(buffer_t));
 	output->buffer   = inflated;
-	output->length   = (uint32_t)out_len;
-	output->capacity = (uint32_t)inflated_len;
+	output->length   = (size_t)out_len;
+	output->capacity = inflated_len;
 	return output;
 }
 

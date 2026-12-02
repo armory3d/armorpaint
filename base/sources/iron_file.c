@@ -70,19 +70,27 @@ char *iron_internal_files_location(void) {
 
 #ifdef IRON_WINDOWS
 static size_t iron_libc_file_reader_read(iron_file_reader_t *reader, void *data, size_t size) {
-	DWORD readBytes = 0;
-	if (ReadFile(reader->data, data, (DWORD)size, &readBytes, NULL)) {
-		return (size_t)readBytes;
+	uint8_t *dst   = (uint8_t *)data;
+	size_t   total = 0;
+	while (total < size) {
+		size_t rem   = size - total;
+		DWORD  chunk = rem > 0x40000000u ? 0x40000000u : (DWORD)rem;
+		DWORD  got   = 0;
+		if (!ReadFile(reader->data, dst + total, chunk, &got, NULL) || got == 0) {
+			break;
+		}
+		total += (size_t)got;
+		if (got < chunk) {
+			break;
+		}
 	}
-	else {
-		return 0;
-	}
+	return total;
 }
 
 static bool iron_libc_file_reader_seek(iron_file_reader_t *reader, size_t pos) {
-	// TODO: make this 64-bit compliant
-	SetFilePointer(reader->data, (LONG)pos, NULL, FILE_BEGIN);
-	return true;
+	LARGE_INTEGER li;
+	li.QuadPart = (LONGLONG)pos;
+	return SetFilePointerEx(reader->data, li, NULL, FILE_BEGIN) != 0;
 }
 
 static bool iron_libc_file_reader_close(iron_file_reader_t *reader) {
@@ -91,8 +99,12 @@ static bool iron_libc_file_reader_close(iron_file_reader_t *reader) {
 }
 
 static size_t iron_libc_file_reader_pos(iron_file_reader_t *reader) {
-	// TODO: make this 64-bit compliant
-	return (size_t)SetFilePointer(reader->data, 0, NULL, FILE_CURRENT);
+	LARGE_INTEGER zero = {0};
+	LARGE_INTEGER cur  = {0};
+	if (!SetFilePointerEx(reader->data, zero, &cur, FILE_CURRENT)) {
+		return 0;
+	}
+	return (size_t)cur.QuadPart;
 }
 #else
 static size_t iron_libc_file_reader_read(iron_file_reader_t *reader, void *data, size_t size) {
@@ -100,7 +112,11 @@ static size_t iron_libc_file_reader_read(iron_file_reader_t *reader, void *data,
 }
 
 static bool iron_libc_file_reader_seek(iron_file_reader_t *reader, size_t pos) {
-	fseek((FILE *)reader->data, pos, SEEK_SET);
+#ifdef IRON_WASM
+	fseek((FILE *)reader->data, (long)pos, SEEK_SET);
+#else
+	fseeko((FILE *)reader->data, (off_t)pos, SEEK_SET);
+#endif
 	return true;
 }
 
@@ -113,7 +129,11 @@ static bool iron_libc_file_reader_close(iron_file_reader_t *reader) {
 }
 
 static size_t iron_libc_file_reader_pos(iron_file_reader_t *reader) {
-	return ftell((FILE *)reader->data);
+#ifdef IRON_WASM
+	return (size_t)ftell((FILE *)reader->data);
+#else
+	return (size_t)ftello((FILE *)reader->data);
+#endif
 }
 #endif
 
@@ -204,10 +224,14 @@ bool iron_internal_file_reader_open(iron_file_reader_t *reader, const char *file
 		return false;
 	}
 	reader->size = (size_t)file_size.QuadPart;
-#else
+#elif defined(IRON_WASM)
 	fseek((FILE *)reader->data, 0, SEEK_END);
-	reader->size = ftell((FILE *)reader->data);
+	reader->size = (size_t)ftell((FILE *)reader->data);
 	fseek((FILE *)reader->data, 0, SEEK_SET);
+#else
+	fseeko((FILE *)reader->data, 0, SEEK_END);
+	reader->size = (size_t)ftello((FILE *)reader->data);
+	fseeko((FILE *)reader->data, 0, SEEK_SET);
 #endif
 
 	reader->read  = iron_libc_file_reader_read;
@@ -252,7 +276,7 @@ buffer_t *iron_file_map(const char *path) {
 		return NULL;
 	}
 	size_t size = iron_file_reader_size(&reader);
-	if (size == 0 || size > UINT32_MAX) {
+	if (size == 0) {
 		iron_file_reader_close(&reader);
 		return NULL;
 	}
@@ -260,7 +284,7 @@ buffer_t *iron_file_map(const char *path) {
 	HANDLE mapping = CreateFileMappingW(reader.data, NULL, PAGE_READONLY, 0, 0, NULL);
 	void  *p       = mapping != NULL ? MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0) : NULL;
 	if (mapping != NULL) {
-		CloseHandle(mapping); // The view keeps the mapping alive
+		CloseHandle(mapping);
 	}
 	iron_file_reader_close(&reader);
 	if (p == NULL) {
@@ -275,8 +299,8 @@ buffer_t *iron_file_map(const char *path) {
 #endif
 	buffer_t *b = malloc(sizeof(buffer_t));
 	b->buffer   = p;
-	b->length   = (uint32_t)size;
-	b->capacity = (uint32_t)size;
+	b->length   = size;
+	b->capacity = size;
 	return b;
 #else
 	(void)path;
@@ -489,7 +513,16 @@ void iron_file_save_bytes(char *path, buffer_t *bytes, u64 length) {
 	if (file == NULL) {
 		return;
 	}
-	fwrite(bytes->buffer, 1, byte_length, file);
+	size_t written = 0;
+	while (written < (size_t)byte_length) {
+		size_t rem   = (size_t)byte_length - written;
+		size_t chunk = rem > 0x40000000u ? 0x40000000u : rem;
+		size_t n     = fwrite(bytes->buffer + written, 1, chunk, file);
+		if (n == 0) {
+			break;
+		}
+		written += n;
+	}
 	fclose(file);
 }
 

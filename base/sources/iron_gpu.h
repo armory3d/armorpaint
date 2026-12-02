@@ -118,8 +118,8 @@ typedef struct gpu_buffer {
 	gpu_buffer_impl_t impl;
 } gpu_buffer_t;
 
-static inline uint32_t gpu_buffer_alloc_size(uint32_t count, uint32_t stride) {
-	return count > 0 ? count * stride : stride;
+static inline uint64_t gpu_buffer_alloc_size(uint32_t count, uint32_t stride) {
+	return count > 0 ? (uint64_t)count * (uint64_t)stride : (uint64_t)stride;
 }
 
 typedef struct gpu_vertex_element {

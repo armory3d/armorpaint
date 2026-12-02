@@ -655,13 +655,13 @@ void gpu_delete_buffer(gpu_buffer_t *buffer) {
 	free(buffer);
 }
 
-void *gpu_create_index_buffer(i32 count) {
+void *gpu_create_index_buffer(uint32_t count) {
 	gpu_buffer_t *buffer = (gpu_buffer_t *)malloc(sizeof(gpu_buffer_t));
 	gpu_index_buffer_init(buffer, count);
 	return buffer;
 }
 
-void *gpu_create_vertex_buffer(i32 count, gpu_vertex_structure_t *structure) {
+void *gpu_create_vertex_buffer(uint32_t count, gpu_vertex_structure_t *structure) {
 	gpu_buffer_t *buffer = (gpu_buffer_t *)malloc(sizeof(gpu_buffer_t));
 	gpu_vertex_buffer_init(buffer, count, structure);
 	return buffer;
@@ -902,12 +902,14 @@ buffer_t *iron_load_blob(char *file) {
 	if (!iron_file_reader_open(&reader, file, IRON_FILE_TYPE_ASSET)) {
 		return NULL;
 	}
-	uint32_t  reader_size = (uint32_t)iron_file_reader_size(&reader);
+	size_t    reader_size = iron_file_reader_size(&reader);
 	buffer_t *buffer      = malloc(sizeof(buffer_t));
 	buffer->buffer        = reader_size > 0 ? malloc(reader_size) : NULL;
 	buffer->length        = reader_size;
 	buffer->capacity      = reader_size;
-	iron_file_reader_read(&reader, buffer->buffer, reader_size);
+	if (reader_size > 0 && buffer->buffer != NULL) {
+		iron_file_reader_read(&reader, buffer->buffer, reader_size);
+	}
 	iron_file_reader_close(&reader);
 	return buffer;
 }

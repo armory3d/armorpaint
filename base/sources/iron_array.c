@@ -48,13 +48,13 @@ static void array_alloc(void *a, uint8_t element_size) {
 	}
 }
 
-static void array_resize(void *a, uint32_t size, uint8_t element_size) {
+static void array_resize(void *a, size_t size, uint8_t element_size) {
 	u8_array_t *tmp = (u8_array_t *)a;
 	if (tmp->length > size) {
 		tmp->length = size;
 	}
 	tmp->capacity = size;
-	tmp->buffer   = array_realloc(tmp->buffer, (size_t)tmp->capacity * element_size);
+	tmp->buffer   = array_realloc(tmp->buffer, tmp->capacity * element_size);
 }
 
 void i8_array_push(i8_array_t *a, int8_t e) {
@@ -102,45 +102,46 @@ void string_array_push(string_array_t *a, void *e) {
 	a->buffer[a->length++] = e;
 }
 
-void i8_array_resize(i8_array_t *a, uint32_t size) {
+void i8_array_resize(i8_array_t *a, size_t size) {
 	array_resize(a, size, sizeof(int8_t));
 }
 
-void u8_array_resize(u8_array_t *a, uint32_t size) {
+void u8_array_resize(u8_array_t *a, size_t size) {
 	array_resize(a, size, sizeof(uint8_t));
 }
 
-void i16_array_resize(i16_array_t *a, uint32_t size) {
+void i16_array_resize(i16_array_t *a, size_t size) {
 	array_resize(a, size, sizeof(int16_t));
 }
 
-void u16_array_resize(u16_array_t *a, uint32_t size) {
+void u16_array_resize(u16_array_t *a, size_t size) {
 	array_resize(a, size, sizeof(uint16_t));
 }
 
-void i32_array_resize(i32_array_t *a, uint32_t size) {
+void i32_array_resize(i32_array_t *a, size_t size) {
 	array_resize(a, size, sizeof(int32_t));
 }
 
-void u32_array_resize(u32_array_t *a, uint32_t size) {
+void u32_array_resize(u32_array_t *a, size_t size) {
 	array_resize(a, size, sizeof(uint32_t));
 }
 
-void f32_array_resize(f32_array_t *a, uint32_t size) {
+void f32_array_resize(f32_array_t *a, size_t size) {
 	array_resize(a, size, sizeof(float));
 }
 
-void any_array_resize(any_array_t *a, uint32_t size) {
+void any_array_resize(any_array_t *a, size_t size) {
 	array_resize(a, size, sizeof(void *));
 }
 
-void string_array_resize(string_array_t *a, uint32_t size) {
+void string_array_resize(string_array_t *a, size_t size) {
 	array_resize(a, size, sizeof(void *));
 }
 
-void buffer_resize(buffer_t *b, uint32_t size) {
-	b->length = size;
-	b->buffer = array_realloc(b->buffer, b->length * sizeof(uint8_t));
+void buffer_resize(buffer_t *b, size_t size) {
+	b->length   = size;
+	b->capacity = size;
+	b->buffer   = array_realloc(b->buffer, b->length * sizeof(uint8_t));
 }
 
 static int _array_sort_alpha(const void *a, const void *b) {
@@ -177,15 +178,15 @@ int i32_array_pop(i32_array_t *ar) {
 
 void *array_shift(any_array_t *ar) {
 	void *first = ar->buffer[0];
-	for (uint32_t i = 0; i < ar->length - 1; ++i) {
+	for (size_t i = 0; i < ar->length - 1; ++i) {
 		ar->buffer[i] = ar->buffer[i + 1];
 	}
 	ar->length--;
 	return first;
 }
 
-void array_splice(any_array_t *ar, uint32_t start, uint32_t delete_count) {
-	for (uint32_t i = start; i < ar->length; ++i) {
+void array_splice(any_array_t *ar, size_t start, size_t delete_count) {
+	for (size_t i = start; i < ar->length; ++i) {
 		if (i + delete_count >= ar->length) {
 			ar->buffer[i] = NULL;
 		}
@@ -196,8 +197,8 @@ void array_splice(any_array_t *ar, uint32_t start, uint32_t delete_count) {
 	ar->length -= delete_count;
 }
 
-void i32_array_splice(i32_array_t *ar, uint32_t start, uint32_t delete_count) {
-	for (uint32_t i = start; i < ar->length; ++i) {
+void i32_array_splice(i32_array_t *ar, size_t start, size_t delete_count) {
+	for (size_t i = start; i < ar->length; ++i) {
 		if (i + delete_count >= ar->length) {
 			ar->buffer[i] = 0;
 		}
@@ -212,28 +213,28 @@ any_array_t *array_concat(any_array_t *a, any_array_t *b) {
 	any_array_t *ar = calloc(1, sizeof(any_array_t));
 	ar->length      = a->length + b->length;
 	any_array_resize(ar, ar->length);
-	for (uint32_t i = 0; i < a->length; ++i) {
+	for (size_t i = 0; i < a->length; ++i) {
 		ar->buffer[i] = a->buffer[i];
 	}
-	for (uint32_t i = 0; i < b->length; ++i) {
+	for (size_t i = 0; i < b->length; ++i) {
 		ar->buffer[a->length + i] = b->buffer[i];
 	}
 	return ar;
 }
 
-any_array_t *array_slice(any_array_t *a, uint32_t begin, uint32_t end) {
+any_array_t *array_slice(any_array_t *a, size_t begin, size_t end) {
 	any_array_t *ar = calloc(1, sizeof(any_array_t));
 	ar->length      = end - begin;
 	any_array_resize(ar, ar->length);
-	for (uint32_t i = 0; i < ar->length; ++i) {
+	for (size_t i = 0; i < ar->length; ++i) {
 		ar->buffer[i] = a->buffer[begin + i];
 	}
 	return ar;
 }
 
-void array_insert(any_array_t *a, uint32_t at, void *e) {
+void array_insert(any_array_t *a, size_t at, void *e) {
 	array_alloc(a, sizeof(uintptr_t));
-	for (uint32_t i = a->length; i > at; --i) {
+	for (size_t i = a->length; i > at; --i) {
 		a->buffer[i] = a->buffer[i - 1];
 	}
 	a->length++;
@@ -262,66 +263,66 @@ void i32_array_remove(i32_array_t *ar, int e) {
 }
 
 int32_t array_index_of(any_array_t *ar, void *e) {
-	for (uint32_t i = 0; i < ar->length; ++i) {
+	for (size_t i = 0; i < ar->length; ++i) {
 		if (ar->buffer[i] == e) {
-			return i;
+			return (int32_t)i;
 		}
 	}
 	return -1;
 }
 
 int32_t string_array_index_of(string_array_t *ar, char *e) {
-	for (uint32_t i = 0; i < ar->length; ++i) {
+	for (size_t i = 0; i < ar->length; ++i) {
 		if (string_equals(ar->buffer[i], e)) {
-			return i;
+			return (int32_t)i;
 		}
 	}
 	return -1;
 }
 
 int32_t i32_array_index_of(i32_array_t *ar, int e) {
-	for (uint32_t i = 0; i < ar->length; ++i) {
+	for (size_t i = 0; i < ar->length; ++i) {
 		if (ar->buffer[i] == e) {
-			return i;
+			return (int32_t)i;
 		}
 	}
 	return -1;
 }
 
 void array_reverse(any_array_t *ar) {
-	for (uint32_t i = 0; i < ar->length / 2; ++i) {
+	for (size_t i = 0; i < ar->length / 2; ++i) {
 		void *tmp                      = ar->buffer[i];
 		ar->buffer[i]                  = ar->buffer[ar->length - 1 - i];
 		ar->buffer[ar->length - 1 - i] = tmp;
 	}
 }
 
-buffer_t *buffer_slice(buffer_t *a, uint32_t begin, uint32_t end) {
+buffer_t *buffer_slice(buffer_t *a, size_t begin, size_t end) {
 	buffer_t *b = calloc(1, sizeof(buffer_t));
 	buffer_resize(b, end - begin);
-	for (uint32_t i = 0; i < b->length; ++i) {
-		b->buffer[i] = a->buffer[begin + i];
+	if (b->length > 0) {
+		memcpy(b->buffer, a->buffer + begin, b->length);
 	}
 	return b;
 }
 
-uint8_t buffer_get_u8(buffer_t *b, uint32_t p) {
+uint8_t buffer_get_u8(buffer_t *b, size_t p) {
 	return *(uint8_t *)(b->buffer + p);
 }
 
-int8_t buffer_get_i8(buffer_t *b, uint32_t p) {
+int8_t buffer_get_i8(buffer_t *b, size_t p) {
 	return *(int8_t *)(b->buffer + p);
 }
 
-uint16_t buffer_get_u16(buffer_t *b, uint32_t p) {
+uint16_t buffer_get_u16(buffer_t *b, size_t p) {
 	return *(uint16_t *)(b->buffer + p);
 }
 
-int16_t buffer_get_i16(buffer_t *b, uint32_t p) {
+int16_t buffer_get_i16(buffer_t *b, size_t p) {
 	return *(int16_t *)(b->buffer + p);
 }
 
-float buffer_get_f16(buffer_t *b, uint32_t p) {
+float buffer_get_f16(buffer_t *b, size_t p) {
 	uint16_t half     = *(uint16_t *)(b->buffer + p);
 	uint32_t sign     = (half & 0x8000) << 16;
 	uint32_t exp_frac = half & 0x7FFF;
@@ -337,61 +338,61 @@ float buffer_get_f16(buffer_t *b, uint32_t p) {
 	return result.f;
 }
 
-uint32_t buffer_get_u32(buffer_t *b, uint32_t p) {
+uint32_t buffer_get_u32(buffer_t *b, size_t p) {
 	return *(uint32_t *)(b->buffer + p);
 }
 
-int32_t buffer_get_i32(buffer_t *b, uint32_t p) {
+int32_t buffer_get_i32(buffer_t *b, size_t p) {
 	return *(int32_t *)(b->buffer + p);
 }
 
-float buffer_get_f32(buffer_t *b, uint32_t p) {
+float buffer_get_f32(buffer_t *b, size_t p) {
 	return *(float *)(b->buffer + p);
 }
 
-double buffer_get_f64(buffer_t *b, uint32_t p) {
+double buffer_get_f64(buffer_t *b, size_t p) {
 	return *(double *)(b->buffer + p);
 }
 
-int64_t buffer_get_i64(buffer_t *b, uint32_t p) {
+int64_t buffer_get_i64(buffer_t *b, size_t p) {
 	return *(int64_t *)(b->buffer + p);
 }
 
-void buffer_set_u8(buffer_t *b, uint32_t p, uint8_t n) {
+void buffer_set_u8(buffer_t *b, size_t p, uint8_t n) {
 	*(uint8_t *)(b->buffer + p) = n;
 }
 
-void buffer_set_i8(buffer_t *b, uint32_t p, int8_t n) {
+void buffer_set_i8(buffer_t *b, size_t p, int8_t n) {
 	*(int8_t *)(b->buffer + p) = n;
 }
 
-void buffer_set_u16(buffer_t *b, uint32_t p, uint16_t n) {
+void buffer_set_u16(buffer_t *b, size_t p, uint16_t n) {
 	*(uint16_t *)(b->buffer + p) = n;
 }
 
-void buffer_set_i16(buffer_t *b, uint32_t p, uint16_t n) {
+void buffer_set_i16(buffer_t *b, size_t p, uint16_t n) {
 	*(int16_t *)(b->buffer + p) = n;
 }
 
-void buffer_set_u32(buffer_t *b, uint32_t p, uint32_t n) {
+void buffer_set_u32(buffer_t *b, size_t p, uint32_t n) {
 	*(uint32_t *)(b->buffer + p) = n;
 }
 
-void buffer_set_i32(buffer_t *b, uint32_t p, int32_t n) {
+void buffer_set_i32(buffer_t *b, size_t p, int32_t n) {
 	*(int32_t *)(b->buffer + p) = n;
 }
 
-void buffer_set_f32(buffer_t *b, uint32_t p, float n) {
+void buffer_set_f32(buffer_t *b, size_t p, float n) {
 	*(float *)(b->buffer + p) = n;
 }
 
-buffer_t *buffer_create(uint32_t length) {
+buffer_t *buffer_create(size_t length) {
 	buffer_t *b = calloc(1, sizeof(buffer_t));
 	buffer_resize(b, length);
 	return b;
 }
 
-buffer_t *buffer_create_from_raw(uint8_t *raw, uint32_t length) {
+buffer_t *buffer_create_from_raw(uint8_t *raw, size_t length) {
 	buffer_t *b = calloc(1, sizeof(buffer_t));
 	b->buffer   = raw;
 	b->length   = length;
@@ -399,7 +400,7 @@ buffer_t *buffer_create_from_raw(uint8_t *raw, uint32_t length) {
 	return b;
 }
 
-f32_array_t *f32_array_create(uint32_t length) {
+f32_array_t *f32_array_create(size_t length) {
 	f32_array_t *a = calloc(1, sizeof(f32_array_t));
 	if (length > 0) {
 		f32_array_resize(a, length);
@@ -410,7 +411,7 @@ f32_array_t *f32_array_create(uint32_t length) {
 
 f32_array_t *f32_array_create_from_buffer(buffer_t *b) {
 	f32_array_t *a = calloc(1, sizeof(f32_array_t));
-	a->buffer      = b->buffer;
+	a->buffer      = (float *)b->buffer;
 	a->length      = b->length / 4;
 	a->capacity    = b->length / 4;
 	return a;
@@ -418,29 +419,27 @@ f32_array_t *f32_array_create_from_buffer(buffer_t *b) {
 
 f32_array_t *f32_array_create_from_array(f32_array_t *from) {
 	f32_array_t *a = f32_array_create(from->length);
-	for (uint32_t i = 0; i < from->length; ++i) {
-		a->buffer[i] = from->buffer[i];
+	if (from->length > 0) {
+		memcpy(a->buffer, from->buffer, from->length * sizeof(float));
 	}
 	return a;
 }
 
-f32_array_t *f32_array_create_from_raw(float *raw, uint32_t length) {
+f32_array_t *f32_array_create_from_raw(float *raw, size_t length) {
 	f32_array_t *a = f32_array_create(length);
-	for (uint32_t i = 0; i < length; ++i) {
-		a->buffer[i] = raw[i];
+	if (length > 0) {
+		memcpy(a->buffer, raw, length * sizeof(float));
 	}
 	return a;
 }
 
-f32_array_t *f32_array_create_from_raw_tmp(float *raw, uint32_t length) {
+f32_array_t *f32_array_create_from_raw_tmp(float *raw, size_t length) {
 	f32_array_t *a = (f32_array_t *)string_tmp_alloc(sizeof(f32_array_t));
 	a->buffer      = (float *)string_tmp_alloc(length * sizeof(float));
 	a->length      = length;
 	a->capacity    = length;
-	if (raw != NULL) {
-		for (uint32_t i = 0; i < length; ++i) {
-			a->buffer[i] = raw[i];
-		}
+	if (raw != NULL && length > 0) {
+		memcpy(a->buffer, raw, length * sizeof(float));
 	}
 	return a;
 }
@@ -485,7 +484,7 @@ f32_array_t *f32_array_create_xyzwv(float x, float y, float z, float w, float v)
 	return a;
 }
 
-u32_array_t *u32_array_create(uint32_t length) {
+u32_array_t *u32_array_create(size_t length) {
 	u32_array_t *a = calloc(1, sizeof(u32_array_t));
 	if (length > 0) {
 		u32_array_resize(a, length);
@@ -496,21 +495,21 @@ u32_array_t *u32_array_create(uint32_t length) {
 
 u32_array_t *u32_array_create_from_array(u32_array_t *from) {
 	u32_array_t *a = u32_array_create(from->length);
-	for (uint32_t i = 0; i < from->length; ++i) {
-		a->buffer[i] = from->buffer[i];
+	if (from->length > 0) {
+		memcpy(a->buffer, from->buffer, from->length * sizeof(uint32_t));
 	}
 	return a;
 }
 
-u32_array_t *u32_array_create_from_raw(uint32_t *raw, uint32_t length) {
+u32_array_t *u32_array_create_from_raw(uint32_t *raw, size_t length) {
 	u32_array_t *a = u32_array_create(length);
-	for (uint32_t i = 0; i < length; ++i) {
-		a->buffer[i] = raw[i];
+	if (length > 0) {
+		memcpy(a->buffer, raw, length * sizeof(uint32_t));
 	}
 	return a;
 }
 
-i32_array_t *i32_array_create(uint32_t length) {
+i32_array_t *i32_array_create(size_t length) {
 	i32_array_t *a = calloc(1, sizeof(i32_array_t));
 	if (length > 0) {
 		i32_array_resize(a, length);
@@ -521,21 +520,21 @@ i32_array_t *i32_array_create(uint32_t length) {
 
 i32_array_t *i32_array_create_from_array(i32_array_t *from) {
 	i32_array_t *a = i32_array_create(from->length);
-	for (uint32_t i = 0; i < from->length; ++i) {
-		a->buffer[i] = from->buffer[i];
+	if (from->length > 0) {
+		memcpy(a->buffer, from->buffer, from->length * sizeof(int32_t));
 	}
 	return a;
 }
 
-i32_array_t *i32_array_create_from_raw(int32_t *raw, uint32_t length) {
+i32_array_t *i32_array_create_from_raw(int32_t *raw, size_t length) {
 	i32_array_t *a = i32_array_create(length);
-	for (uint32_t i = 0; i < length; ++i) {
-		a->buffer[i] = raw[i];
+	if (length > 0) {
+		memcpy(a->buffer, raw, length * sizeof(int32_t));
 	}
 	return a;
 }
 
-u16_array_t *u16_array_create(uint32_t length) {
+u16_array_t *u16_array_create(size_t length) {
 	u16_array_t *a = calloc(1, sizeof(u16_array_t));
 	if (length > 0) {
 		u16_array_resize(a, length);
@@ -544,15 +543,15 @@ u16_array_t *u16_array_create(uint32_t length) {
 	return a;
 }
 
-u16_array_t *u16_array_create_from_raw(uint16_t *raw, uint32_t length) {
+u16_array_t *u16_array_create_from_raw(uint16_t *raw, size_t length) {
 	u16_array_t *a = u16_array_create(length);
-	for (uint32_t i = 0; i < length; ++i) {
-		a->buffer[i] = raw[i];
+	if (length > 0) {
+		memcpy(a->buffer, raw, length * sizeof(uint16_t));
 	}
 	return a;
 }
 
-i16_array_t *i16_array_create(uint32_t length) {
+i16_array_t *i16_array_create(size_t length) {
 	i16_array_t *a = calloc(1, sizeof(i16_array_t));
 	if (length > 0) {
 		i16_array_resize(a, length);
@@ -563,21 +562,21 @@ i16_array_t *i16_array_create(uint32_t length) {
 
 i16_array_t *i16_array_create_from_array(i16_array_t *from) {
 	i16_array_t *a = i16_array_create(from->length);
-	for (uint32_t i = 0; i < from->length; ++i) {
-		a->buffer[i] = from->buffer[i];
+	if (from->length > 0) {
+		memcpy(a->buffer, from->buffer, from->length * sizeof(int16_t));
 	}
 	return a;
 }
 
-i16_array_t *i16_array_create_from_raw(int16_t *raw, uint32_t length) {
+i16_array_t *i16_array_create_from_raw(int16_t *raw, size_t length) {
 	i16_array_t *a = i16_array_create(length);
-	for (uint32_t i = 0; i < length; ++i) {
-		a->buffer[i] = raw[i];
+	if (length > 0) {
+		memcpy(a->buffer, raw, length * sizeof(int16_t));
 	}
 	return a;
 }
 
-u8_array_t *u8_array_create(uint32_t length) {
+u8_array_t *u8_array_create(size_t length) {
 	u8_array_t *a = calloc(1, sizeof(u8_array_t));
 	if (length > 0) {
 		u8_array_resize(a, length);
@@ -588,22 +587,22 @@ u8_array_t *u8_array_create(uint32_t length) {
 
 u8_array_t *u8_array_create_from_array(u8_array_t *from) {
 	u8_array_t *a = u8_array_create(from->length);
-	for (uint32_t i = 0; i < from->length; ++i) {
-		a->buffer[i] = from->buffer[i];
+	if (from->length > 0) {
+		memcpy(a->buffer, from->buffer, from->length);
 	}
 	return a;
 }
 
-u8_array_t *u8_array_create_from_raw(uint8_t *raw, uint32_t length) {
+u8_array_t *u8_array_create_from_raw(uint8_t *raw, size_t length) {
 	u8_array_t *a = u8_array_create(length);
-	for (uint32_t i = 0; i < length; ++i) {
-		a->buffer[i] = raw[i];
+	if (length > 0) {
+		memcpy(a->buffer, raw, length);
 	}
 	return a;
 }
 
 u8_array_t *u8_array_create_from_string(char *s) {
-	uint32_t    length = (uint32_t)strlen(s);
+	size_t      length = strlen(s);
 	u8_array_t *a      = u8_array_create(length + 1);
 	memcpy(a->buffer, s, length);
 	a->buffer[length] = '\0';
@@ -616,7 +615,7 @@ char *u8_array_to_string(u8_array_t *a) {
 	return r;
 }
 
-i8_array_t *i8_array_create(uint32_t length) {
+i8_array_t *i8_array_create(size_t length) {
 	i8_array_t *a = calloc(1, sizeof(i8_array_t));
 	if (length > 0) {
 		i8_array_resize(a, length);
@@ -625,15 +624,15 @@ i8_array_t *i8_array_create(uint32_t length) {
 	return a;
 }
 
-i8_array_t *i8_array_create_from_raw(int8_t *raw, uint32_t length) {
+i8_array_t *i8_array_create_from_raw(int8_t *raw, size_t length) {
 	i8_array_t *a = i8_array_create(length);
-	for (uint32_t i = 0; i < length; ++i) {
-		a->buffer[i] = raw[i];
+	if (length > 0) {
+		memcpy(a->buffer, raw, length);
 	}
 	return a;
 }
 
-any_array_t *any_array_create(uint32_t length) {
+any_array_t *any_array_create(size_t length) {
 	any_array_t *a = calloc(1, sizeof(any_array_t));
 	if (length > 0) {
 		any_array_resize(a, length);
@@ -642,28 +641,26 @@ any_array_t *any_array_create(uint32_t length) {
 	return a;
 }
 
-any_array_t *any_array_create_from_raw(void **raw, uint32_t length) {
+any_array_t *any_array_create_from_raw(void **raw, size_t length) {
 	any_array_t *a = any_array_create(length);
-	for (uint32_t i = 0; i < length; ++i) {
-		a->buffer[i] = raw[i];
+	if (length > 0) {
+		memcpy(a->buffer, raw, length * sizeof(void *));
 	}
 	return a;
 }
 
-any_array_t *any_array_create_from_raw_tmp(void **raw, uint32_t length) {
+any_array_t *any_array_create_from_raw_tmp(void **raw, size_t length) {
 	any_array_t *a = (any_array_t *)string_tmp_alloc(sizeof(any_array_t));
 	a->buffer      = (void **)string_tmp_alloc(length * sizeof(void *));
 	a->length      = length;
 	a->capacity    = length;
-	if (raw != NULL) {
-		for (uint32_t i = 0; i < length; ++i) {
-			a->buffer[i] = raw[i];
-		}
+	if (raw != NULL && length > 0) {
+		memcpy(a->buffer, raw, length * sizeof(void *));
 	}
 	return a;
 }
 
-string_array_t *string_array_create(uint32_t length) {
+string_array_t *string_array_create(size_t length) {
 	string_array_t *a = calloc(1, sizeof(string_array_t));
 	if (length > 0) {
 		string_array_resize(a, length);
@@ -700,7 +697,8 @@ uint8_t half_to_u8_fast(uint16_t h) {
 }
 
 buffer_t *buffer_half_to_u8(buffer_t *buffer) {
-	for (int32_t i = 0; i < buffer->length / 2.0; ++i) {
+	size_t count = buffer->length / 2;
+	for (size_t i = 0; i < count; ++i) {
 		buffer->buffer[i] = half_to_u8_fast(buffer_get_u16(buffer, i * 2));
 	}
 	return buffer;

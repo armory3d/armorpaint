@@ -24,8 +24,8 @@ u8 color_get_rb(i32 c);
 u8 color_get_gb(i32 c);
 u8 color_get_bb(i32 c);
 
-gpu_buffer_t   *gpu_create_vertex_buffer(i32 count, gpu_vertex_structure_t *structure);
-gpu_buffer_t   *gpu_create_index_buffer(i32 count);
+gpu_buffer_t   *gpu_create_vertex_buffer(uint32_t count, gpu_vertex_structure_t *structure);
+gpu_buffer_t   *gpu_create_index_buffer(uint32_t count);
 void            gpu_vertex_buffer_unlock(gpu_buffer_t *buffer);
 void            gpu_index_buffer_unlock(gpu_buffer_t *buffer);
 void            gpu_pipeline_compile(gpu_pipeline_t *pipeline);
@@ -37,7 +37,7 @@ void            gpu_set_mat4(i32 location, mat4_t value);
 void            gpu_set_float3(i32 location, f32 value1, f32 value2, f32 value3);
 void            gpu_draw(void);
 void            gpu_vertex_structure_add(gpu_vertex_structure_t *structure, const char *name, gpu_vertex_data_t data);
-void            buffer_set_f32(buffer_t *b, u32 p, f32 n);
+void            buffer_set_f32(buffer_t *b, size_t p, f32 n);
 
 i32             line_draw_color    = 0xffff0000;
 f32             line_draw_strength = 0.002;
