@@ -1,6 +1,9 @@
 #include "engine.h"
 #include <limits.h>
 #include <stdlib.h>
+#if defined(__SSE2__) || defined(_M_X64)
+#include <emmintrin.h>
+#endif
 
 i32 _object_uid_counter = 0;
 
@@ -301,6 +304,9 @@ void transform_compute_radius(transform_t *raw) {
 void transform_compute_dim(transform_t *raw) {
 	if (!raw->has_dim && string_equals(raw->object->ext_type, "mesh_object_t")) {
 		mesh_object_t *mo = (mesh_object_t *)raw->object->ext;
+		free(mo->data->_->chunk_bounds);
+		mo->data->_->chunk_bounds = NULL;
+		mo->data->_->chunk_count  = 0;
 		vec4_t         aabb_min;
 		vec4_t         aabb_max;
 		mesh_data_calculate_aabb_min_max(mo->data, &aabb_min, &aabb_max);
@@ -885,6 +891,46 @@ i32 mesh_data_get_vertex_size(char *vertex_data) {
 	return 2; // short2norm
 }
 
+#define MESH_BUILD_MAX_THREADS 8
+
+typedef struct {
+	const int16_t *p;
+	const int16_t *n;
+	const int16_t *t;
+	int16_t       *dst;
+	size_t         start;
+	size_t         end;
+} mesh_v3_job_t;
+
+static void mesh_v3_worker(void *param) {
+	mesh_v3_job_t *j = param;
+	const int16_t *p = j->p;
+	const int16_t *n = j->n;
+	const int16_t *t = j->t;
+	int16_t       *d = j->dst;
+	for (size_t i = j->start; i < j->end; ++i) {
+		uint64_t v0;
+		uint32_t v1, v2;
+		memcpy(&v0, p + i * 4, 8);
+		memcpy(&v1, n + i * 2, 4);
+		memcpy(&v2, t + i * 2, 4);
+		uint64_t v12 = (uint64_t)v1 | ((uint64_t)v2 << 32);
+		memcpy(d + i * 8, &v0, 8);
+		memcpy(d + i * 8 + 4, &v12, 8);
+	}
+}
+
+typedef struct {
+	uint32_t       *dst;
+	const uint32_t *src;
+	size_t          bytes;
+} mesh_copy_job_t;
+
+static void mesh_copy_worker(void *param) {
+	mesh_copy_job_t *j = param;
+	memcpy(j->dst, j->src, j->bytes);
+}
+
 void mesh_data_build_vertices(gpu_buffer_t *vertex_buffer, any_array_t *vertex_arrays) {
 	vertex_array_t *va0       = (vertex_array_t *)vertex_arrays->buffer[0];
 	int16_t        *vertices  = gpu_vertex_buffer_lock(vertex_buffer);
@@ -900,13 +946,41 @@ void mesh_data_build_vertices(gpu_buffer_t *vertex_buffer, any_array_t *vertex_a
 		srcs[va]          = v->values->buffer;
 	}
 
-	i32 di = 0;
-	for (i32 i = 0; i < num_verts; ++i) {
-		for (i32 va = 0; va < count; ++va) {
-			i32            l = sizes[va];
-			const int16_t *s = srcs[va] + i * l;
-			for (i32 o = 0; o < l; ++o) {
-				vertices[di++] = s[o];
+	if (count == 3 && sizes[0] == 4 && sizes[1] == 2 && sizes[2] == 2) {
+		int threads = num_verts >= 262144 ? iron_hardware_threads() : 1;
+		if (threads > MESH_BUILD_MAX_THREADS) {
+			threads = MESH_BUILD_MAX_THREADS;
+		}
+		if (threads > 1) {
+			mesh_v3_job_t jobs[MESH_BUILD_MAX_THREADS];
+			iron_thread_t workers[MESH_BUILD_MAX_THREADS];
+			for (int ti = 0; ti < threads; ++ti) {
+				size_t s = (size_t)num_verts * ti / threads;
+				size_t e = (size_t)num_verts * (ti + 1) / threads;
+				jobs[ti] = (mesh_v3_job_t){srcs[0], srcs[1], srcs[2], vertices, s, e};
+				if (ti > 0) {
+					iron_thread_init(&workers[ti], mesh_v3_worker, &jobs[ti]);
+				}
+			}
+			mesh_v3_worker(&jobs[0]);
+			for (int ti = 1; ti < threads; ++ti) {
+				iron_thread_wait_and_destroy(&workers[ti]);
+			}
+		}
+		else {
+			mesh_v3_job_t job = {srcs[0], srcs[1], srcs[2], vertices, 0, (size_t)num_verts};
+			mesh_v3_worker(&job);
+		}
+	}
+	else {
+		size_t di = 0;
+		for (i32 i = 0; i < num_verts; ++i) {
+			for (i32 va = 0; va < count; ++va) {
+				i32            l = sizes[va];
+				const int16_t *s = srcs[va] + (size_t)i * l;
+				for (i32 o = 0; o < l; ++o) {
+					vertices[di++] = s[o];
+				}
 			}
 		}
 	}
@@ -915,8 +989,31 @@ void mesh_data_build_vertices(gpu_buffer_t *vertex_buffer, any_array_t *vertex_a
 }
 
 void mesh_data_build_indices(gpu_buffer_t *index_buffer, u32_array_t *index_array) {
-	uint32_t *ia = gpu_index_buffer_lock(index_buffer);
-	memcpy(ia, index_array->buffer, index_buffer->count * 4);
+	uint32_t *ia      = gpu_index_buffer_lock(index_buffer);
+	size_t    cnt     = index_buffer->count;
+	int       threads = cnt >= 524288 ? iron_hardware_threads() : 1;
+	if (threads > MESH_BUILD_MAX_THREADS) {
+		threads = MESH_BUILD_MAX_THREADS;
+	}
+	if (threads > 1) {
+		mesh_copy_job_t jobs[MESH_BUILD_MAX_THREADS];
+		iron_thread_t   workers[MESH_BUILD_MAX_THREADS];
+		for (int ti = 0; ti < threads; ++ti) {
+			size_t s = cnt * ti / threads;
+			size_t e = cnt * (ti + 1) / threads;
+			jobs[ti] = (mesh_copy_job_t){ia + s, index_array->buffer + s, (e - s) * 4};
+			if (ti > 0) {
+				iron_thread_init(&workers[ti], mesh_copy_worker, &jobs[ti]);
+			}
+		}
+		mesh_copy_worker(&jobs[0]);
+		for (int ti = 1; ti < threads; ++ti) {
+			iron_thread_wait_and_destroy(&workers[ti]);
+		}
+	}
+	else {
+		memcpy(ia, index_array->buffer, cnt * 4);
+	}
 	gpu_index_buffer_unlock(index_buffer);
 }
 
@@ -941,34 +1038,56 @@ void mesh_data_build(mesh_data_t *raw) {
 
 void mesh_data_calculate_aabb_min_max(mesh_data_t *raw, vec4_t *out_min, vec4_t *out_max) {
 	// Bounds relative to origin
-	vec4_t          aabb_min  = (vec4_t){-0.01, -0.01, -0.01, 0.0};
-	vec4_t          aabb_max  = (vec4_t){0.01, 0.01, 0.01, 0.0};
-	i32             i         = 0;
 	vertex_array_t *positions = mesh_data_get_vertex_array(raw, "pos");
-	while (i < positions->values->length) {
-		if (positions->values->buffer[i] > aabb_max.x) {
-			aabb_max.x = positions->values->buffer[i];
+	const i16      *buf       = positions->values->buffer;
+	i32             len       = positions->values->length;
+	i16             min_x = 0, min_y = 0, min_z = 0;
+	i16             max_x = 0, max_y = 0, max_z = 0;
+	i32             i = 0;
+#if defined(__SSE2__) || defined(_M_X64)
+	__m128i vmin = _mm_setzero_si128();
+	__m128i vmax = _mm_setzero_si128();
+	for (; i + 8 <= len; i += 8) {
+		__m128i v = _mm_loadu_si128((const __m128i *)(buf + i));
+		vmin      = _mm_min_epi16(vmin, v);
+		vmax      = _mm_max_epi16(vmax, v);
+	}
+	i16 lo[8], hi[8];
+	_mm_storeu_si128((__m128i *)lo, vmin);
+	_mm_storeu_si128((__m128i *)hi, vmax);
+	min_x = lo[0] < lo[4] ? lo[0] : lo[4];
+	min_y = lo[1] < lo[5] ? lo[1] : lo[5];
+	min_z = lo[2] < lo[6] ? lo[2] : lo[6];
+	max_x = hi[0] > hi[4] ? hi[0] : hi[4];
+	max_y = hi[1] > hi[5] ? hi[1] : hi[5];
+	max_z = hi[2] > hi[6] ? hi[2] : hi[6];
+#endif
+	for (; i < len; i += 4) {
+		i16 x = buf[i];
+		i16 y = buf[i + 1];
+		i16 z = buf[i + 2];
+		if (x < min_x) {
+			min_x = x;
 		}
-		if (positions->values->buffer[i + 1] > aabb_max.y) {
-			aabb_max.y = positions->values->buffer[i + 1];
+		if (y < min_y) {
+			min_y = y;
 		}
-		if (positions->values->buffer[i + 2] > aabb_max.z) {
-			aabb_max.z = positions->values->buffer[i + 2];
+		if (z < min_z) {
+			min_z = z;
 		}
-		if (positions->values->buffer[i] < aabb_min.x) {
-			aabb_min.x = positions->values->buffer[i];
+		if (x > max_x) {
+			max_x = x;
 		}
-		if (positions->values->buffer[i + 1] < aabb_min.y) {
-			aabb_min.y = positions->values->buffer[i + 1];
+		if (y > max_y) {
+			max_y = y;
 		}
-		if (positions->values->buffer[i + 2] < aabb_min.z) {
-			aabb_min.z = positions->values->buffer[i + 2];
+		if (z > max_z) {
+			max_z = z;
 		}
-		i += 4;
 	}
 	f32 f    = raw->scale_pos / 32767.0f;
-	*out_min = (vec4_t){aabb_min.x * f, aabb_min.y * f, aabb_min.z * f, 0.0};
-	*out_max = (vec4_t){aabb_max.x * f, aabb_max.y * f, aabb_max.z * f, 0.0};
+	*out_min = (vec4_t){(min_x < 0 ? (f32)min_x : -0.01f) * f, (min_y < 0 ? (f32)min_y : -0.01f) * f, (min_z < 0 ? (f32)min_z : -0.01f) * f, 0.0};
+	*out_max = (vec4_t){(max_x > 0 ? (f32)max_x : 0.01f) * f, (max_y > 0 ? (f32)max_y : 0.01f) * f, (max_z > 0 ? (f32)max_z : 0.01f) * f, 0.0};
 }
 
 vec4_t mesh_data_calculate_aabb(mesh_data_t *raw) {
@@ -978,9 +1097,98 @@ vec4_t mesh_data_calculate_aabb(mesh_data_t *raw) {
 	return (vec4_t){aabb_max.x - aabb_min.x, aabb_max.y - aabb_min.y, aabb_max.z - aabb_min.z, 0.0};
 }
 
+typedef struct {
+	const i16 *pos;
+	const u32 *ind;
+	i32        ind_len;
+	i16       *bounds;
+	i32        c_start;
+	i32        c_end;
+} mesh_chunk_job_t;
+
+static void mesh_chunk_worker(void *param) {
+	mesh_chunk_job_t *j = param;
+	const i16        *p = j->pos;
+	const u32        *ind = j->ind;
+	for (i32 c = j->c_start; c < j->c_end; ++c) {
+		i32 s   = c * MESH_CHUNK_INDICES;
+		i32 e   = s + MESH_CHUNK_INDICES;
+		if (e > j->ind_len) {
+			e = j->ind_len;
+		}
+		i16 min_x = 32767, min_y = 32767, min_z = 32767;
+		i16 max_x = -32768, max_y = -32768, max_z = -32768;
+		for (i32 k = s; k < e; ++k) {
+			const i16 *v = p + (size_t)ind[k] * 4;
+			i16        x = v[0], y = v[1], z = v[2];
+			if (x < min_x) min_x = x;
+			if (y < min_y) min_y = y;
+			if (z < min_z) min_z = z;
+			if (x > max_x) max_x = x;
+			if (y > max_y) max_y = y;
+			if (z > max_z) max_z = z;
+		}
+		i16 *b = j->bounds + (size_t)c * 6;
+		b[0]   = min_x;
+		b[1]   = min_y;
+		b[2]   = min_z;
+		b[3]   = max_x;
+		b[4]   = max_y;
+		b[5]   = max_z;
+	}
+}
+
+void mesh_data_ensure_chunks(mesh_data_t *raw) {
+	if (raw->_->chunk_bounds != NULL || raw->index_array == NULL || raw->index_array->length < MESH_CHUNK_INDICES * 2) {
+		return;
+	}
+	vertex_array_t *positions = mesh_data_get_vertex_array(raw, "pos");
+	if (positions == NULL || positions->values == NULL) {
+		return;
+	}
+	i32  ind_len    = raw->index_array->length;
+	i32  num_chunks = (ind_len + MESH_CHUNK_INDICES - 1) / MESH_CHUNK_INDICES;
+	i16 *bounds     = malloc((size_t)num_chunks * 6 * sizeof(i16));
+	if (bounds == NULL) {
+		return;
+	}
+	int threads = num_chunks >= 8 ? iron_hardware_threads() : 1;
+	if (threads > MESH_BUILD_MAX_THREADS) {
+		threads = MESH_BUILD_MAX_THREADS;
+	}
+	if (threads > num_chunks) {
+		threads = num_chunks;
+	}
+	if (threads > 1) {
+		mesh_chunk_job_t jobs[MESH_BUILD_MAX_THREADS];
+		iron_thread_t    workers[MESH_BUILD_MAX_THREADS];
+		for (int ti = 0; ti < threads; ++ti) {
+			i32 cs   = num_chunks * ti / threads;
+			i32 ce   = num_chunks * (ti + 1) / threads;
+			jobs[ti] = (mesh_chunk_job_t){positions->values->buffer, raw->index_array->buffer, ind_len, bounds, cs, ce};
+			if (ti > 0) {
+				iron_thread_init(&workers[ti], mesh_chunk_worker, &jobs[ti]);
+			}
+		}
+		mesh_chunk_worker(&jobs[0]);
+		for (int ti = 1; ti < threads; ++ti) {
+			iron_thread_wait_and_destroy(&workers[ti]);
+		}
+	}
+	else {
+		mesh_chunk_job_t job = {positions->values->buffer, raw->index_array->buffer, ind_len, bounds, 0, num_chunks};
+		mesh_chunk_worker(&job);
+	}
+	raw->_->chunk_bounds = bounds;
+	raw->_->chunk_count  = num_chunks;
+}
+
 void mesh_data_delete(mesh_data_t *raw) {
 	gpu_delete_buffer(raw->_->vertex_buffer);
 	gpu_delete_buffer(raw->_->index_buffer);
+	free(raw->_->chunk_bounds);
+	raw->_->chunk_bounds = NULL;
+	raw->_->chunk_count  = 0;
 	if (raw->_->owns_arrays) {
 		// Skip armpack meshes pointing to a decoded blob
 		for (i32 i = 0; i < raw->vertex_arrays->length; ++i) {

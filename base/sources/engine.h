@@ -91,6 +91,8 @@ typedef struct mesh_data_runtime {
 	i32                    skin_pending_frame; // Frame to pose at once back in view
 	bool                   skin_pending;
 	bool                   owns_arrays;
+	i16                   *chunk_bounds; // 6 i16 per MESH_CHUNK_INDICES: min(x,y,z), max(x,y,z)
+	i32                    chunk_count;
 } mesh_data_runtime_t;
 
 typedef struct mesh_data {
@@ -449,8 +451,10 @@ void                   mesh_data_build_vertices(gpu_buffer_t *vertex_buffer, any
 void                   mesh_data_build_indices(gpu_buffer_t *index_buffer, u32_array_t *index_array);
 vertex_array_t        *mesh_data_get_vertex_array(mesh_data_t *raw, char *name);
 void                   mesh_data_build(mesh_data_t *raw);
+#define MESH_CHUNK_INDICES (4096 * 3)
 vec4_t                 mesh_data_calculate_aabb(mesh_data_t *raw);
 void                   mesh_data_calculate_aabb_min_max(mesh_data_t *raw, vec4_t *out_min, vec4_t *out_max);
+void                   mesh_data_ensure_chunks(mesh_data_t *raw);
 void                   mesh_data_delete(mesh_data_t *raw);
 
 // ███╗   ███╗███████╗███████╗██╗  ██╗     ██████╗ ██████╗      ██╗███████╗ ██████╗████████╗
