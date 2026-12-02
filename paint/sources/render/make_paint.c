@@ -328,11 +328,11 @@ node_shader_context_t *make_paint_run_context(material_t *data, char *context_id
 			}
 		}
 
+		make_brush_run(kong);
+
 		if (depth_reject && !particle) {
 			node_shader_write_frag(kong, "if (sp.z > sample_lod(gbufferD, sampler_linear, sp.xy, 0.0).r - 0.00008) { discard; }");
 		}
-
-		make_brush_run(kong);
 	}
 	else { // Fill, Bake
 		node_shader_write_frag(kong, "float dist = 0.0;");

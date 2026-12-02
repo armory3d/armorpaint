@@ -168,6 +168,107 @@ static void render_path_paint_draw_object(mesh_object_t *o) {
 	render_path_paint_mirror_end(o, scale);
 }
 
+static bool render_path_paint_aabb_in_brush(mat4_t world, f32 x0, f32 y0, f32 z0, f32 x1, f32 y1, f32 z1, f32 bx0, f32 by0, f32 bx1, f32 by1, f32 r) {
+	f32 cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f, cz = (z0 + z1) * 0.5f;
+	f32 hx = (x1 - x0) * 0.5f, hy = (y1 - y0) * 0.5f, hz = (z1 - z0) * 0.5f;
+	f32 wcx = world.m[0] * cx + world.m[4] * cy + world.m[8] * cz + world.m[12];
+	f32 wcy = world.m[1] * cx + world.m[5] * cy + world.m[9] * cz + world.m[13];
+	f32 wcz = world.m[2] * cx + world.m[6] * cy + world.m[10] * cz + world.m[14];
+	f32 whx = fabsf(world.m[0]) * hx + fabsf(world.m[4]) * hy + fabsf(world.m[8]) * hz + r;
+	f32 why = fabsf(world.m[1]) * hx + fabsf(world.m[5]) * hy + fabsf(world.m[9]) * hz + r;
+	f32 whz = fabsf(world.m[2]) * hx + fabsf(world.m[6]) * hy + fabsf(world.m[10]) * hz + r;
+	f32 ex[2] = {wcx - whx, wcx + whx};
+	f32 ey[2] = {wcy - why, wcy + why};
+	f32 ez[2] = {wcz - whz, wcz + whz};
+	f32 sx0 = 1e30f, sy0 = 1e30f, sx1 = -1e30f, sy1 = -1e30f;
+	mat4_t vp = scene_camera->vp;
+	for (i32 i = 0; i < 8; ++i) {
+		f32 x = ex[i & 1], y = ey[(i >> 1) & 1], z = ez[(i >> 2) & 1];
+		f32 cw = vp.m[3] * x + vp.m[7] * y + vp.m[11] * z + vp.m[15];
+		if (cw <= 0.001f) {
+			return true;
+		}
+		f32 inv_w = 0.5f / cw;
+		f32 sx    = (vp.m[0] * x + vp.m[4] * y + vp.m[8] * z + vp.m[12]) * inv_w + 0.5f;
+		f32 sy    = -(vp.m[1] * x + vp.m[5] * y + vp.m[9] * z + vp.m[13]) * inv_w + 0.5f;
+		if (sx < sx0) sx0 = sx;
+		if (sy < sy0) sy0 = sy;
+		if (sx > sx1) sx1 = sx;
+		if (sy > sy1) sy1 = sy;
+	}
+	return sx1 >= bx0 && sx0 <= bx1 && sy1 >= by0 && sy0 <= by1;
+}
+
+static void render_path_paint_draw_object_culled(mesh_object_t *o) {
+	mesh_data_t *data = o->data;
+	if (data->_->skin_blob != NULL || data->index_array == NULL || data->index_array->length < MESH_CHUNK_INDICES * 2) {
+		render_path_paint_draw_object(o);
+		return;
+	}
+	mesh_data_ensure_chunks(data);
+	i32 num_chunks = data->_->chunk_count;
+	if (num_chunks <= 0 || data->_->chunk_bounds == NULL) {
+		render_path_paint_draw_object(o);
+		return;
+	}
+
+	transform_t *t = o->base->transform;
+	transform_update(t);
+	f32 bx0 = fminf(g_context->paint_vec.x, g_context->last_paint_vec_x);
+	f32 bx1 = fmaxf(g_context->paint_vec.x, g_context->last_paint_vec_x);
+	f32 by0 = fminf(g_context->paint_vec.y, g_context->last_paint_vec_y);
+	f32 by1 = fmaxf(g_context->paint_vec.y, g_context->last_paint_vec_y);
+	f32 r   = uniforms_ext_f32_link(NULL, NULL, "_brush_radius") * 1.05f + 0.001f;
+	f32 f   = data->scale_pos / 32767.0f;
+
+	static int *starts = NULL;
+	static int *counts = NULL;
+	static i32  cap    = 0;
+	if (num_chunks > cap) {
+		starts = realloc(starts, (size_t)num_chunks * sizeof(int));
+		counts = realloc(counts, (size_t)num_chunks * sizeof(int));
+		cap    = num_chunks;
+	}
+
+	i32        ind_len     = data->index_array->length;
+	const i16 *bounds      = data->_->chunk_bounds;
+	i32        range_count = 0;
+	for (i32 c = 0; c < num_chunks; ++c) {
+		const i16 *b = bounds + (size_t)c * 6;
+		if (render_path_paint_aabb_in_brush(t->world, b[0] * f, b[1] * f, b[2] * f, b[3] * f, b[4] * f, b[5] * f, bx0, by0, bx1, by1, r)) {
+			i32 s   = c * MESH_CHUNK_INDICES;
+			i32 len = ind_len - s;
+			if (len > MESH_CHUNK_INDICES) {
+				len = MESH_CHUNK_INDICES;
+			}
+			if (range_count > 0 && starts[range_count - 1] + counts[range_count - 1] == s) {
+				counts[range_count - 1] += len;
+			}
+			else {
+				starts[range_count] = s;
+				counts[range_count] = len;
+				range_count++;
+			}
+		}
+	}
+
+	if (range_count == 0) {
+		return;
+	}
+
+	uniforms_pos_unpack = data->scale_pos;
+	uniforms_tex_unpack = data->scale_tex;
+	if (make_material_paint_scon->_->pipe != _mesh_object_last_pipeline) {
+		gpu_set_pipeline(make_material_paint_scon->_->pipe);
+		_mesh_object_last_pipeline = make_material_paint_scon->_->pipe;
+	}
+	uniforms_set_context_consts(make_material_paint_scon, _render_path_bind_params);
+	uniforms_set_obj_consts(make_material_paint_scon, o->base);
+	gpu_set_vertex_buffer(data->_->vertex_buffer);
+	gpu_set_index_buffer(data->_->index_buffer);
+	gpu_draw_indexed(starts, counts, range_count);
+}
+
 // Texture space, the whole mesh is drawn wherever the camera looks
 void render_path_paint_draw_target() {
 	mesh_object_t *o = render_path_paint_target();
@@ -181,6 +282,14 @@ void render_path_paint_draw_target() {
 					render_path_paint_draw_object(p);
 				}
 			}
+		}
+		else if (!render_path_paint_mirrored() && !g_context->paint2d && !g_context->xray && !context_is_brush_camera_align() && !context_is_pixel_snap() &&
+		         !g_context->material_preview && !gpu_vertex_textures && !util_mesh_udim_active() && g_context->layer->fill_material == NULL &&
+		         !slot_layer_is_path(g_context->layer) &&
+		         (g_context->tool == TOOL_TYPE_BRUSH || g_context->tool == TOOL_TYPE_ERASER || g_context->tool == TOOL_TYPE_CLONE ||
+		          g_context->tool == TOOL_TYPE_BLUR) &&
+		         g_context->last_paint_vec_x >= 0.0f && g_context->last_paint_vec_y >= 0.0f) {
+			render_path_paint_draw_object_culled(o);
 		}
 		else {
 			render_path_paint_draw_object(o);
@@ -1009,7 +1118,7 @@ void render_path_paint_begin() {
 		return;
 	}
 
-	if (!render_path_paint_dilated) {
+	if (!render_path_paint_dilated && g_context->pdirty <= 0) {
 		render_path_paint_dilate(false, true);
 		render_path_paint_dilated = true;
 	}

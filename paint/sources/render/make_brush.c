@@ -23,7 +23,7 @@ void make_brush_run(node_shader_t *kong) {
 	node_shader_write_frag(kong, "winp.xyz = winp.xyz / winp.w;");
 	kong->frag_wposition = true;
 
-	if (g_config->brush_angle_reject || g_context->xray) {
+	if (g_context->xray) {
 		node_shader_add_function(kong, str_octahedron_wrap);
 		node_shader_add_texture(kong, "gbuffer0", NULL);
 		node_shader_write_frag(kong, "float2 g0 = sample_lod(gbuffer0, sampler_linear, constants.inp.xy, 0.0).rg;");
@@ -33,13 +33,6 @@ void make_brush_run(node_shader_t *kong) {
 		node_shader_write_frag(kong, "if (wn.z >= 0.0) { wn.x = g0.x; wn.y = g0.y; } else { float2 f2 = octahedron_wrap(g0.xy); wn.x = f2.x; wn.y = f2.y; }");
 		node_shader_write_frag(kong, "wn = normalize(wn);");
 		node_shader_write_frag(kong, "float plane_dist = dot(wn, winp.xyz - input.wposition);");
-
-		if (g_config->brush_angle_reject && !g_context->xray && !g_project->_->translucency) {
-			node_shader_write_frag(kong, "if (plane_dist < -0.03) { discard; }");
-			kong->frag_n = true;
-			f32 angle    = g_context->brush_angle_reject_dot;
-			node_shader_write_frag(kong, string_tmp("if (dot(wn, n) < %s) { discard; }", f32_to_string(angle)));
-		}
 	}
 
 	node_shader_write_frag(kong, "float depthlast = sample_lod(gbufferD, sampler_linear, constants.inplast.xy, 0.0).r;");
@@ -112,6 +105,21 @@ void make_brush_run(node_shader_t *kong) {
 		node_shader_write_frag(kong, "dist = length(pa - ba * h);");
 		node_shader_write_frag(kong, "}");
 		node_shader_write_frag(kong, "if (dist > constants.brush_radius) { discard; }");
+	}
+
+	if (g_config->brush_angle_reject && !g_context->xray && !g_project->_->translucency) {
+		node_shader_add_function(kong, str_octahedron_wrap);
+		node_shader_add_texture(kong, "gbuffer0", NULL);
+		node_shader_write_frag(kong, "float2 g0 = sample_lod(gbuffer0, sampler_linear, constants.inp.xy, 0.0).rg;");
+		node_shader_write_frag(kong, "float3 wn;");
+		node_shader_write_frag(kong, "wn.z = 1.0 - abs(g0.x) - abs(g0.y);");
+		node_shader_write_frag(kong, "if (wn.z >= 0.0) { wn.x = g0.x; wn.y = g0.y; } else { float2 f2 = octahedron_wrap(g0.xy); wn.x = f2.x; wn.y = f2.y; }");
+		node_shader_write_frag(kong, "wn = normalize(wn);");
+		node_shader_write_frag(kong, "float plane_dist = dot(wn, winp.xyz - input.wposition);");
+		node_shader_write_frag(kong, "if (plane_dist < -0.03) { discard; }");
+		kong->frag_n = true;
+		f32 angle    = g_context->brush_angle_reject_dot;
+		node_shader_write_frag(kong, string_tmp("if (dot(wn, n) < %s) { discard; }", f32_to_string(angle)));
 	}
 
 	if (decal && !fill_layer) {

@@ -360,6 +360,11 @@ node_shader_context_t *make_mesh_run(material_t *data, i32 layer_pass) {
 				node_shader_write_frag(kong, string_tmp("texpaint_opac *= float(%s);", f32_to_string(opac)));
 			}
 
+			bool skip_zero_opac = l != g_project->_->layers->buffer[0];
+			if (skip_zero_opac) {
+				node_shader_write_frag(kong, "if (texpaint_opac > 0.0) {");
+			}
+
 			if (transluc) {
 				node_shader_write_frag(kong, l == g_project->_->layers->buffer[0] ? "transluc_opac = texpaint_opac;"
 				                                                                  : "transluc_opac += texpaint_opac * (1.0 - transluc_opac);");
@@ -446,6 +451,10 @@ node_shader_context_t *make_mesh_run(material_t *data, i32 layer_pass) {
 						                 i32_to_string(l->id), tex_coord, tex_coord));
 					node_shader_write_frag(kong, "}");
 				}
+			}
+
+			if (skip_zero_opac) {
+				node_shader_write_frag(kong, "}");
 			}
 
 			if (slot_layer_get_object_mask(l) > 0) {
