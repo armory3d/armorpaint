@@ -378,7 +378,7 @@ static void trs_to_mat(double m[12], const double t[3], const double q[4], const
 // ---- Inflate & Shared Property Dispatch ----
 
 static void *fbx_inflate(const uint8_t *in, size_t in_len, size_t out_len, const uint8_t *buf_end) {
-	if (in_len < 2 || (in[0] & 0x0f) != 8 || out_len > (size_t)1024 * 1024 * 1024)
+	if (in_len < 2 || (in[0] & 0x0f) != 8 || out_len > (size_t)16 * 1024 * 1024 * 1024)
 		return NULL;
 	size_t hdr = (in[1] & 0x20) ? 6 : 2;
 	if (hdr > in_len)
@@ -398,7 +398,7 @@ static void *fbx_inflate(const uint8_t *in, size_t in_len, size_t out_len, const
 		free(tmp);
 		return NULL;
 	}
-	int n = iron_zip_inflate(out, (int)out_len, src, (int)sl);
+	int64_t n = iron_zip_inflate(out, out_len, src, sl);
 	free(tmp);
 	if (n < 0 || (size_t)n != out_len) {
 		free(out);

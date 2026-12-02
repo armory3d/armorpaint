@@ -1,7 +1,28 @@
 
 #include "../global.h"
 
-static i32 import_arm_progress_unpacked = 0;
+static u64 import_arm_progress_unpacked = 0;
+
+static buffer_t *import_arm_open_blob(char *path, bool *mapped) {
+	*mapped = false;
+	if (data_cached_blobs == NULL || any_map_get(data_cached_blobs, path) == NULL) {
+		buffer_t *b = iron_file_map(data_resolve_path(path));
+		if (b != NULL) {
+			*mapped = true;
+			return b;
+		}
+	}
+	return data_get_blob(path);
+}
+
+static void import_arm_close_blob(char *path, buffer_t *b, bool mapped) {
+	if (mapped) {
+		iron_file_unmap(b);
+	}
+	else {
+		data_delete_blob(path);
+	}
+}
 
 void import_arm_run_project_on_next_frame(void *_) {
 	// Once envmap is imported
@@ -1018,10 +1039,14 @@ static void import_arm_run_mesh_append_from_project(project_t *project, char *pa
 }
 
 void import_arm_run_mesh_append(char *path) {
-	buffer_t  *b       = data_get_blob(path);
+	bool      mapped;
+	buffer_t *b = import_arm_open_blob(path, &mapped);
+	if (b == NULL) {
+		return;
+	}
 	project_t *project = import_arm_decode_project(b);
+	import_arm_close_blob(path, b, mapped);
 	import_arm_run_mesh_append_from_project(project, path, NULL, NULL);
-	data_delete_blob(path);
 }
 
 void import_arm_run_material_from_project(project_t *project, char *path) {
@@ -1101,7 +1126,8 @@ void import_arm_run_project(char *path) {
 	bool was_trusted             = project_scripts_trusted;
 	import_arm_keep_script_trust = false;
 	ui_header_draw_progress(0.0);
-	buffer_t *b = data_get_blob(path);
+	bool      mapped;
+	buffer_t *b = import_arm_open_blob(path, &mapped);
 	if (b == NULL) {
 		console_error(string("Could not open file %s.", path));
 		return;
@@ -1120,6 +1146,7 @@ void import_arm_run_project(char *path) {
 	else {
 		project = armpack_decode(b);
 	}
+	import_arm_close_blob(path, b, mapped);
 
 	if (project->version != NULL && project->layer_datas == NULL) {
 		// Import as material
@@ -1143,7 +1170,7 @@ void import_arm_run_project(char *path) {
 
 	i32 progress_assets = project->assets->length + (project->sound_assets != NULL ? project->sound_assets->length : 0);
 	i32 progress_loaded = 0;
-	i32 progress_bytes  = 1;
+	u64 progress_bytes  = 1;
 	if (project->packed_assets != NULL) {
 		for (i32 i = 0; i < project->packed_assets->length; ++i) {
 			packed_asset_t *pa = project->packed_assets->buffer[i];
@@ -1633,7 +1660,11 @@ void import_arm_run_project(char *path) {
 }
 
 void import_arm_run_material(char *path) {
-	buffer_t  *b = data_get_blob(path);
+	bool      mapped;
+	buffer_t *b = import_arm_open_blob(path, &mapped);
+	if (b == NULL) {
+		return;
+	}
 	project_t *project;
 	if (import_arm_is_old(b)) {
 		project = import_arm_from_old(b);
@@ -1641,19 +1672,23 @@ void import_arm_run_material(char *path) {
 	else {
 		project = armpack_decode(b);
 	}
+	import_arm_close_blob(path, b, mapped);
 
 	if (project->version == NULL) {
-		data_delete_blob(path);
 		return;
 	}
 	import_arm_run_material_from_project(project, path);
 }
 
 void import_arm_run_brush(char *path) {
-	buffer_t  *b       = data_get_blob(path);
+	bool      mapped;
+	buffer_t *b = import_arm_open_blob(path, &mapped);
+	if (b == NULL) {
+		return;
+	}
 	project_t *project = armpack_decode(b);
+	import_arm_close_blob(path, b, mapped);
 	if (project->version == NULL) {
-		data_delete_blob(path);
 		return;
 	}
 	import_arm_run_brush_from_project(project, path);
@@ -1698,10 +1733,14 @@ void import_arm_run_brush_from_project(project_t *project, char *path) {
 }
 
 void import_arm_run_swatches(char *path, bool replace_existing) {
-	buffer_t  *b       = data_get_blob(path);
+	bool      mapped;
+	buffer_t *b = import_arm_open_blob(path, &mapped);
+	if (b == NULL) {
+		return;
+	}
 	project_t *project = armpack_decode(b);
+	import_arm_close_blob(path, b, mapped);
 	if (project->version == NULL) {
-		data_delete_blob(path);
 		return;
 	}
 	import_arm_run_swatches_from_project(project, path, replace_existing);

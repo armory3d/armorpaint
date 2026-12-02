@@ -103,21 +103,22 @@ void import_obj_parse(buffer_t *b, bool replace_existing) {
 						texa1    = parts->buffer[j]->texa != NULL ? parts->buffer[j]->texa : NULL;
 						inda0    = parts->buffer[i]->inda;
 						inda1    = parts->buffer[j]->inda;
-						i32 voff = math_floor(posa0->length / 4.0);
+						size_t voff0 = posa0->length / 4;
+						size_t voff1 = posa1->length / 4;
 						// Repack merged positions
-						f32_array_t *posa32 = f32_array_create(math_floor(posa0->length / 4.0) * 3 + math_floor(posa1->length / 4.0) * 3);
-						for (i32 k = 0; k < math_floor(posa0->length / 4.0); ++k) {
+						f32_array_t *posa32 = f32_array_create(voff0 * 3 + voff1 * 3);
+						for (size_t k = 0; k < voff0; ++k) {
 							posa32->buffer[k * 3]     = posa0->buffer[k * 4] / 32767.0 * parts->buffer[i]->scale_pos;
 							posa32->buffer[k * 3 + 1] = posa0->buffer[k * 4 + 1] / 32767.0 * parts->buffer[i]->scale_pos;
 							posa32->buffer[k * 3 + 2] = posa0->buffer[k * 4 + 2] / 32767.0 * parts->buffer[i]->scale_pos;
 						}
-						for (i32 k = 0; k < math_floor(posa1->length / 4.0); ++k) {
-							posa32->buffer[voff * 3 + k * 3]     = posa1->buffer[k * 4] / 32767.0 * parts->buffer[j]->scale_pos;
-							posa32->buffer[voff * 3 + k * 3 + 1] = posa1->buffer[k * 4 + 1] / 32767.0 * parts->buffer[j]->scale_pos;
-							posa32->buffer[voff * 3 + k * 3 + 2] = posa1->buffer[k * 4 + 2] / 32767.0 * parts->buffer[j]->scale_pos;
+						for (size_t k = 0; k < voff1; ++k) {
+							posa32->buffer[voff0 * 3 + k * 3]     = posa1->buffer[k * 4] / 32767.0 * parts->buffer[j]->scale_pos;
+							posa32->buffer[voff0 * 3 + k * 3 + 1] = posa1->buffer[k * 4 + 1] / 32767.0 * parts->buffer[j]->scale_pos;
+							posa32->buffer[voff0 * 3 + k * 3 + 2] = posa1->buffer[k * 4 + 2] / 32767.0 * parts->buffer[j]->scale_pos;
 						}
 						f32 scale_pos = 0.0;
-						for (i32 k = 0; k < posa32->length; ++k) {
+						for (size_t k = 0; k < posa32->length; ++k) {
 							f32 f = math_abs(posa32->buffer[k]);
 							if (scale_pos < f) {
 								scale_pos = f;
@@ -125,15 +126,15 @@ void import_obj_parse(buffer_t *b, bool replace_existing) {
 						}
 						f32          inv  = 32767 * (1 / (float)scale_pos);
 						i16_array_t *posa = i16_array_create(posa0->length + posa1->length);
-						for (i32 k = 0; k < math_floor(posa->length / 4.0); ++k) {
+						for (size_t k = 0; k < posa->length / 4; ++k) {
 							posa->buffer[k * 4]     = math_floor(posa32->buffer[k * 3] * inv);
 							posa->buffer[k * 4 + 1] = math_floor(posa32->buffer[k * 3 + 1] * inv);
 							posa->buffer[k * 4 + 2] = math_floor(posa32->buffer[k * 3 + 2] * inv);
 						}
-						for (i32 k = 0; k < math_floor(posa0->length / 4.0); ++k) {
+						for (size_t k = 0; k < voff0; ++k) {
 							posa->buffer[k * 4 + 3] = posa0->buffer[k * 4 + 3];
 						}
-						for (i32 k = 0; k < math_floor(posa1->length / 4.0); ++k) {
+						for (size_t k = 0; k < voff1; ++k) {
 							posa->buffer[posa0->length + k * 4 + 3] = posa1->buffer[k * 4 + 3];
 						}
 						// Merge normals and uvs
@@ -141,27 +142,17 @@ void import_obj_parse(buffer_t *b, bool replace_existing) {
 						i16_array_t *texa = (texa0 != NULL && texa1 != NULL) ? i16_array_create(texa0->length + texa1->length) : NULL;
 						u32_array_t *inda = u32_array_create(inda0->length + inda1->length);
 
-						for (i32 k = 0; k < nora0->length; ++k) {
-							nora->buffer[k] = nora0->buffer[k];
-						}
-						for (i32 k = 0; k < nora1->length; ++k) {
-							nora->buffer[k + nora0->length] = nora1->buffer[k];
-						}
+						memcpy(nora->buffer, nora0->buffer, nora0->length * sizeof(i16));
+						memcpy(nora->buffer + nora0->length, nora1->buffer, nora1->length * sizeof(i16));
 
 						if (texa != NULL) {
-							for (i32 k = 0; k < texa0->length; ++k) {
-								texa->buffer[k] = texa0->buffer[k];
-							}
-							for (i32 k = 0; k < texa1->length; ++k) {
-								texa->buffer[k + texa0->length] = texa1->buffer[k];
-							}
+							memcpy(texa->buffer, texa0->buffer, texa0->length * sizeof(i16));
+							memcpy(texa->buffer + texa0->length, texa1->buffer, texa1->length * sizeof(i16));
 						}
 
-						for (i32 k = 0; k < inda0->length; ++k) {
-							inda->buffer[k] = inda0->buffer[k];
-						}
-						for (i32 k = 0; k < inda1->length; ++k) {
-							inda->buffer[k + inda0->length] = inda1->buffer[k] + voff;
+						memcpy(inda->buffer, inda0->buffer, inda0->length * sizeof(u32));
+						for (size_t k = 0; k < inda1->length; ++k) {
+							inda->buffer[k + inda0->length] = inda1->buffer[k] + (u32)voff0;
 						}
 
 						array_free(posa32);

@@ -904,182 +904,182 @@ typedef struct float_node {
 
 typedef struct node_group_t_array {
 	node_group_t **buffer;
-	int            length;
-	int            capacity;
+	size_t         length;
+	size_t         capacity;
 } node_group_t_array_t;
 
 typedef struct neural_node_model_t_array {
 	neural_node_model_t **buffer;
-	int                   length;
-	int                   capacity;
+	size_t                length;
+	size_t                capacity;
 } neural_node_model_t_array_t;
 
 typedef struct buffer_t_array {
 	buffer_t **buffer;
-	int        length;
-	int        capacity;
+	size_t     length;
+	size_t     capacity;
 } buffer_t_array_t;
 
 typedef struct f32_array_t_array {
 	f32_array_t **buffer;
-	int           length;
-	int           capacity;
+	size_t        length;
+	size_t        capacity;
 } f32_array_t_array_t;
 
 typedef struct slot_material_t_array {
 	slot_material_t **buffer;
-	int               length;
-	int               capacity;
+	size_t            length;
+	size_t            capacity;
 } slot_material_t_array_t;
 
 typedef struct mesh_object_t_array {
 	mesh_object_t **buffer;
-	int             length;
-	int             capacity;
+	size_t          length;
+	size_t          capacity;
 } mesh_object_t_array_t;
 
 typedef struct ui_node_canvas_t_array {
 	ui_node_canvas_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } ui_node_canvas_t_array_t;
 
 typedef struct node_list_t_array {
 	node_list_t **buffer;
-	int           length;
-	int           capacity;
+	size_t        length;
+	size_t        capacity;
 } node_list_t_array_t;
 
 typedef struct slot_brush_t_array {
 	slot_brush_t **buffer;
-	int            length;
-	int            capacity;
+	size_t         length;
+	size_t         capacity;
 } slot_brush_t_array_t;
 
 typedef struct asset_t_array {
 	asset_t **buffer;
-	int       length;
-	int       capacity;
+	size_t    length;
+	size_t    capacity;
 } asset_t_array_t;
 
 typedef struct slot_font_t_array {
 	slot_font_t **buffer;
-	int           length;
-	int           capacity;
+	size_t        length;
+	size_t        capacity;
 } slot_font_t_array_t;
 
 typedef struct slot_sound_t_array {
 	slot_sound_t **buffer;
-	int            length;
-	int            capacity;
+	size_t         length;
+	size_t         capacity;
 } slot_sound_t_array_t;
 
 typedef struct slot_layer_t_array {
 	slot_layer_t **buffer;
-	int            length;
-	int            capacity;
+	size_t         length;
+	size_t         capacity;
 } slot_layer_t_array_t;
 
 typedef struct gpu_texture_t_array {
 	gpu_texture_t **buffer;
-	int             length;
-	int             capacity;
+	size_t          length;
+	size_t          capacity;
 } gpu_texture_t_array_t;
 
 typedef struct ui_node_socket_t_array {
 	ui_node_socket_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } ui_node_socket_t_array_t;
 
 typedef struct logic_node_t_array {
 	logic_node_t **buffer;
-	int            length;
-	int            capacity;
+	size_t         length;
+	size_t         capacity;
 } logic_node_t_array_t;
 
 typedef struct transform_t_array {
 	transform_t **buffer;
-	int           length;
-	int           capacity;
+	size_t        length;
+	size_t        capacity;
 } transform_t_array_t;
 
 typedef struct ui_node_button_t_array {
 	ui_node_button_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } ui_node_button_t_array_t;
 
 typedef struct logic_node_input_t_array {
 	logic_node_input_t **buffer;
-	int                  length;
-	int                  capacity;
+	size_t               length;
+	size_t               capacity;
 } logic_node_input_t_array_t;
 
 typedef struct history_step_t_array {
 	history_step_t **buffer;
-	int              length;
-	int              capacity;
+	size_t           length;
+	size_t           capacity;
 } history_step_t_array_t;
 
 typedef struct object_t_array {
 	object_t **buffer;
-	int        length;
-	int        capacity;
+	size_t     length;
+	size_t     capacity;
 } object_t_array_t;
 
 typedef struct render_target_t_array {
 	render_target_t **buffer;
-	int               length;
-	int               capacity;
+	size_t            length;
+	size_t            capacity;
 } render_target_t_array_t;
 
 typedef struct ui_node_link_t_array {
 	ui_node_link_t **buffer;
-	int              length;
-	int              capacity;
+	size_t           length;
+	size_t           capacity;
 } ui_node_link_t_array_t;
 
 typedef struct mesh_data_t_array {
 	mesh_data_t **buffer;
-	int           length;
-	int           capacity;
+	size_t        length;
+	size_t        capacity;
 } mesh_data_t_array_t;
 
 typedef struct shader_context_t_array {
 	shader_context_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } shader_context_t_array_t;
 
 typedef struct raw_mesh_t_array {
 	raw_mesh_t **buffer;
-	int          length;
-	int          capacity;
+	size_t       length;
+	size_t       capacity;
 } raw_mesh_t_array_t;
 
 typedef struct export_preset_texture_t_array {
 	export_preset_texture_t **buffer;
-	int                       length;
-	int                       capacity;
+	size_t                    length;
+	size_t                    capacity;
 } export_preset_texture_t_array_t;
 
 typedef struct layer_data_t_array {
 	layer_data_t **buffer;
-	int            length;
-	int            capacity;
+	size_t         length;
+	size_t         capacity;
 } layer_data_t_array_t;
 
 typedef struct timeline_layer_keyframe_data_t_array {
 	timeline_layer_keyframe_data_t **buffer;
-	int                              length;
-	int                              capacity;
+	size_t                           length;
+	size_t                           capacity;
 } timeline_layer_keyframe_data_t_array_t;
 
 typedef struct timeline_mesh_keyframe_data_t_array {
 	timeline_mesh_keyframe_data_t **buffer;
-	int                             length;
-	int                             capacity;
+	size_t                          length;
+	size_t                          capacity;
 } timeline_mesh_keyframe_data_t_array_t;
 
 typedef struct material_data2 {
@@ -1096,32 +1096,32 @@ typedef struct material_data2 {
 
 typedef struct material_data2_t_array {
 	material_data2_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } material_data2_t_array_t;
 
 typedef struct ui_node_t_array {
 	ui_node_t **buffer;
-	int         length;
-	int         capacity;
+	size_t      length;
+	size_t      capacity;
 } ui_node_t_array_t;
 
 typedef struct packed_asset_t_array {
 	packed_asset_t **buffer;
-	int              length;
-	int              capacity;
+	size_t           length;
+	size_t           capacity;
 } packed_asset_t_array_t;
 
 typedef struct swatch_color_t_array {
 	swatch_color_t **buffer;
-	int              length;
-	int              capacity;
+	size_t           length;
+	size_t           capacity;
 } swatch_color_t_array_t;
 
 typedef struct stage_t_array {
 	stage_t **buffer;
-	int       length;
-	int       capacity;
+	size_t    length;
+	size_t    capacity;
 } stage_t_array_t;
 
 // Per node ui state of the custom node editors (ui_nodes_editor_state())

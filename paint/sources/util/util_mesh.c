@@ -485,10 +485,10 @@ static void util_mesh_merge_worker(void *param) {
 }
 
 static mesh_data_t *util_mesh_build_merged_data(mesh_object_t_array_t *paint_objects, char *name, object_t *parent) {
-	i32  vlen      = 0;
-	i32  ilen      = 0;
-	bool all_ident = true;
-	f32  max_scale = 0.0f;
+	size_t vlen      = 0;
+	size_t ilen      = 0;
+	bool   all_ident = true;
+	f32    max_scale = 0.0f;
 	for (i32 i = 0; i < paint_objects->length; ++i) {
 		mesh_object_t *o = paint_objects->buffer[i];
 		vlen += o->data->vertex_arrays->buffer[0]->values->length / 4;

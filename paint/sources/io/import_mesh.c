@@ -276,8 +276,8 @@ void import_mesh_make_mesh(raw_mesh_t *mesh) {
 
 	import_mesh_needs_unwrap = mesh->texa == NULL;
 	if (mesh->texa == NULL) {
-		i32 verts  = mesh->posa->length / 4;
-		mesh->texa = i16_array_create(verts * 2);
+		size_t verts = mesh->posa->length / 4;
+		mesh->texa   = i16_array_create(verts * 2);
 	}
 
 	mesh_data_t *raw = import_mesh_raw_mesh(mesh);
@@ -346,8 +346,8 @@ void import_mesh_make_mesh(raw_mesh_t *mesh) {
 
 void import_mesh_add_mesh(raw_mesh_t *mesh) {
 	if (mesh->texa == NULL) {
-		i32 verts  = mesh->posa->length / 4;
-		mesh->texa = i16_array_create(verts * 2);
+		size_t verts = mesh->posa->length / 4;
+		mesh->texa   = i16_array_create(verts * 2);
 	}
 
 	mesh_data_t *raw = import_mesh_raw_mesh(mesh);

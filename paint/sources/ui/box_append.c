@@ -169,11 +169,23 @@ void box_append_show(char *path) {
 		return;
 	}
 
-	box_append_path    = string_copy(path);
-	buffer_t *b        = data_get_blob(path);
-	box_append_project = import_arm_decode_project(b);
-	if (box_append_project == NULL) {
+	box_append_path = string_copy(path);
+	bool      mapped = false;
+	buffer_t *b      = (data_cached_blobs == NULL || any_map_get(data_cached_blobs, path) == NULL) ? iron_file_map(data_resolve_path(path)) : NULL;
+	if (b != NULL) {
+		mapped = true;
+	}
+	else {
+		b = data_get_blob(path);
+	}
+	box_append_project = b != NULL ? import_arm_decode_project(b) : NULL;
+	if (mapped) {
+		iron_file_unmap(b);
+	}
+	else {
 		data_delete_blob(path);
+	}
+	if (box_append_project == NULL) {
 		box_append_path = NULL;
 		return;
 	}

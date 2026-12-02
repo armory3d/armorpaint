@@ -1,5 +1,6 @@
 #include "engine.h"
 #include "iron_array.h"
+#include "iron_file.h"
 #include "iron_obj.h"
 #include <math.h>
 #include <stdarg.h>
@@ -264,6 +265,7 @@ typedef struct {
 	uint8_t    *data;
 	size_t      size, uri_len;
 	const char *uri;
+	buffer_t   *mapped;
 	bool        owned, is_glb;
 } gltf_buf_t;
 
@@ -344,7 +346,10 @@ typedef struct {
 
 static void gltf_free(gltf_t *g) {
 	for (int i = 0; i < g->buffers_count; i++) {
-		if (g->buffers[i].owned) {
+		if (g->buffers[i].mapped != NULL) {
+			iron_file_unmap(g->buffers[i].mapped);
+		}
+		else if (g->buffers[i].owned) {
 			free(g->buffers[i].data);
 		}
 	}
@@ -720,7 +725,7 @@ static uint8_t *gltf_decode_base64(const char *src, size_t src_len, size_t out_s
 	return out;
 }
 
-static uint8_t *gltf_load_file_uri(const char *gltf_path, const char *uri, size_t uri_len, size_t size) {
+static bool gltf_load_file_uri(const char *gltf_path, const char *uri, size_t uri_len, gltf_buf_t *dst) {
 	char  *u = jp_unescape(uri, uri_len);
 	size_t w = 0, ul = strlen(u);
 	for (size_t r = 0; r < ul; r++) {
@@ -743,19 +748,46 @@ static uint8_t *gltf_load_file_uri(const char *gltf_path, const char *uri, size_
 	}
 	memcpy(full + pref, u, w + 1);
 	free(u);
+
+	buffer_t *mapped = iron_file_map(full);
+	if (mapped != NULL) {
+		free(full);
+		if (mapped->length < dst->size) {
+			iron_file_unmap(mapped);
+			return false;
+		}
+		dst->mapped = mapped;
+		dst->data   = mapped->buffer;
+		return true;
+	}
+
 	FILE *f = fopen(full, "rb");
 	free(full);
 	if (f == NULL) {
-		return NULL;
+		return false;
 	}
+	size_t   size = dst->size;
 	uint8_t *data = (uint8_t *)malloc(size ? size : 1);
-	size_t   got  = data ? fread(data, 1, size, f) : 0;
+	size_t   got  = 0;
+	if (data != NULL) {
+		while (got < size) {
+			size_t rem   = size - got;
+			size_t chunk = rem > 0x40000000u ? 0x40000000u : rem;
+			size_t n     = fread(data + got, 1, chunk, f);
+			if (n == 0) {
+				break;
+			}
+			got += n;
+		}
+	}
 	fclose(f);
 	if (got != size) {
 		free(data);
-		return NULL;
+		return false;
 	}
-	return data;
+	dst->data  = data;
+	dst->owned = true;
+	return true;
 }
 
 static uint32_t gltf_u32(const void *p) {
@@ -817,8 +849,7 @@ static bool gltf_parse(gltf_t *g, const char *buf, size_t size, const char *path
 				}
 			}
 			if (!scheme) {
-				b->data  = gltf_load_file_uri(path, b->uri, b->uri_len, b->size);
-				b->owned = (b->data != NULL);
+				gltf_load_file_uri(path, b->uri, b->uri_len, b);
 			}
 		}
 	}
