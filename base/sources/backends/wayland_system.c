@@ -77,7 +77,6 @@ static struct {
 	wl_display_info_t                      displays[MAXIMUM_DISPLAYS];
 	int                                    num_displays;
 	bool                                   configured;
-	bool                                   suspended; // Compositor hides the window
 	bool                                   gpu_ready;
 	int                                    logical_width; // Surface size in compositor coordinates
 	int                                    logical_height;
@@ -230,20 +229,11 @@ static const struct xdg_surface_listener xdg_surface_listener = {xdg_surface_con
 static void toplevel_configure(void *data, struct xdg_toplevel *toplevel, int32_t width, int32_t height, struct wl_array *states) {
 	wl.pending_width  = width;
 	wl.pending_height = height;
-
-	wl.suspended = false;
-	uint32_t *state;
-	wl_array_for_each(state, states) {
-		if (*state == XDG_TOPLEVEL_STATE_SUSPENDED) {
-			wl.suspended = true;
-		}
-	}
 }
 
 static void toplevel_close(void *data, struct xdg_toplevel *toplevel) {
 	if (callbacks.close_callback == NULL || callbacks.close_callback(callbacks.close_data)) {
 		iron_stop();
-		wl.suspended = false;
 	}
 }
 
@@ -1159,7 +1149,7 @@ static void registry_global(void *data, struct wl_registry *registry, uint32_t n
 		wl_seat_add_listener(wl.seat, &seat_listener, NULL);
 	}
 	else if (strcmp(interface, xdg_wm_base_interface.name) == 0) {
-		wl.wm_base = wl_registry_bind(registry, name, &xdg_wm_base_interface, version < 6 ? version : 6); // v6 for suspended state
+		wl.wm_base = wl_registry_bind(registry, name, &xdg_wm_base_interface, 1);
 		xdg_wm_base_add_listener(wl.wm_base, &wm_base_listener, NULL);
 	}
 	else if (strcmp(interface, wl_data_device_manager_interface.name) == 0) {
@@ -1235,20 +1225,18 @@ static void wayland_init(void) {
 // System
 
 bool iron_internal_handle_messages() {
-	do {
-		while (wl_display_prepare_read(wl.display) != 0) {
-			wl_display_dispatch_pending(wl.display);
-		}
-		wl_display_flush(wl.display);
-		struct pollfd pfd = {wl_display_get_fd(wl.display), POLLIN, 0};
-		if (poll(&pfd, 1, wl.suspended ? -1 : 0) > 0) {
-			wl_display_read_events(wl.display);
-		}
-		else {
-			wl_display_cancel_read(wl.display);
-		}
+	while (wl_display_prepare_read(wl.display) != 0) {
 		wl_display_dispatch_pending(wl.display);
-	} while (wl.suspended);
+	}
+	wl_display_flush(wl.display);
+	struct pollfd pfd = {wl_display_get_fd(wl.display), POLLIN, 0};
+	if (poll(&pfd, 1, 0) > 0) {
+		wl_display_read_events(wl.display);
+	}
+	else {
+		wl_display_cancel_read(wl.display);
+	}
+	wl_display_dispatch_pending(wl.display);
 	key_repeat();
 	return true;
 }
