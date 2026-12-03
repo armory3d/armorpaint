@@ -872,6 +872,9 @@ void history_redo() {
 	base_redraw_status();
 }
 
+static i32  history_group_depth  = 0;
+static bool history_group_pushed = false;
+
 void history_reset() {
 	if (history_steps != NULL) {
 		for (i32 i = 0; i < history_steps->length; ++i) {
@@ -893,20 +896,40 @@ void history_reset() {
 	history_redos              = 0;
 	history_undo_i             = 0;
 	history_pending_undo_slots = 0;
+	history_group_depth        = 0;
 }
 
-// Keeps at most undo_steps steps, and at most undo_steps undo layers written by them: the undo layers are a ring of that size,
-// a step whose layers were overwritten would undo to the wrong content. The newest step always stays.
+void history_group_begin() {
+	if (history_group_depth++ == 0) {
+		history_group_pushed = false;
+	}
+}
+
+void history_group_end() {
+	if (history_group_depth > 0) {
+		history_group_depth--;
+	}
+}
+
+// Keeps at most undo_steps groups (a step and the with_prev steps after it), old groups go whole. The steps also keep at most undo_steps
+// undo layers: the undo layers are a ring of that size, a step whose layers were overwritten would undo to the wrong content. Only a group
+// writing more layers than that is cut. The newest step always stays.
 static void history_trim() {
 	while (history_steps->length > 2) {
-		i32 slots = 0;
+		i32 groups = 0;
+		i32 slots  = 0;
 		for (i32 i = 1; i < history_steps->length; ++i) {
+			groups += history_steps->buffer[i]->with_prev ? 0 : 1;
 			slots += history_steps->buffer[i]->undo_slots;
 		}
-		if (history_steps->length - 1 <= g_config->undo_steps && slots <= g_config->undo_steps) {
+		if (groups <= g_config->undo_steps && slots <= g_config->undo_steps) {
 			break;
 		}
+		// The first step is the base that is never undone, an older group is dropped as a whole
 		history_step_free(array_shift(history_steps));
+		while (groups > 1 && history_steps->length > 1 && history_steps->buffer[1]->with_prev) {
+			history_step_free(array_shift(history_steps));
+		}
 	}
 	history_undos = history_steps->length - 1;
 }
@@ -952,6 +975,10 @@ history_step_t *history_push(history_action_t action) {
 	step->layer_object   = g_context->layer->object_mask;
 	step->layer_blending = g_context->layer->blending;
 
+	if (history_group_depth > 0) {
+		step->with_prev      = history_group_pushed;
+		history_group_pushed = true;
+	}
 	step->undo_slots           = history_pending_undo_slots;
 	history_pending_undo_slots = 0;
 
