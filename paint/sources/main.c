@@ -173,6 +173,7 @@
 #include "render/render_pathsphere.c"
 
 #include "ui/box_append.c"
+#include "ui/box_asset_details.c"
 #include "ui/box_export.c"
 #include "ui/box_import_mesh.c"
 #include "ui/box_new_project.c"
@@ -192,6 +193,7 @@
 #include "ui/tab_swatches.c"
 #include "ui/tab_textures.c"
 #include "ui/tab_timeline.c"
+#include "ui/ui_asset_tags.c"
 #include "ui/ui_base.c"
 #include "ui/ui_box.c"
 #include "ui/ui_dock.c"
@@ -206,6 +208,8 @@
 #include "ui/ui_view2d.c"
 
 #include "util/edit_uvmap.c"
+#include "util/util_asset_selection.c"
+#include "util/util_asset_tray.c"
 #include "util/util_brush.c"
 #include "util/util_clone.c"
 #include "util/util_csg.c"
@@ -216,6 +220,7 @@
 #include "util/util_geom.c"
 #include "util/util_layer.c"
 #include "util/util_mesh.c"
+#include "util/util_meta.c"
 #include "util/util_nodes.c"
 #include "util/util_particle.c"
 #include "util/util_path.c"

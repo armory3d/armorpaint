@@ -3037,6 +3037,7 @@ void util_mesh_duplicate() {
 	                         ? (rig_duplicate(rig_index_of_object(g_context->paint_object)), g_context->paint_object)
 	                         : util_mesh_duplicate_object(g_context->paint_object);
 	if (dup != NULL) {
+		meta_object_set(dup, meta_copy_or_null(meta_object(g_context->paint_object)));
 		g_context->paint_object   = dup;
 		ui_header_handle->redraws = 2;
 		ui_dock_redraw(TAB_AREA_SIDEBAR0);

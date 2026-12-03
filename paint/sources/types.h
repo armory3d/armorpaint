@@ -6,6 +6,15 @@
 #include "minic.h"
 #include "minic_tcc.h"
 
+// Saved as the entries of project_t.metas, decoded by field position: keep the order
+typedef struct meta {
+	i32             category;
+	i32             index;
+	string_array_t *tags;
+	i32_array_t    *i32_keys;
+	i32_array_t    *i32_values;
+} meta_t;
+
 typedef struct slot_brush {
 	struct ui_nodes       *nodes;
 	struct ui_node_canvas *canvas;
@@ -14,6 +23,7 @@ typedef struct slot_brush {
 	struct gpu_texture    *image_wave; // Stroke preview, generated at runtime
 	bool                   preview_ready;
 	i32                    id;
+	struct meta           *meta;
 } slot_brush_t;
 
 typedef struct mesh_nodes {
@@ -130,6 +140,7 @@ typedef struct slot_layer {
 	bool                  path_curved;
 	bool                  path_text;
 	struct slot_material *path_material;
+	struct meta          *meta;
 } slot_layer_t;
 
 typedef struct slot_font {
@@ -139,6 +150,7 @@ typedef struct slot_font {
 	struct draw_font   *font;
 	char               *name;
 	char               *file;
+	struct meta        *meta;
 } slot_font_t;
 
 typedef struct slot_sound {
@@ -147,6 +159,7 @@ typedef struct slot_sound {
 	sound_t            *sound;
 	char               *name;
 	char               *file;
+	struct meta        *meta;
 } slot_sound_t;
 
 typedef struct config {
@@ -251,6 +264,7 @@ typedef struct slot_material {
 	bool                   paint_height;
 	bool                   paint_emis;
 	bool                   paint_subs;
+	struct meta           *meta;
 } slot_material_t;
 
 typedef struct tab_draw {
@@ -642,6 +656,12 @@ typedef struct history_step {
 	i32                          merge_length;
 	i32                          undo_slots; // Undo layers written for this step
 	bool                         with_prev;  // Undone and redone together with the previous step
+	struct meta                 *meta;
+	meta_category_t              asset_category;
+	void                        *asset_ref;
+	i32                          asset_index;
+	char                        *asset_expected_name; // Name the item has whenever the step is undone or redone
+	char                        *asset_swap_name;
 } history_step_t;
 
 typedef struct logic_node {
@@ -745,6 +765,7 @@ typedef struct project {
 	struct f32_array_t_array                    *mesh_paths;         // Path and curve tool points
 	struct ui_node_canvas_t_array               *mesh_groups;
 	struct buffer                               *rigs;
+	struct meta_t_array                         *metas;
 	project_runtime_t                           *_;
 } project_t;
 
@@ -753,6 +774,7 @@ typedef struct asset {
 	char          *name;
 	char          *file;
 	gpu_texture_t *image;
+	struct meta   *meta;
 } asset_t;
 
 typedef struct packed_asset {
@@ -1100,6 +1122,12 @@ typedef struct material_data2_t_array {
 	size_t             length;
 	size_t             capacity;
 } material_data2_t_array_t;
+
+typedef struct meta_t_array {
+	meta_t **buffer;
+	int      length;
+	int      capacity;
+} meta_t_array_t;
 
 typedef struct ui_node_t_array {
 	ui_node_t **buffer;
