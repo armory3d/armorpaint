@@ -117,6 +117,18 @@ void box_preferences_interface_tab() {
 		g_context->hscale_was_changed = true;
 	}
 
+	ui_slider_int(&g_config->node_value_decimals, tr("Node Value Decimals"), 0, 3, true, true, UI_ALIGN_RIGHT, true);
+	if (g_config->node_value_decimals < 0) {
+		g_config->node_value_decimals = 0;
+	}
+	if (g_config->node_value_decimals > 3) {
+		g_config->node_value_decimals = 3;
+	}
+	if (ui_item_changed()) {
+		ui_nodes_value_decimals = g_config->node_value_decimals;
+		ui_nodes_hwnd->redraws  = 2;
+	}
+
 	ui_check(&g_config->large_asset_previews, tr("Large Asset Previews"), "");
 	if (ui_item_changed()) {
 		sys_notify_on_next_frame(&util_render_resize_asset_icons, NULL);

@@ -232,6 +232,7 @@ typedef struct config {
 	bool                 pixel_snap;
 	bool                 large_asset_previews;
 	bool                 tooltips;
+	i32                  node_value_decimals;
 } config_t;
 
 typedef struct slot_material {
