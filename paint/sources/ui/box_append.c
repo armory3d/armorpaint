@@ -186,6 +186,7 @@ void box_append_show(char *path) {
 		data_delete_blob(path);
 	}
 	if (box_append_project == NULL) {
+		console_error(b == NULL ? string("Could not open file %s.", path) : string("Unsupported project version in %s.", path));
 		box_append_path = NULL;
 		return;
 	}
