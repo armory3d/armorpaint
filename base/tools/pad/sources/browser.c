@@ -105,7 +105,7 @@ static void browser_load(browser_node_t *node) {
 		if (name[0] == '\0') {
 			continue;
 		}
-		browser_node_t *n = ALLOC_INIT(browser_node_t, {0});
+		browser_node_t *n = calloc(1, sizeof(browser_node_t));
 		n->name           = string_copy(name);
 		n->path           = path_join(node->path, name);
 		n->is_dir         = iron_is_directory(n->path);
@@ -127,7 +127,7 @@ void browser_refresh() {
 }
 
 void browser_open(char *dir) {
-	browser_root                = ALLOC_INIT(browser_node_t, {0});
+	browser_root                = calloc(1, sizeof(browser_node_t));
 	browser_root->name          = string_copy(pad_file_name(dir));
 	browser_root->path          = string_copy(dir);
 	browser_root->is_dir        = true;

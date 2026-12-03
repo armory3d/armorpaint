@@ -6,7 +6,7 @@
 project_t *main() {
 	flags->name       = "ArmorPad";
 	flags->package    = "org.armorpad";
-	flags->idle_sleep = !has_arg("--debug");
+	flags->idle_sleep = true;
 
 	project_t *project = project_create(flags->name);
 	add_project(project, "../../");

@@ -7,33 +7,34 @@
 #include "iron_array.h"
 #include "iron_map.h"
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 void *armpack_decode(buffer_t *b);
 
-void armpack_encode_start(void *encoded);
-int  armpack_encode_end();
-void armpack_encode_map(uint32_t count);
-void armpack_encode_array(uint32_t count);
-void armpack_encode_array_f32(f32_array_t *f32a);
-void armpack_encode_array_i32(i32_array_t *i32a);
-void armpack_encode_array_i16(i16_array_t *i16a);
-void armpack_encode_array_u8(u8_array_t *u8a);
-void armpack_encode_array_string(string_array_t *strings);
-void armpack_encode_string(char *str);
-void armpack_encode_i32(int32_t i);
-void armpack_encode_f32(float f);
-void armpack_encode_bool(bool b);
-void armpack_encode_null();
+void   armpack_encode_start(void *encoded);
+size_t armpack_encode_end();
+void   armpack_encode_map(uint32_t count);
+void   armpack_encode_array(size_t count);
+void   armpack_encode_array_f32(f32_array_t *f32a);
+void   armpack_encode_array_i32(i32_array_t *i32a);
+void   armpack_encode_array_i16(i16_array_t *i16a);
+void   armpack_encode_array_u8(u8_array_t *u8a);
+void   armpack_encode_array_string(string_array_t *strings);
+void   armpack_encode_string(char *str);
+void   armpack_encode_i32(int32_t i);
+void   armpack_encode_f32(float f);
+void   armpack_encode_bool(bool b);
+void   armpack_encode_null();
 
-uint32_t armpack_size_map();
-uint32_t armpack_size_array();
-uint32_t armpack_size_array_f32(f32_array_t *f32a);
-uint32_t armpack_size_array_u8(u8_array_t *u8a);
-uint32_t armpack_size_string(char *str);
-uint32_t armpack_size_i32();
-uint32_t armpack_size_f32();
-uint32_t armpack_size_bool();
+size_t armpack_size_map();
+size_t armpack_size_array();
+size_t armpack_size_array_f32(f32_array_t *f32a);
+size_t armpack_size_array_u8(u8_array_t *u8a);
+size_t armpack_size_string(char *str);
+size_t armpack_size_i32();
+size_t armpack_size_f32();
+size_t armpack_size_bool();
 
 any_map_t *armpack_decode_to_map(buffer_t *b);
 char      *armpack_decode_to_json(buffer_t *b);
@@ -46,6 +47,7 @@ void       armpack_map_set_f32(any_map_t *map, char *key, float value);
 void armpack_write_u8(uint8_t i);
 void armpack_write_i16(int16_t i);
 void armpack_write_u32(uint32_t i);
+void armpack_write_u64(uint64_t i);
 void armpack_write_i32(int32_t i);
 void armpack_write_f32(float i);
 

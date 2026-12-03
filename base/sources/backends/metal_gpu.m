@@ -325,19 +325,23 @@ void gpu_present_internal() {
 
 void gpu_barrier(gpu_texture_t *render_target, gpu_texture_state_t state_after) {}
 
-void gpu_draw_internal() {
-	if (current_ib->count == 0) {
+void gpu_draw_indexed_internal(int start, int count) {
+	if (count <= 0) {
 		return;
 	}
 	id<MTLBuffer> index_buffer = (__bridge id<MTLBuffer>)current_ib->impl.metal_buffer;
 	[command_encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle
-	                            indexCount:current_ib->count
+	                            indexCount:count
 	                             indexType:MTLIndexTypeUInt32
 	                           indexBuffer:index_buffer
-	                     indexBufferOffset:0
+	                     indexBufferOffset:(NSUInteger)start * sizeof(uint32_t)
 	                         instanceCount:1
 	                            baseVertex:current_vb->start
 	                          baseInstance:0];
+}
+
+void gpu_draw_internal() {
+	gpu_draw_indexed_internal(0, current_ib->count);
 }
 
 void gpu_viewport(int x, int y, int width, int height) {

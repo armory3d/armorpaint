@@ -6,16 +6,13 @@ project_t *main() {
 	flags->embed               = has_arg("--embed"); // !has_arg("--debug"); // clang 19
 	flags->with_physics        = true;
 	flags->with_nfd            = true;
-	flags->with_compress       = platform != PLATFORM_ANDROID;
-	flags->with_image_write    = true;
-	flags->with_video_write    = !has_arg("tcc");
 	flags->with_eval           = true;
 	flags->with_plugins        = true;
 	flags->with_kong           = true;
 	flags->with_raytrace       = true;
 	flags->with_bc7            = true;
 	flags->with_audio          = true;
-	flags->idle_sleep          = !has_arg("--debug");
+	flags->idle_sleep          = flags->embed;
 	flags->export_version_info = true;
 	flags->export_data_list    = platform == PLATFORM_ANDROID; // .apk contents
 	bool with_tcc              = false;                        // Compile scripts with libtcc
@@ -23,7 +20,6 @@ project_t *main() {
 
 	if (platform == PLATFORM_WASM) {
 		flags->with_nfd         = false;
-		flags->with_compress    = false;
 		flags->with_plugins     = false;
 		flags->export_data_list = true;
 	}
@@ -58,7 +54,6 @@ project_t *main() {
 	add_assets(project, "assets/readme/readme.txt", "{name}", 0);
 	if (with_tcc) {
 		add_define(project, "WITH_TCC");
-		add_cfiles(project, "../base/sources/libs/minic_tcc.c");
 		if (!fs_exists("build/tinycc/libtcc.c")) {
 			os_popen(string("unzip -qo %s/../base/tools/tcc/src.zip -d %s/build", flags->dirname, flags->dirname));
 			fs_writefile("build/tinycc/config.h", "#define TCC_VERSION \"0.9.28rc\"\n#define CONFIG_TCC_PREDEFS 1\n");

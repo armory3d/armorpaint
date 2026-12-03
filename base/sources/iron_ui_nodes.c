@@ -1,6 +1,5 @@
 #include "iron_ui.h"
 
-#include "iron_alloc.h"
 #include "iron_armpack.h"
 #include "iron_array.h"
 #include "iron_draw.h"
@@ -1517,8 +1516,8 @@ void ui_node_canvas_encode(ui_node_canvas_t *canvas) {
 	}
 }
 
-uint32_t ui_node_canvas_encoded_size(ui_node_canvas_t *canvas) {
-	uint32_t size = 0;
+size_t ui_node_canvas_encoded_size(ui_node_canvas_t *canvas) {
+	size_t size = 0;
 	size += armpack_size_map();
 	size += armpack_size_string("name");
 	size += armpack_size_string(canvas->name);
@@ -1746,8 +1745,36 @@ void nodes_on_custom_button(i32 node_id, char *button_name) {
 	f(node_id);
 }
 
+ui_node_socket_t *ui_node_socket_create(ui_node_socket_t raw) {
+	ui_node_socket_t *s = malloc(sizeof(ui_node_socket_t));
+	*s                  = raw;
+	return s;
+}
+
+ui_node_button_t *ui_node_button_create(ui_node_button_t raw) {
+	ui_node_button_t *b = malloc(sizeof(ui_node_button_t));
+	*b                  = raw;
+	return b;
+}
+
+ui_node_t *ui_node_create(ui_node_t raw) {
+	ui_node_t *n = malloc(sizeof(ui_node_t));
+	*n           = raw;
+	return n;
+}
+
+ui_node_link_t *ui_node_link_create(int id, int from_id, int from_socket, int to_id, int to_socket) {
+	ui_node_link_t *l = calloc(1, sizeof(ui_node_link_t));
+	l->id             = id;
+	l->from_id        = from_id;
+	l->from_socket    = from_socket;
+	l->to_id          = to_id;
+	l->to_socket      = to_socket;
+	return l;
+}
+
 ui_nodes_t *ui_nodes_create() {
-	ui_nodes_t *raw = ALLOC_INIT(ui_nodes_t, {0});
+	ui_nodes_t *raw = calloc(1, sizeof(ui_nodes_t));
 	ui_nodes_init(raw);
 	ui_nodes_exclude_remove = any_array_create_from_raw(
 	    (void *[]){
@@ -1764,8 +1791,8 @@ ui_nodes_t *ui_nodes_create() {
 
 typedef struct ui_node_t_array {
 	ui_node_t **buffer;
-	int         length;
-	int         capacity;
+	size_t      length;
+	size_t      capacity;
 } ui_node_t_array_t;
 
 ui_node_socket_t *ui_get_socket(ui_node_t_array_t *nodes, i32 id) {

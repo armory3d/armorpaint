@@ -172,12 +172,6 @@
 #include "render/render_path_unlit.c"
 #include "render/render_pathsphere.c"
 
-#include "slots/slot_brush.c"
-#include "slots/slot_font.c"
-#include "slots/slot_layer.c"
-#include "slots/slot_material.c"
-#include "slots/slot_sound.c"
-
 #include "ui/box_append.c"
 #include "ui/box_export.c"
 #include "ui/box_import_mesh.c"
@@ -229,6 +223,7 @@
 #include "util/util_physics.c"
 #include "util/util_raycast.c"
 #include "util/util_render.c"
+#include "util/util_rig.c"
 #include "util/util_select.c"
 #include "util/util_shape_tool.c"
 #include "util/util_shortcut.c"
@@ -266,6 +261,11 @@
 #include "plugin.c"
 #include "project.c"
 #include "resource.c"
+#include "slot_brush.c"
+#include "slot_font.c"
+#include "slot_layer.c"
+#include "slot_material.c"
+#include "slot_sound.c"
 #include "strings.c"
 #include "translator.c"
 #include "uniforms.c"
@@ -348,7 +348,7 @@ void _kickstart() {
 	ui_menubar_w            = ui_menubar_default_w;
 	translator_translations = any_map_create();
 
-	g_project                     = ALLOC_INIT(project_t, {0});
+	g_project                     = calloc(1, sizeof(project_t));
 	g_project->_                  = calloc(1, sizeof(project_runtime_t));
 	g_project->_->filepath        = "";
 	g_project->_->assets          = any_array_create_from_raw((void *[]){}, 0);

@@ -90,7 +90,8 @@ typedef struct ui_window {
 
 typedef struct ui_window_array {
 	ui_window_t **buffer;
-	int           length, capacity;
+	size_t        length;
+	size_t        capacity;
 } ui_window_array_t;
 
 typedef uintptr_t ui_id_t;
@@ -125,8 +126,8 @@ typedef struct ui_coloring {
 
 typedef struct ui_coloring_array {
 	ui_coloring_t **buffer;
-	int             length;
-	int             capacity;
+	size_t          length;
+	size_t          capacity;
 } ui_coloring_array_t;
 
 typedef struct ui_text_coloring {
@@ -489,14 +490,14 @@ typedef struct ui_node_button {
 
 typedef struct ui_node_socket_array {
 	ui_node_socket_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } ui_node_socket_array_t;
 
 typedef struct ui_node_button_array {
 	ui_node_button_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } ui_node_button_array_t;
 
 typedef enum ui_node_flag {
@@ -530,14 +531,14 @@ typedef struct ui_node_link {
 
 typedef struct ui_node_array {
 	ui_node_t **buffer;
-	int         length;
-	int         capacity;
+	size_t      length;
+	size_t      capacity;
 } ui_node_array_t;
 
 typedef struct ui_node_link_array {
 	ui_node_link_t **buffer;
-	int              length;
-	int              capacity;
+	size_t           length;
+	size_t           capacity;
 } ui_node_link_array_t;
 
 typedef struct ui_node_canvas {
@@ -598,9 +599,9 @@ extern void (*ui_nodes_on_node_remove)(ui_node_t *);
 extern void (*ui_nodes_on_node_changed)(ui_node_t *);
 extern bool ui_nodes_grid_snap;
 
-void     ui_node_canvas_encode(ui_node_canvas_t *canvas);
-uint32_t ui_node_canvas_encoded_size(ui_node_canvas_t *canvas);
-char    *ui_node_canvas_to_json(ui_node_canvas_t *canvas);
+void   ui_node_canvas_encode(ui_node_canvas_t *canvas);
+size_t ui_node_canvas_encoded_size(ui_node_canvas_t *canvas);
+char  *ui_node_canvas_to_json(ui_node_canvas_t *canvas);
 
 float UI_NODE_X(ui_node_t *node);
 float UI_NODE_Y(ui_node_t *node);
@@ -614,9 +615,13 @@ float UI_LINE_H();
 float UI_NODES_PAN_X();
 float UI_NODES_PAN_Y();
 
-float           ui_p(float f);
-int             ui_get_socket_id(ui_node_array_t *nodes);
-ui_node_link_t *ui_get_link(ui_node_link_array_t *links, int id);
-int             ui_next_link_id(ui_node_link_array_t *links);
-ui_node_t      *ui_get_node(ui_node_array_t *nodes, int id);
-int             ui_next_node_id(ui_node_array_t *nodes);
+float             ui_p(float f);
+ui_node_socket_t *ui_node_socket_create(ui_node_socket_t raw);
+ui_node_button_t *ui_node_button_create(ui_node_button_t raw);
+ui_node_t        *ui_node_create(ui_node_t raw);
+ui_node_link_t   *ui_node_link_create(int id, int from_id, int from_socket, int to_id, int to_socket);
+int               ui_get_socket_id(ui_node_array_t *nodes);
+ui_node_link_t   *ui_get_link(ui_node_link_array_t *links, int id);
+int               ui_next_link_id(ui_node_link_array_t *links);
+ui_node_t        *ui_get_node(ui_node_array_t *nodes, int id);
+int               ui_next_node_id(ui_node_array_t *nodes);

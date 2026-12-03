@@ -3,7 +3,7 @@
 
 raw_mesh_t *geom_make_plane(f32 size_x, f32 size_y, i32 verts_x, i32 verts_y, f32 uv_scale) {
 
-	raw_mesh_t *mesh = ALLOC_INIT(raw_mesh_t, {0});
+	raw_mesh_t *mesh = calloc(1, sizeof(raw_mesh_t));
 	mesh->scale_pos  = 1.0;
 	mesh->scale_tex  = uv_scale;
 	mesh->name       = "Plane";
@@ -51,7 +51,7 @@ raw_mesh_t *geom_make_plane(f32 size_x, f32 size_y, i32 verts_x, i32 verts_y, f3
 
 raw_mesh_t *geom_make_uv_sphere(f32 radius, i32 width_segments, i32 height_segments, bool stretch_uv, f32 uv_scale) {
 
-	raw_mesh_t *mesh = ALLOC_INIT(raw_mesh_t, {0});
+	raw_mesh_t *mesh = calloc(1, sizeof(raw_mesh_t));
 	mesh->scale_pos  = 1.0;
 	mesh->scale_tex  = 1.0;
 	mesh->name       = "Sphere";
@@ -1275,8 +1275,6 @@ static f32 geom_rng_normal() {
 	return sqrtf(-2.0f * logf(u)) * cosf(2.0f * 3.14159265f * v);
 }
 
-int stbi_write_png(char const *filename, int w, int h, int comp, const void *data, int stride_in_bytes);
-
 void geom_atlas(geom_t *g, i32 size, i32 seed, char *path) {
 	if (g->uv == NULL) {
 		return;
@@ -1327,7 +1325,7 @@ void geom_atlas(geom_t *g, i32 size, i32 seed, char *path) {
 	for (i32 i = 0; i < cells * cells; ++i) {
 		noise[i] = geom_rng_normal();
 	}
-	u8 *out = malloc(3 * size * size);
+	u8 *out = malloc(4 * size * size);
 	for (i32 y = 0; y < size; ++y) {
 		f32 ty = (y + 0.5f) / 16 - 0.5f;
 		i32 j0 = (i32)fminf(fmaxf(floorf(ty), 0), cells - 1);
@@ -1343,11 +1341,13 @@ void geom_atlas(geom_t *g, i32 size, i32 seed, char *path) {
 			f32 n  = a * (1 - fy) + b * fy;
 			for (i32 k = 0; k < 3; ++k) {
 				f32 c                       = img[(y * size + x) * 3 + k] * (1.0f + 0.035f * n);
-				out[(y * size + x) * 3 + k] = (u8)(fminf(fmaxf(c, 0), 255) + 0.5f);
+				out[(y * size + x) * 4 + k] = (u8)(fminf(fmaxf(c, 0), 255) + 0.5f);
 			}
+			out[(y * size + x) * 4 + 3] = 255;
 		}
 	}
-	stbi_write_png(path, size, size, 3, out, size * 3);
+	buffer_t b = {.buffer = out, .length = (u32)(4 * size * size)};
+	iron_write_png(path, &b, size, size, 2);
 	free(out);
 	free(noise);
 	free(img);

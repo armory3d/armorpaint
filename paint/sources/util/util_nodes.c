@@ -495,7 +495,7 @@ void ui_nodes_make_node_preview(ui_node_t *node) {
 }
 
 ui_node_t *ui_nodes_make_node(ui_node_t *n, ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
-	ui_node_t *node = ALLOC_INIT(ui_node_t, {0});
+	ui_node_t *node = calloc(1, sizeof(ui_node_t));
 	node->id        = ui_next_node_id(canvas->nodes);
 	node->name      = string_copy(n->name);
 	node->type      = string_copy(n->type);
@@ -509,7 +509,7 @@ ui_node_t *ui_nodes_make_node(ui_node_t *n, ui_nodes_t *nodes, ui_node_canvas_t 
 	node->flags     = g_config->node_previews ? UI_NODE_FLAG_PREVIEW : UI_NODE_FLAG_NONE;
 	i32 count       = 0;
 	for (i32 i = 0; i < n->inputs->length; ++i) {
-		ui_node_socket_t *soc = ALLOC_INIT(ui_node_socket_t, {0});
+		ui_node_socket_t *soc = calloc(1, sizeof(ui_node_socket_t));
 		soc->id               = ui_get_socket_id(canvas->nodes) + count;
 		count++;
 		soc->node_id       = node->id;
@@ -524,7 +524,7 @@ ui_node_t *ui_nodes_make_node(ui_node_t *n, ui_nodes_t *nodes, ui_node_canvas_t 
 		any_array_push(node->inputs, soc);
 	}
 	for (i32 i = 0; i < n->outputs->length; ++i) {
-		ui_node_socket_t *soc = ALLOC_INIT(ui_node_socket_t, {0});
+		ui_node_socket_t *soc = calloc(1, sizeof(ui_node_socket_t));
 		soc->id               = ui_get_socket_id(canvas->nodes) + count;
 		count++;
 		soc->node_id       = node->id;
@@ -539,7 +539,7 @@ ui_node_t *ui_nodes_make_node(ui_node_t *n, ui_nodes_t *nodes, ui_node_canvas_t 
 		any_array_push(node->outputs, soc);
 	}
 	for (i32 i = 0; i < n->buttons->length; ++i) {
-		ui_node_button_t *but = ALLOC_INIT(ui_node_button_t, {0});
+		ui_node_button_t *but = calloc(1, sizeof(ui_node_button_t));
 		but->name             = string_copy(n->buttons->buffer[i]->name);
 		but->type             = string_copy(n->buttons->buffer[i]->type);
 		but->output           = n->buttons->buffer[i]->output;

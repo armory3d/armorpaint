@@ -14,8 +14,8 @@ typedef struct {
 
 typedef struct physics_pair_t_array {
 	physics_pair_t **buffer;
-	int              length;
-	int              capacity;
+	size_t           length;
+	size_t           capacity;
 } physics_pair_t_array_t;
 
 typedef enum {

@@ -36,7 +36,7 @@ static void plugin_remove_tools(plugin_t *p) {
 }
 
 plugin_t *plugin_create() {
-	plugin_t *p = ALLOC_INIT(plugin_t, {0});
+	plugin_t *p = calloc(1, sizeof(plugin_t));
 	p->name     = string_copy(_plugin_name);
 	if (p->name == NULL) {
 		return p;
@@ -95,7 +95,7 @@ i32 plugin_register_tool(plugin_t *plugin, char *name, char *tooltip, i32 icon, 
 	if (plugin_tools == NULL) {
 		plugin_tools = any_array_create(0);
 	}
-	plugin_tool_t *t = ALLOC_INIT(plugin_tool_t, {0});
+	plugin_tool_t *t = calloc(1, sizeof(plugin_tool_t));
 	t->plugin        = plugin;
 	t->name          = string_copy(name);
 	t->tooltip       = string_copy(tooltip != NULL ? tooltip : "");

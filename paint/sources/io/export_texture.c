@@ -78,7 +78,10 @@ static void export_texture_write_texture(char *file, buffer_t *pixels, i32 type,
 			}
 			array_free(ar);
 			free(ar);
-			asset = ALLOC_INIT(asset_t, {.name = name, .file = file, .id = g_project->_->next_asset_id++});
+			asset       = calloc(1, sizeof(asset_t));
+			asset->name = name;
+			asset->file = file;
+			asset->id   = g_project->_->next_asset_id++;
 			any_array_push(g_project->_->assets, asset);
 			if (g_project->assets == NULL) {
 				g_project->assets = any_array_create_from_raw((void *[]){}, 0);
@@ -308,7 +311,8 @@ static void export_texture_run_layers(char *path, slot_layer_t_array_t *layers, 
 			layers_make_temp_mask_img();
 			draw_begin(pipes_temp_mask_image, true, 0xffffffff);
 			draw_end();
-			slot_layer_t *l1 = ALLOC_INIT(slot_layer_t, {.texpaint = pipes_temp_mask_image});
+			slot_layer_t *l1 = calloc(1, sizeof(slot_layer_t));
+			l1->texpaint     = pipes_temp_mask_image;
 			for (i32 i = 0; i < l1masks->length; ++i) {
 				layers_merge_layer(l1, l1masks->buffer[i], false);
 			}
@@ -558,9 +562,7 @@ static i32 export_texture_asset_index(char *file) {
 }
 
 static void export_texture_link(ui_node_canvas_t *canvas, ui_node_t *from, i32 from_socket, ui_node_t *to, i32 to_socket) {
-	ui_node_link_t *l =
-	    ALLOC_INIT(ui_node_link_t,
-		           {.id = ui_next_link_id(canvas->links), .from_id = from->id, .from_socket = from_socket, .to_id = to->id, .to_socket = to_socket});
+	ui_node_link_t *l = ui_node_link_create(ui_next_link_id(canvas->links), from->id, from_socket, to->id, to_socket);
 	any_array_push(canvas->links, l);
 }
 
@@ -841,10 +843,14 @@ void export_texture_run(char *path, bool bake_material) {
 
 any_array_t *export_texture_run_embed() {
 	char            *channels[3][4] = {{"base_r", "base_g", "base_b", "1.0"}, {"nor_r", "nor_g", "nor_b", "1.0"}, {"occ", "rough", "metal", "1.0"}};
-	export_preset_t *preset         = TMP_ALLOC_INIT(export_preset_t, {.textures = any_array_create_from_raw_tmp(NULL, 3)});
+	export_preset_t *preset         = (export_preset_t *)string_tmp_alloc(sizeof(export_preset_t));
+	preset->textures                = any_array_create_from_raw_tmp(NULL, 3);
 	for (i32 i = 0; i < 3; ++i) {
-		preset->textures->buffer[i] =
-		    TMP_ALLOC_INIT(export_preset_texture_t, {.name = "", .channels = any_array_create_from_raw_tmp((void **)channels[i], 4), .color_space = "linear"});
+		export_preset_texture_t *tex = (export_preset_texture_t *)string_tmp_alloc(sizeof(export_preset_texture_t));
+		tex->name                    = "";
+		tex->channels                = any_array_create_from_raw_tmp((void **)channels[i], 4);
+		tex->color_space             = "linear";
+		preset->textures->buffer[i]  = tex;
 	}
 	export_preset_t *last_preset = box_export_preset;
 	export_mode_t    last_mode   = g_context->layers_export;

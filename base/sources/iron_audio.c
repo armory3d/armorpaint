@@ -248,8 +248,8 @@ void iron_a1_channel_set_pitch(iron_a1_channel_t *channel, float pitch) {
 	IRON_ATOMIC_EXCHANGE_FLOAT(&channel->pitch, pitch);
 }
 
-#define STB_VORBIS_HEADER_ONLY
-#include <stb_vorbis.c>
+#define IRON_OGG_HEADER_ONLY
+#include <iron_ogg.c>
 
 struct WaveData {
 	uint16_t audioFormat;
@@ -355,7 +355,7 @@ iron_a1_sound_t *iron_a1_sound_create_from_bytes(uint8_t *filedata, int filedata
 
 	if (path_has_ext((char *)format, "ogg")) {
 		int channels, sample_rate;
-		int samples = stb_vorbis_decode_memory(filedata, (int)filedata_size, &channels, &sample_rate, (short **)&data);
+		int samples = iron_ogg_decode_memory(filedata, (int)filedata_size, &channels, &sample_rate, (short **)&data);
 		if (samples <= 0) {
 			free(data);
 			sound->in_use = false;
@@ -478,11 +478,10 @@ iron_a1_sound_stream_t *iron_a1_sound_stream_create(const char *filename, bool l
 	iron_file_reader_close(&file);
 	memcpy(stream->buffer, filecontent, iron_file_reader_size(&file));
 	free(filecontent);
-	stream->vorbis = stb_vorbis_open_memory(buffer, (int)iron_file_reader_size(&file), NULL, NULL);
+	stream->vorbis = iron_ogg_open_memory(buffer, (int)iron_file_reader_size(&file));
 	if (stream->vorbis != NULL) {
-		stb_vorbis_info info = stb_vorbis_get_info(stream->vorbis);
-		stream->chans        = info.channels;
-		stream->rate         = info.sample_rate;
+		stream->chans = iron_ogg_channels(stream->vorbis);
+		stream->rate  = iron_ogg_sample_rate(stream->vorbis);
 	}
 	else {
 		stream->chans = 2;
@@ -523,18 +522,18 @@ bool iron_a1_sound_stream_ended(iron_a1_sound_stream_t *stream) {
 float iron_a1_sound_stream_length(iron_a1_sound_stream_t *stream) {
 	if (stream->vorbis == NULL)
 		return 0;
-	return stb_vorbis_stream_length_in_seconds(stream->vorbis);
+	return iron_ogg_stream_length_in_seconds(stream->vorbis);
 }
 
 float iron_a1_sound_stream_position(iron_a1_sound_stream_t *stream) {
 	if (stream->vorbis == NULL)
 		return 0;
-	return stb_vorbis_get_sample_offset(stream->vorbis) / stb_vorbis_stream_length_in_samples(stream->vorbis) * iron_a1_sound_stream_length(stream);
+	return iron_ogg_get_sample_offset(stream->vorbis) / iron_ogg_stream_length_in_samples(stream->vorbis) * iron_a1_sound_stream_length(stream);
 }
 
 void iron_a1_sound_stream_reset(iron_a1_sound_stream_t *stream) {
 	if (stream->vorbis != NULL)
-		stb_vorbis_seek_start(stream->vorbis);
+		iron_ogg_seek_start(stream->vorbis);
 	stream->end             = false;
 	stream->rateDecodedHack = false;
 }
@@ -553,13 +552,13 @@ float *iron_a1_sound_stream_next_frame(iron_a1_sound_stream_t *stream) {
 		}
 	}
 
-	float  left, right;
+	float  left = 0.0f, right = 0.0f;
 	float *samples_array[2] = {&left, &right};
-	int    read             = stb_vorbis_get_samples_float(stream->vorbis, stream->chans, samples_array, 1);
+	int    read             = iron_ogg_get_samples_float(stream->vorbis, stream->chans, samples_array, 1);
 	if (read == 0) {
 		if (iron_a1_sound_stream_looping(stream)) {
-			stb_vorbis_seek_start(stream->vorbis);
-			stb_vorbis_get_samples_float(stream->vorbis, stream->chans, samples_array, 1);
+			iron_ogg_seek_start(stream->vorbis);
+			iron_ogg_get_samples_float(stream->vorbis, stream->chans, samples_array, 1);
 		}
 		else {
 			stream->end = true;

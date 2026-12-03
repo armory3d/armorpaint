@@ -1,23 +1,20 @@
 
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "../../sources/libs/lz4x.h"
-#define STBI_KEEP_STDIO
-#define STB_IMAGE_IMPLEMENTATION
-#include "../../sources/libs/stb_image.h"
-#define STB_IMAGE_WRITE_IMPLEMENTATION
-#include "../../sources/libs/stb_image_write.h"
-#define STB_IMAGE_RESIZE_IMPLEMENTATION
-#include "stb_image_resize.h"
+#include "../../sources/iron_image.h"
+#include "../../sources/iron_image_write.h"
+#include "../../sources/iron_lz4.h"
 
 typedef struct image {
 	void *data;
 	int   width;
 	int   height;
+	int   comp;
 	bool  is_hdr;
 } gpu_texture_t;
 
@@ -27,24 +24,197 @@ static bool ends_with(const char *s, const char *end) {
 	return strncmp(s + len_s - len_end, end, len_end) == 0;
 }
 
+static uint8_t *read_file_bytes(const char *filename, int *out_len) {
+	FILE *f = fopen(filename, "rb");
+	if (f == NULL) {
+		return NULL;
+	}
+	fseek(f, 0, SEEK_END);
+	long sz = ftell(f);
+	fseek(f, 0, SEEK_SET);
+	if (sz <= 0) {
+		fclose(f);
+		return NULL;
+	}
+	uint8_t *buf = (uint8_t *)malloc((size_t)sz);
+	if (buf == NULL || fread(buf, 1, (size_t)sz, f) != (size_t)sz) {
+		free(buf);
+		fclose(f);
+		return NULL;
+	}
+	fclose(f);
+	*out_len = (int)sz;
+	return buf;
+}
+
 static gpu_texture_t read_png_jpg(const char *filename) {
-	int            width, height, n;
-	unsigned char *data = stbi_load(filename, &width, &height, &n, 4);
-	gpu_texture_t  img  = {.data = data, .width = width, .height = height, .is_hdr = false};
+	int            len   = 0;
+	uint8_t       *raw   = read_file_bytes(filename, &len);
+	int            width = 0, height = 0, n = 0;
+	unsigned char *data = raw ? iron_image_load(raw, len, &width, &height, &n) : NULL;
+	free(raw);
+	gpu_texture_t img = {.data = data, .width = width, .height = height, .comp = n, .is_hdr = false};
 	return img;
 }
 
 static gpu_texture_t read_hdr(const char *filename) {
-	int           width, height, n;
-	float        *data = stbi_loadf(filename, &width, &height, &n, 4);
-	gpu_texture_t img  = {.data = data, .width = width, .height = height, .is_hdr = true};
+	int      len   = 0;
+	uint8_t *raw   = read_file_bytes(filename, &len);
+	int      width = 0, height = 0, n = 0;
+	float   *data = raw ? iron_image_loadf(raw, len, &width, &height, &n) : NULL;
+	free(raw);
+	gpu_texture_t img = {.data = data, .width = width, .height = height, .comp = n, .is_hdr = true};
 	return img;
+}
+
+static inline uint8_t resize_linear_to_srgb(float f) {
+	if (!(f > 0.0f)) {
+		return 0;
+	}
+	if (f >= 1.0f) {
+		return 255;
+	}
+	float s = f <= 0.0031308f ? f * 12.92f : 1.055f * powf(f, 1.0f / 2.4f) - 0.055f;
+	int   v = (int)(s * 255.0f + 0.5f);
+	return (uint8_t)(v < 0 ? 0 : (v > 255 ? 255 : v));
+}
+
+static inline uint8_t resize_float_to_u8(float f) {
+	if (!(f > 0.0f)) {
+		return 0;
+	}
+	if (f >= 1.0f) {
+		return 255;
+	}
+	return (uint8_t)(f * 255.0f + 0.5f);
+}
+
+static void resize_row_x(const uint8_t *in_row, int in_w, float *out_row, int out_w, const float *srgb) {
+	const float alpha_eps = 1e-20f;
+	for (int ox = 0; ox < out_w; ++ox) {
+		double x0  = (double)ox * (double)in_w / (double)out_w;
+		double x1  = (double)(ox + 1) * (double)in_w / (double)out_w;
+		int    ix0 = (int)x0;
+		int    ix1 = (int)ceil(x1) - 1;
+		if (ix0 < 0) {
+			ix0 = 0;
+		}
+		if (ix1 >= in_w) {
+			ix1 = in_w - 1;
+		}
+		if (ix1 < ix0) {
+			ix1 = ix0;
+		}
+
+		float r = 0.0f, g = 0.0f, b = 0.0f, a = 0.0f, wsum = 0.0f;
+		for (int ix = ix0; ix <= ix1; ++ix) {
+			double lo = x0 > (double)ix ? x0 : (double)ix;
+			double hi = x1 < (double)(ix + 1) ? x1 : (double)(ix + 1);
+			float  w  = (float)(hi - lo);
+			if (w <= 0.0f) {
+				continue;
+			}
+			const uint8_t *p  = in_row + (size_t)ix * 4;
+			float          pa = (float)p[3] * (1.0f / 255.0f) + alpha_eps;
+			r += srgb[p[0]] * pa * w;
+			g += srgb[p[1]] * pa * w;
+			b += srgb[p[2]] * pa * w;
+			a += pa * w;
+			wsum += w;
+		}
+
+		float  inv = wsum > 0.0f ? 1.0f / wsum : 0.0f;
+		float *dst = out_row + (size_t)ox * 4;
+		dst[0]     = r * inv;
+		dst[1]     = g * inv;
+		dst[2]     = b * inv;
+		dst[3]     = a * inv;
+	}
+}
+
+static void resize_image_rgba(const uint8_t *in, int in_w, int in_h, uint8_t *out, int out_w, int out_h) {
+	if (in == NULL || out == NULL || in_w <= 0 || in_h <= 0 || out_w <= 0 || out_h <= 0) {
+		return;
+	}
+	if (in_w == out_w && in_h == out_h) {
+		if (in != out) {
+			memcpy(out, in, (size_t)in_w * (size_t)in_h * 4);
+		}
+		return;
+	}
+
+	float srgb[256];
+	for (int i = 0; i < 256; ++i) {
+		float f = (float)i * (1.0f / 255.0f);
+		srgb[i] = f <= 0.04045f ? f / 12.92f : powf((f + 0.055f) / 1.055f, 2.4f);
+	}
+
+	size_t row_floats = (size_t)out_w * 4;
+	float *buf        = (float *)malloc(row_floats * 3 * sizeof(float));
+	if (buf == NULL) {
+		return;
+	}
+	float *cache[2]   = {buf, buf + row_floats};
+	float *acc        = buf + row_floats * 2;
+	int    cache_y[2] = {-1, -1};
+
+	for (int oy = 0; oy < out_h; ++oy) {
+		double y0  = (double)oy * (double)in_h / (double)out_h;
+		double y1  = (double)(oy + 1) * (double)in_h / (double)out_h;
+		int    iy0 = (int)y0;
+		int    iy1 = (int)ceil(y1) - 1;
+		if (iy0 < 0) {
+			iy0 = 0;
+		}
+		if (iy1 >= in_h) {
+			iy1 = in_h - 1;
+		}
+		if (iy1 < iy0) {
+			iy1 = iy0;
+		}
+
+		memset(acc, 0, row_floats * sizeof(float));
+		float wsum = 0.0f;
+
+		for (int iy = iy0; iy <= iy1; ++iy) {
+			double lo = y0 > (double)iy ? y0 : (double)iy;
+			double hi = y1 < (double)(iy + 1) ? y1 : (double)(iy + 1);
+			float  w  = (float)(hi - lo);
+			if (w <= 0.0f) {
+				continue;
+			}
+			int slot = iy & 1;
+			if (cache_y[slot] != iy) {
+				resize_row_x(in + (size_t)iy * (size_t)in_w * 4, in_w, cache[slot], out_w, srgb);
+				cache_y[slot] = iy;
+			}
+			const float *src = cache[slot];
+			for (size_t i = 0; i < row_floats; ++i) {
+				acc[i] += src[i] * w;
+			}
+			wsum += w;
+		}
+
+		float    inv     = wsum > 0.0f ? 1.0f / wsum : 0.0f;
+		uint8_t *out_row = out + (size_t)oy * (size_t)out_w * 4;
+		for (int ox = 0; ox < out_w; ++ox) {
+			const float *p     = acc + (size_t)ox * 4;
+			float        a     = p[3] * inv;
+			float        inv_a = p[3] > 0.0f ? 1.0f / p[3] : 0.0f;
+			uint8_t     *d     = out_row + (size_t)ox * 4;
+			d[0]               = resize_linear_to_srgb(p[0] * inv_a);
+			d[1]               = resize_linear_to_srgb(p[1] * inv_a);
+			d[2]               = resize_linear_to_srgb(p[2] * inv_a);
+			d[3]               = resize_float_to_u8(a);
+		}
+	}
+
+	free(buf);
 }
 
 static void *scale_image(gpu_texture_t img, int width, int height) {
 	unsigned char *scaled = malloc(width * height * 4);
-	stbir_resize_uint8_generic(img.data, img.width, img.height, img.width * 4, scaled, width, height, width * 4, 4, 3, 0, STBIR_EDGE_CLAMP, STBIR_FILTER_BOX,
-	                           STBIR_COLORSPACE_SRGB, 0);
+	resize_image_rgba(img.data, img.width, img.height, scaled, width, height);
 	return scaled;
 }
 
@@ -79,55 +249,29 @@ void export_ico(const char *from, const char *to) {
 	}
 	FILE *file = fopen(to, "wb");
 
-	unsigned char *data256 = scale_image(img, 256, 256);
-	unsigned char *data48  = scale_image(img, 48, 48);
-	unsigned char *data32  = scale_image(img, 32, 32);
-	unsigned char *data24  = scale_image(img, 24, 24);
-	unsigned char *data16  = scale_image(img, 16, 16);
-	int            comp    = 4;
-	int            png256_len;
-	int            png48_len;
-	int            png32_len;
-	int            png24_len;
-	int            png16_len;
-	unsigned char *png256 = stbi_write_png_to_mem(data256, 256 * comp, 256, 256, comp, &png256_len);
-	unsigned char *png48  = stbi_write_png_to_mem(data48, 48 * comp, 48, 48, comp, &png48_len);
-	unsigned char *png32  = stbi_write_png_to_mem(data32, 32 * comp, 32, 32, comp, &png32_len);
-	unsigned char *png24  = stbi_write_png_to_mem(data24, 24 * comp, 24, 24, comp, &png24_len);
-	unsigned char *png16  = stbi_write_png_to_mem(data16, 16 * comp, 16, 16, comp, &png16_len);
+	const int sizes[5] = {16, 24, 32, 48, 256};
+	buffer_t *pngs[5];
+	for (int i = 0; i < 5; ++i) {
+		int            s    = sizes[i];
+		unsigned char *data = scale_image(img, s, s);
+		buffer_t       raw  = {.buffer = data, .length = (uint32_t)(s * s * 4), .capacity = (uint32_t)(s * s * 4)};
+		pngs[i]             = iron_encode_png(&raw, s, s, 0);
+		free(data);
+	}
 
 	write_ico_header(file);
-	const int ico_header_size = 6;
-	const int ico_entry_size  = 16;
-	int       ico_offset      = ico_header_size + ico_entry_size * 5;
-	write_ico_entry(file, 16, 16, png16_len, ico_offset);
-	ico_offset += png16_len;
-	write_ico_entry(file, 24, 24, png24_len, ico_offset);
-	ico_offset += png24_len;
-	write_ico_entry(file, 32, 32, png32_len, ico_offset);
-	ico_offset += png32_len;
-	write_ico_entry(file, 48, 48, png48_len, ico_offset);
-	ico_offset += png48_len;
-	write_ico_entry(file, 256, 256, png256_len, ico_offset);
-
-	fwrite(png16, 1, png16_len, file);
-	fwrite(png24, 1, png24_len, file);
-	fwrite(png32, 1, png32_len, file);
-	fwrite(png48, 1, png48_len, file);
-	fwrite(png256, 1, png256_len, file);
+	int ico_offset = 6 + 16 * 5;
+	for (int i = 0; i < 5; ++i) {
+		write_ico_entry(file, sizes[i], sizes[i], (int)pngs[i]->length, ico_offset);
+		ico_offset += (int)pngs[i]->length;
+	}
+	for (int i = 0; i < 5; ++i) {
+		fwrite(pngs[i]->buffer, 1, pngs[i]->length, file);
+		free(pngs[i]->buffer);
+		free(pngs[i]);
+	}
 	fclose(file);
-
 	free(img.data);
-	free(data256);
-	free(data48);
-	free(data32);
-	free(data24);
-	free(data16);
-	free(png256);
-	free(png48);
-	free(png32);
-	free(png24);
-	free(png16);
 }
 
 void export_png(const char *from, const char *to, int width, int height) {
@@ -146,8 +290,8 @@ void export_png(const char *from, const char *to, int width, int height) {
 		height = img.height;
 	}
 
-	int comp = 4;
-	stbi_write_png(to, width, height, comp, (unsigned char *)img.data, width * comp);
+	buffer_t raw = {.buffer = (uint8_t *)img.data, .length = (uint32_t)(width * height * 4), .capacity = (uint32_t)(width * height * 4)};
+	iron_write_png((char *)to, &raw, width, height, 0);
 	free(img.data);
 }
 
@@ -165,22 +309,12 @@ static void write_k(int width, int height, const char *format, char *data, int s
 	fputc(format[1], file);
 	fputc(format[2], file);
 	fputc(format[3], file);
+	fputc((unsigned char)size, file);
+	fputc((unsigned char)(size >> 8), file);
+	fputc((unsigned char)(size >> 16), file);
+	fputc((unsigned char)(size >> 24), file);
 	fwrite(data, 1, size, file);
 	fclose(file);
-}
-
-static uint16_t float_to_half_fast(float value) {
-	union {
-		float    f;
-		uint32_t u;
-	} v           = {value};
-	uint32_t sign = (v.u >> 16) & 0x8000;
-	v.u &= 0x7FFFFFFF;
-	if (v.u >= 0x47800000)
-		return sign | 0x7C00;
-	if (v.u < 0x38800000)
-		return sign;
-	return sign | ((v.u - 0x38000000) >> 13);
 }
 
 void export_k(const char *from, const char *to) {
@@ -200,11 +334,9 @@ void export_k(const char *from, const char *to) {
 
 	// Single channel source, store one channel only (loaded as r8)
 	// Gray+alpha source, store luminance and alpha only
-	int            x, y, n;
-	bool           has_info = !img.is_hdr && stbi_info(from, &x, &y, &n);
-	bool           is_r8    = has_info && n == 1;
-	bool           is_gray  = has_info && n == 2;
-	unsigned char *rgba     = (unsigned char *)img.data;
+	bool           is_r8   = !img.is_hdr && img.comp == 1;
+	bool           is_gray = !img.is_hdr && img.comp == 2;
+	unsigned char *rgba    = (unsigned char *)img.data;
 	if (is_r8) {
 		for (int i = 0; i < img.width * img.height; ++i) {
 			rgba[i] = rgba[i * 4];
@@ -217,11 +349,12 @@ void export_k(const char *from, const char *to) {
 		}
 	}
 
-	int   pixel_size      = img.is_hdr ? 8 : is_r8 ? 1 : is_gray ? 2 : 4;
-	int   max             = LZ4_compress_bound(img.width * img.height * pixel_size);
-	char *compressed      = malloc(max);
-	int   compressed_size = LZ4_compress_default((char *)img.data, compressed, img.width * img.height * pixel_size, max);
-	write_k(img.width, img.height, img.is_hdr ? "LZ4F" : is_r8 ? "LZ4R" : is_gray ? "LZ4G" : "LZ4 ", compressed, compressed_size, to);
+	int       pixel_size = img.is_hdr ? 8 : is_r8 ? 1 : is_gray ? 2 : 4;
+	uint32_t  raw_size   = (uint32_t)(img.width * img.height * pixel_size);
+	buffer_t  raw        = {.buffer = (uint8_t *)img.data, .length = raw_size, .capacity = raw_size};
+	buffer_t *compressed = lz4_encode_hc(&raw);
+	write_k(img.width, img.height, img.is_hdr ? "LZ4F" : is_r8 ? "LZ4R" : is_gray ? "LZ4G" : "LZ4 ", (char *)compressed->buffer, (int)compressed->length, to);
+	array_free(compressed);
 	free(compressed);
 	free(img.data);
 }

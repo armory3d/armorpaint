@@ -147,18 +147,19 @@ node_shader_context_t *make_paint_run_context(material_t *data, char *context_id
 		return sculpt_make_sculpt_run(data);
 	}
 
-	shader_context_t      *props     = ALLOC_INIT(shader_context_t, {.name            = context_id,
-	                                                                 .depth_write     = false,
-	                                                                 .compare_mode    = "always",
-	                                                                 .cull_mode       = "none",
-	                                                                 .vertex_elements = any_array_create_from_raw(
-	                                                                     (void *[]){
-	                                                                         ALLOC_INIT(vertex_element_t, {.name = "pos", .data = "short4norm"}),
-	                                                                         ALLOC_INIT(vertex_element_t, {.name = "nor", .data = "short2norm"}),
-	                                                                         ALLOC_INIT(vertex_element_t, {.name = "tex", .data = "short2norm"}),
-	                                                                     },
-	                                                                     3),
-	                                                                 .color_attachments = make_paint_color_attachments()});
+	shader_context_t *props = calloc(1, sizeof(shader_context_t));
+	props->name             = context_id;
+	props->depth_write      = false;
+	props->compare_mode     = "always";
+	props->cull_mode        = "none";
+	props->vertex_elements  = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_element_create("pos", "short4norm"),
+	        vertex_element_create("nor", "short2norm"),
+	        vertex_element_create("tex", "short2norm"),
+	    },
+	    3);
+	props->color_attachments         = make_paint_color_attachments();
 	node_shader_context_t *con_paint = node_shader_context_create(data, props);
 
 	if (!is_atlas) {
@@ -327,11 +328,11 @@ node_shader_context_t *make_paint_run_context(material_t *data, char *context_id
 			}
 		}
 
+		make_brush_run(kong);
+
 		if (depth_reject && !particle) {
 			node_shader_write_frag(kong, "if (sp.z > sample_lod(gbufferD, sampler_linear, sp.xy, 0.0).r - 0.00008) { discard; }");
 		}
-
-		make_brush_run(kong);
 	}
 	else { // Fill, Bake
 		node_shader_write_frag(kong, "float dist = 0.0;");

@@ -672,6 +672,11 @@ void box_preferences_viewport_tab() {
 		ui_menu_draw(&box_preferences_fog_color_menu, -1, -1);
 	}
 
+	ui_slider(&render_path_raytrace_dof, tr("Depth of Field"), 0.0, 1.0, true, 100.0, true, UI_ALIGN_RIGHT, true);
+	if (ui_item_changed()) {
+		g_context->ddirty = 2;
+	}
+
 	box_preferences_section(tr("Post Process"));
 
 	bool post_changed = false;

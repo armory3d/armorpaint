@@ -73,7 +73,7 @@ bool base_is_dragging_material() {
 	                                      base_drag_file_icon->format == GPU_TEXTURE_FORMAT_RGBA64);
 }
 
-mesh_object_t *base_material_drop_object() {
+mesh_object_t *base_drop_object() {
 	if (g_project->_->paint_objects->length <= 1 || g_context->layer_filter != 0 || !context_in_3d_view()) {
 		return NULL;
 	}
@@ -86,7 +86,7 @@ void base_material_dropped() {
 		uv_type_t uv_type   = keyboard_down("control") ? UV_TYPE_PROJECT : UV_TYPE_UVMAP;
 		mat4_t    decal_mat = uv_type == UV_TYPE_PROJECT ? util_render_get_decal_mat() : mat4_nan();
 		// Dropped onto a mesh of a multi mesh project, fill only that mesh
-		mesh_object_t *o           = base_material_drop_object();
+		mesh_object_t *o           = base_drop_object();
 		i32            object_mask = o != NULL ? array_index_of(g_project->_->paint_objects, o) + 1 : -1;
 		layers_create_fill_layer(uv_type, decal_mat, -1, object_mask);
 	}
@@ -331,12 +331,16 @@ void base_update(void *_) {
 			else if (context_in_3d_view()) {
 				i32 color = base_drag_swatch->base;
 				color     = color_set_ab(color, base_drag_swatch->opacity * 255);
-				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, -1);
+				// Dropped onto a mesh of a multi mesh project, fill only that mesh
+				mesh_object_t *o           = base_drop_object();
+				i32            object_mask = o != NULL ? array_index_of(g_project->_->paint_objects, o) + 1 : -1;
+				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, -1, object_mask);
 			}
 			else if (context_in_layers() && tab_layers_can_drop_new_layer(g_context->drag_dest)) {
 				i32 color = base_drag_swatch->base;
 				color     = color_set_ab(color, base_drag_swatch->opacity * 255);
-				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, g_context->drag_dest);
+				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, g_context->drag_dest,
+				                          -1);
 			}
 
 			base_drag_swatch = NULL;

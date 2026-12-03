@@ -73,7 +73,9 @@ void ui_files_show(char *filters, bool is_save, bool open_multiple, void (*files
 }
 
 draw_cloud_icon_data_t *make_draw_cloud_icon_data(char *f, gpu_texture_t *image) {
-	draw_cloud_icon_data_t *data = ALLOC_INIT(draw_cloud_icon_data_t, {.f = f, .image = image});
+	draw_cloud_icon_data_t *data = calloc(1, sizeof(draw_cloud_icon_data_t));
+	data->f                      = f;
+	data->image                  = image;
 	return data;
 }
 
@@ -468,7 +470,10 @@ char *ui_files_file_browser(char **path, bool drag_files, char *search, bool ref
 					gpu_texture_t *image = data_get_texture(shandle);
 
 					if (image != NULL) {
-						ui_files_make_icon_t *args = ALLOC_INIT(ui_files_make_icon_t, {.image = image, .shandle = shandle, .w = 100});
+						ui_files_make_icon_t *args = calloc(1, sizeof(ui_files_make_icon_t));
+						args->image                = image;
+						args->shandle              = shandle;
+						args->w                    = 100;
 						sys_notify_on_next_frame(ui_files_make_icon, args);
 					}
 				}

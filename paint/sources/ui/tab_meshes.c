@@ -1323,7 +1323,7 @@ void tab_meshes_make_preview(mesh_object_t *o) {
 	g_context->material_preview = true;
 	i32 _ddirty                 = g_context->ddirty;
 
-	slot_material_t *mat = ALLOC_INIT(slot_material_t, {0});
+	slot_material_t *mat = calloc(1, sizeof(slot_material_t));
 	mat->image           = image;
 	mat->image_icon      = gpu_create_render_target(50, 50, GPU_TEXTURE_FORMAT_RGBA64);
 	mat->preview_ready   = true;

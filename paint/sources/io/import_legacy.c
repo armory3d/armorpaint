@@ -6,7 +6,7 @@ ui_node_socket_t_array_t *import_arm_get_node_socket_array(any_map_t *old, char 
 	any_array_t              *ias     = any_map_get(old, key);
 	for (i32 i = 0; i < ias->length; ++i) {
 		any_map_t        *old = ias->buffer[i];
-		ui_node_socket_t *s   = ALLOC_INIT(ui_node_socket_t, {0});
+		ui_node_socket_t *s   = calloc(1, sizeof(ui_node_socket_t));
 		s->id                 = armpack_map_get_i32(old, "id");
 		s->node_id            = armpack_map_get_i32(old, "node_id");
 		s->name               = string_copy(any_map_get(old, "name"));
@@ -30,13 +30,13 @@ ui_node_canvas_t_array_t *import_arm_get_node_canvas_array(any_map_t *map, char 
 	ui_node_canvas_t_array_t *ar = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < cas->length; ++i) {
 		any_map_t        *old = cas->buffer[i];
-		ui_node_canvas_t *c   = ALLOC_INIT(ui_node_canvas_t, {0});
+		ui_node_canvas_t *c   = calloc(1, sizeof(ui_node_canvas_t));
 		c->name               = string_copy(any_map_get(old, "name"));
 		c->nodes              = any_array_create_from_raw((void *[]){}, 0);
 		any_array_t *ns       = any_map_get(old, "nodes");
 		for (i32 i = 0; i < ns->length; ++i) {
 			any_map_t *old   = ns->buffer[i];
-			ui_node_t *n     = ALLOC_INIT(ui_node_t, {0});
+			ui_node_t *n     = calloc(1, sizeof(ui_node_t));
 			n->id            = armpack_map_get_i32(old, "id");
 			n->name          = string_copy(any_map_get(old, "name"));
 			n->type          = string_copy(any_map_get(old, "type"));
@@ -49,7 +49,7 @@ ui_node_canvas_t_array_t *import_arm_get_node_canvas_array(any_map_t *map, char 
 			any_array_t *bas = any_map_get(old, "buttons");
 			for (i32 i = 0; i < bas->length; ++i) {
 				any_map_t        *old = bas->buffer[i];
-				ui_node_button_t *b   = ALLOC_INIT(ui_node_button_t, {0});
+				ui_node_button_t *b   = calloc(1, sizeof(ui_node_button_t));
 				b->name               = string_copy(any_map_get(old, "name"));
 				b->type               = string_copy(any_map_get(old, "type"));
 				b->output             = armpack_map_get_i32(old, "output");
@@ -69,7 +69,7 @@ ui_node_canvas_t_array_t *import_arm_get_node_canvas_array(any_map_t *map, char 
 		any_array_t *las = any_map_get(old, "links");
 		for (i32 i = 0; i < las->length; ++i) {
 			any_map_t      *old = las->buffer[i];
-			ui_node_link_t *l   = ALLOC_INIT(ui_node_link_t, {0});
+			ui_node_link_t *l   = calloc(1, sizeof(ui_node_link_t));
 			l->id               = armpack_map_get_i32(old, "id");
 			l->from_id          = armpack_map_get_i32(old, "from_id");
 			l->from_socket      = armpack_map_get_i32(old, "from_socket");
@@ -102,7 +102,7 @@ bool import_arm_is_old(buffer_t *b) {
 }
 
 project_t *import_arm_from_map_to_arm(any_map_t *old) {
-	project_t *project = ALLOC_INIT(project_t, {0});
+	project_t *project = calloc(1, sizeof(project_t));
 	project->version   = string_copy(manifest_version_project);
 	project->assets    = any_map_get(old, "assets");
 	project->is_bgra   = armpack_map_get_i32(old, "is_bgra") > 0;
@@ -112,7 +112,7 @@ project_t *import_arm_from_map_to_arm(any_map_t *old) {
 		project->packed_assets = any_array_create_from_raw((void *[]){}, 0);
 		for (i32 i = 0; i < pas->length; ++i) {
 			any_map_t      *old = pas->buffer[i];
-			packed_asset_t *pa  = ALLOC_INIT(packed_asset_t, {0});
+			packed_asset_t *pa  = calloc(1, sizeof(packed_asset_t));
 			pa->name            = string_copy(any_map_get(old, "name"));
 			pa->bytes           = any_map_get(old, "bytes");
 			any_array_push(project->packed_assets, pa);
@@ -134,7 +134,7 @@ project_t *import_arm_from_map_to_arm(any_map_t *old) {
 		project->swatches = any_array_create_from_raw((void *[]){}, 0);
 		for (i32 i = 0; i < ss->length; ++i) {
 			any_map_t      *old = ss->buffer[i];
-			swatch_color_t *s   = ALLOC_INIT(swatch_color_t, {0});
+			swatch_color_t *s   = calloc(1, sizeof(swatch_color_t));
 			s->base             = armpack_map_get_i32(old, "base");
 			s->opacity          = armpack_map_get_f32(old, "opacity");
 			s->occlusion        = armpack_map_get_f32(old, "occlusion");
@@ -160,7 +160,7 @@ project_t *import_arm_from_map_to_arm(any_map_t *old) {
 		project->material_datas = any_array_create_from_raw((void *[]){}, 0);
 		for (i32 i = 0; i < mds->length; ++i) {
 			any_map_t        *old = mds->buffer[i];
-			material_data2_t *md  = ALLOC_INIT(material_data2_t, {0});
+			material_data2_t *md  = calloc(1, sizeof(material_data2_t));
 			md->paint_base        = armpack_map_get_i32(old, "paint_base") > 0;
 			md->paint_opac        = armpack_map_get_i32(old, "paint_opac") > 0;
 			md->paint_occ         = armpack_map_get_i32(old, "paint_occ") > 0;
@@ -182,7 +182,7 @@ project_t *import_arm_from_map_to_arm(any_map_t *old) {
 		project->layer_datas = any_array_create_from_raw((void *[]){}, 0);
 		for (i32 i = 0; i < lds->length; ++i) {
 			any_map_t    *old      = lds->buffer[i];
-			layer_data_t *ld       = ALLOC_INIT(layer_data_t, {0});
+			layer_data_t *ld       = calloc(1, sizeof(layer_data_t));
 			ld->name               = string_copy(any_map_get(old, "name"));
 			ld->res                = armpack_map_get_i32(old, "res");
 			ld->bpp                = armpack_map_get_i32(old, "bpp");
@@ -229,7 +229,7 @@ project_t *import_arm_from_map_to_arm(any_map_t *old) {
 		project->mesh_datas = any_array_create_from_raw((void *[]){}, 0);
 		for (i32 i = 0; i < ms->length; ++i) {
 			any_map_t   *old  = ms->buffer[i];
-			mesh_data_t *md   = ALLOC_INIT(mesh_data_t, {0});
+			mesh_data_t *md   = calloc(1, sizeof(mesh_data_t));
 			md->name          = string_copy(any_map_get(old, "name"));
 			md->scale_pos     = armpack_map_get_f32(old, "scale_pos");
 			md->scale_tex     = armpack_map_get_f32(old, "scale_tex");
@@ -237,7 +237,7 @@ project_t *import_arm_from_map_to_arm(any_map_t *old) {
 			md->vertex_arrays = any_array_create_from_raw((void *[]){}, 0);
 			for (i32 i = 0; i < vas->length; ++i) {
 				any_map_t      *old = vas->buffer[i];
-				vertex_array_t *va  = ALLOC_INIT(vertex_array_t, {0});
+				vertex_array_t *va  = calloc(1, sizeof(vertex_array_t));
 				va->attrib          = string_copy(any_map_get(old, "attrib"));
 				va->data            = string_copy(any_map_get(old, "data"));
 				va->values          = any_map_get(old, "values");
@@ -268,7 +268,7 @@ project_t *import_arm_from_map_to_arm(any_map_t *old) {
 		project->timeline_layers = any_array_create_from_raw((void *[]){}, 0);
 		for (i32 i = 0; i < tls->length; ++i) {
 			any_map_t                      *old = tls->buffer[i];
-			timeline_layer_keyframe_data_t *d   = ALLOC_INIT(timeline_layer_keyframe_data_t, {0});
+			timeline_layer_keyframe_data_t *d   = calloc(1, sizeof(timeline_layer_keyframe_data_t));
 			d->frame                            = armpack_map_get_i32(old, "frame");
 			d->layer_index                      = armpack_map_get_i32(old, "layer_index");
 			d->texpaint                         = any_map_get(old, "texpaint");
@@ -289,7 +289,7 @@ project_t *import_arm_from_map_to_arm(any_map_t *old) {
 		project->timeline_meshes = any_array_create_from_raw((void *[]){}, 0);
 		for (i32 i = 0; i < tms->length; ++i) {
 			any_map_t                     *old = tms->buffer[i];
-			timeline_mesh_keyframe_data_t *d   = ALLOC_INIT(timeline_mesh_keyframe_data_t, {0});
+			timeline_mesh_keyframe_data_t *d   = calloc(1, sizeof(timeline_mesh_keyframe_data_t));
 			d->frame                           = armpack_map_get_i32(old, "frame");
 			d->mesh_index                      = armpack_map_get_i32(old, "mesh_index");
 			d->stage_index                     = armpack_map_get_i32(old, "stage_index");
@@ -304,7 +304,7 @@ project_t *import_arm_from_map_to_arm(any_map_t *old) {
 		project->stages = any_array_create_from_raw((void *[]){}, 0);
 		for (i32 i = 0; i < stages->length; ++i) {
 			any_map_t *old = stages->buffer[i];
-			stage_t   *d   = ALLOC_INIT(stage_t, {0});
+			stage_t   *d   = calloc(1, sizeof(stage_t));
 			d->name        = any_map_get(old, "name");
 			d->objects     = any_map_get(old, "objects");
 			d->layers      = any_map_get(old, "layers");
@@ -318,13 +318,19 @@ project_t *import_arm_from_map_to_arm(any_map_t *old) {
 	project->mesh_nodes_objects = any_map_get(old, "mesh_nodes_objects");
 	project->mesh_paths         = any_map_get(old, "mesh_paths");
 	project->mesh_groups        = import_arm_get_node_canvas_array(old, "mesh_groups");
+	project->rigs               = any_map_get(old, "rigs");
 
 	return project;
 }
 
+project_t *import_arm_from_version_23(any_map_t *old) {
+	any_map_set(old, "rigs", NULL);
+	return import_arm_from_map_to_arm(old);
+}
+
 project_t *import_arm_from_version_22(any_map_t *old) {
 	any_map_set(old, "mesh_groups", NULL);
-	return import_arm_from_map_to_arm(old);
+	return import_arm_from_version_23(old);
 }
 
 project_t *import_arm_from_version_21(any_map_t *old) {
@@ -537,7 +543,7 @@ project_t *import_arm_from_old(buffer_t *b) {
 	    import_arm_from_version_5,  import_arm_from_version_6,  import_arm_from_version_7,  import_arm_from_version_8,  import_arm_from_version_9,
 	    import_arm_from_version_10, import_arm_from_version_11, import_arm_from_version_12, import_arm_from_version_13, import_arm_from_version_14,
 	    import_arm_from_version_15, import_arm_from_version_16, import_arm_from_version_17, import_arm_from_version_18, import_arm_from_version_19,
-	    import_arm_from_version_20, import_arm_from_version_21, import_arm_from_version_22,
+	    import_arm_from_version_20, import_arm_from_version_21, import_arm_from_version_22, import_arm_from_version_23,
 	};
 	for (i32 v = sizeof(fns) / sizeof(fns[0]) - 1; v >= 0; --v) {
 		if (import_arm_is_version(b, i32_to_string(v))) {

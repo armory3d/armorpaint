@@ -14,8 +14,8 @@ typedef struct search_result {
 
 ui_window_t *search_hwnd     = NULL;
 char        *search_query    = "";
-char        *search_ran      = "";  // Query of the last search
-f64          search_typed    = 0.0; // Time of the last change of the query
+char        *search_ran      = "";   // Query of the last search
+f64          search_typed    = 0.0;  // Time of the last change of the query
 char        *search_summary  = NULL; // Result and file counts of the last search
 bool         search_focus    = false;
 any_array_t *search_results  = NULL;
@@ -62,7 +62,7 @@ static void search_file(char *rel, char *query, i32 query_len) {
 		}
 		shown[n] = '\0';
 
-		search_result_t *r = ALLOC_INIT(search_result_t, {0});
+		search_result_t *r = calloc(1, sizeof(search_result_t));
 		r->path            = path;
 		r->rel             = path + string_length(pad_project_dir) + 1;
 		r->line            = line;

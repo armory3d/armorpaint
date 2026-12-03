@@ -759,7 +759,7 @@ void util_render_create_screen_aligned_full_data() {
 	    3);
 
 	// Mandatory vertex data names and sizes
-	gpu_vertex_structure_t *structure = ALLOC_INIT(gpu_vertex_structure_t, {0});
+	gpu_vertex_structure_t *structure = calloc(1, sizeof(gpu_vertex_structure_t));
 	gpu_vertex_structure_add(structure, "pos", GPU_VERTEX_DATA_I16_4X_NORM);
 	gpu_vertex_structure_add(structure, "nor", GPU_VERTEX_DATA_I16_2X_NORM);
 	gpu_vertex_structure_add(structure, "tex", GPU_VERTEX_DATA_I16_2X_NORM);

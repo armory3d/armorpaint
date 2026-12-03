@@ -15,7 +15,6 @@ typedef struct {
 	bool linear;
 } channel_t;
 
-#ifdef WITH_COMPRESS
 static void zip_undo(buffer_t *decomp, uint8_t *out) {
 	uint8_t *t    = decomp->buffer + 1;
 	uint8_t *stop = decomp->buffer + decomp->length;
@@ -399,7 +398,6 @@ static void dwa_decode(uint8_t *src, uint8_t *dst, int width, int lines, channel
 	free(ac);
 	free(dc);
 }
-#endif
 
 void *io_exr_parse(uint8_t *buf, size_t buf_size) {
 	if (buf[0] != 0x76 || buf[1] != 0x2f || buf[2] != 0x31 || buf[3] != 0x01) {
@@ -548,8 +546,6 @@ void *io_exr_parse(uint8_t *buf, size_t buf_size) {
 		if (compression == 0) { // None
 			line_data = buf + off;
 		}
-
-#ifdef WITH_COMPRESS
 		else if (compression == 1) { // RLE
 			size_t size = chunk_line;
 			if (compressed_len >= size) { // Stored uncompressed
@@ -627,7 +623,6 @@ void *io_exr_parse(uint8_t *buf, size_t buf_size) {
 			}
 			line_data = chunk_data + (y % lines_per_chunk) * chunk_line;
 		}
-#endif
 
 		if (line_data) {
 			uint8_t *plane_starts[4];

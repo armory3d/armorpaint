@@ -118,8 +118,8 @@ typedef struct gpu_buffer {
 	gpu_buffer_impl_t impl;
 } gpu_buffer_t;
 
-static inline uint32_t gpu_buffer_alloc_size(uint32_t count, uint32_t stride) {
-	return count > 0 ? count * stride : stride;
+static inline uint64_t gpu_buffer_alloc_size(uint32_t count, uint32_t stride) {
+	return count > 0 ? (uint64_t)count * (uint64_t)stride : (uint64_t)stride;
 }
 
 typedef struct gpu_vertex_element {
@@ -186,6 +186,7 @@ void gpu_create_framebuffers(int depth_buffer_bits);
 void gpu_init(int depth_buffer_bits, bool vsync);
 void gpu_init_internal(int depth_buffer_bits, bool vsync);
 void gpu_draw(void);
+void gpu_draw_indexed(const int *starts, const int *counts, int range_count);
 #ifndef NDEBUG
 extern uint32_t gpu_debug_draw_calls_frame;
 #endif
@@ -231,6 +232,7 @@ void gpu_shader_init(gpu_shader_t *shader, const void *source, size_t length, gp
 void gpu_shader_destroy(gpu_shader_t *shader);
 
 void  gpu_draw_internal();
+void  gpu_draw_indexed_internal(int start, int count);
 void  gpu_viewport(int x, int y, int width, int height);
 void  gpu_scissor(int x, int y, int width, int height);
 void  gpu_disable_scissor();

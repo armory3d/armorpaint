@@ -286,9 +286,7 @@ mesh_data_t *util_mesh_data_duplicate(mesh_data_t *source) {
 	raw->vertex_arrays = (vertex_array_t_array_t *)any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < source->vertex_arrays->length; ++i) {
 		vertex_array_t *src = source->vertex_arrays->buffer[i];
-		vertex_array_t *va =
-		    ALLOC_INIT(vertex_array_t,
-			           {.attrib = string_copy(src->attrib), .data = string_copy(src->data), .values = i16_array_create_from_array(src->values)});
+		vertex_array_t *va  = vertex_array_create(string_copy(src->attrib), string_copy(src->data), i16_array_create_from_array(src->values));
 		any_array_push(raw->vertex_arrays, va);
 	}
 
@@ -301,6 +299,23 @@ mesh_data_t *util_mesh_data_duplicate(mesh_data_t *source) {
 	return md;
 }
 
+static inline i16 util_mesh_floor_i16(f32 v) {
+	i32 i = (i32)v;
+	return (i16)(i - (v < (f32)i));
+}
+
+static bool util_mesh_rel_identity(object_t *o, object_t *parent) {
+	if (parent == NULL || o == parent) {
+		return true;
+	}
+	if (o->parent != parent) {
+		return false;
+	}
+	transform_t *t = o->transform;
+	return t->loc.x == 0.0f && t->loc.y == 0.0f && t->loc.z == 0.0f && t->scale.x == 1.0f && t->scale.y == 1.0f && t->scale.z == 1.0f && t->rot.x == 0.0f &&
+	       t->rot.y == 0.0f && t->rot.z == 0.0f && fabsf(t->rot.w) == 1.0f;
+}
+
 static f32 util_mesh_pack_merged_positions(mesh_object_t_array_t *paint_objects, object_t *parent, i16_array_t *va0, i16_array_t *va1) {
 	bool   bake       = parent != NULL;
 	mat4_t inv_parent = bake ? mat4_inv(parent->transform->world) : mat4_identity();
@@ -308,7 +323,7 @@ static f32 util_mesh_pack_merged_positions(mesh_object_t_array_t *paint_objects,
 
 	for (i32 i = 0; i < paint_objects->length; ++i) {
 		mesh_object_t *o = paint_objects->buffer[i];
-		if (!bake) {
+		if (!bake || util_mesh_rel_identity(o->base, parent)) {
 			max_scale = math_max(max_scale, o->data->scale_pos);
 			continue;
 		}
@@ -330,9 +345,9 @@ static f32 util_mesh_pack_merged_positions(mesh_object_t_array_t *paint_objects,
 		mesh_object_t *o     = paint_objects->buffer[i];
 		i16_array_t   *pos   = o->data->vertex_arrays->buffer[0]->values;
 		i16_array_t   *nor   = o->data->vertex_arrays->buffer[1]->values;
-		i32            count = math_floor(pos->length / 4.0);
+		i32            count = pos->length / 4;
 
-		if (bake) {
+		if (bake && !util_mesh_rel_identity(o->base, parent)) {
 			mat4_t m  = mat4_mult_mat(o->base->transform->world_unpack, inv_parent);
 			mat4_t nm = mat4_transpose3(mat4_inv(m));
 			for (i32 j = 0; j < count; ++j) {
@@ -352,16 +367,21 @@ static f32 util_mesh_pack_merged_positions(mesh_object_t_array_t *paint_objects,
 		}
 		else {
 			f32 scale = o->data->scale_pos;
-			for (i32 j = 0; j < count; ++j) {
-				i32 k              = (voff + j) * 4;
-				va0->buffer[k]     = math_floor((pos->buffer[j * 4] * scale) / (float)max_scale);
-				va0->buffer[k + 1] = math_floor((pos->buffer[j * 4 + 1] * scale) / (float)max_scale);
-				va0->buffer[k + 2] = math_floor((pos->buffer[j * 4 + 2] * scale) / (float)max_scale);
-				va0->buffer[k + 3] = pos->buffer[j * 4 + 3];
+			if (scale == max_scale) {
+				memcpy(va0->buffer + (size_t)voff * 4, pos->buffer, (size_t)pos->length * sizeof(i16));
 			}
-			for (i32 j = 0; j < nor->length; ++j) {
-				va1->buffer[j + voff * 2] = nor->buffer[j];
+			else {
+				f32        ratio = scale / max_scale;
+				i16       *dst   = va0->buffer + (size_t)voff * 4;
+				const i16 *src   = pos->buffer;
+				for (i32 j = 0; j < count; ++j) {
+					dst[j * 4]     = util_mesh_floor_i16(src[j * 4] * ratio);
+					dst[j * 4 + 1] = util_mesh_floor_i16(src[j * 4 + 1] * ratio);
+					dst[j * 4 + 2] = util_mesh_floor_i16(src[j * 4 + 2] * ratio);
+					dst[j * 4 + 3] = src[j * 4 + 3];
+				}
 			}
+			memcpy(va1->buffer + (size_t)voff * 2, nor->buffer, (size_t)nor->length * sizeof(i16));
 		}
 
 		voff += count;
@@ -369,14 +389,117 @@ static f32 util_mesh_pack_merged_positions(mesh_object_t_array_t *paint_objects,
 	return max_scale;
 }
 
-static mesh_data_t *util_mesh_build_merged_data(mesh_object_t_array_t *paint_objects, char *name, object_t *parent) {
-	i32 vlen = 0;
-	i32 ilen = 0;
-	for (i32 i = 0; i < paint_objects->length; ++i) {
-		vlen += paint_objects->buffer[i]->data->vertex_arrays->buffer[0]->values->length;
-		ilen += paint_objects->buffer[i]->data->index_array->length;
+#define UTIL_MESH_MERGE_MAX_THREADS 8
+
+typedef struct {
+	mesh_object_t_array_t *paint_objects;
+	i16                   *va0;
+	i16                   *va1;
+	i16                   *va2;
+	i16                   *vatex1;
+	i16                   *vacol;
+	u32                   *ia;
+	i32                    tex1i;
+	i32                    coli;
+	i32                    atlas_stride;
+	f32                    max_scale;
+	size_t                 vstart;
+	size_t                 vend;
+	size_t                 istart;
+	size_t                 iend;
+} util_mesh_merge_job_t;
+
+static void util_mesh_merge_worker(void *param) {
+	util_mesh_merge_job_t *job      = param;
+	mesh_object_t_array_t *pos_objs = job->paint_objects;
+	size_t                 voff = 0, ioff = 0;
+	for (i32 i = 0; i < pos_objs->length; ++i) {
+		mesh_object_t          *o    = pos_objs->buffer[i];
+		vertex_array_t_array_t *vas  = o->data->vertex_arrays;
+		u32_array_t            *ias  = o->data->index_array;
+		size_t                  vcnt = (size_t)(vas->buffer[0]->values->length / 4);
+		size_t                  icnt = (size_t)ias->length;
+
+		size_t lo = job->vstart > voff ? job->vstart - voff : 0;
+		size_t hi = job->vend < voff + vcnt ? (job->vend > voff ? job->vend - voff : 0) : vcnt;
+		if (lo < hi) {
+			const i16 *pos = vas->buffer[0]->values->buffer;
+			const i16 *nor = vas->buffer[1]->values->buffer;
+			const i16 *tex = vas->buffer[2]->values->buffer;
+			if (o->data->scale_pos == job->max_scale) {
+				memcpy(job->va0 + (voff + lo) * 4, pos + lo * 4, (hi - lo) * 4 * sizeof(i16));
+			}
+			else {
+				f32  ratio = o->data->scale_pos / job->max_scale;
+				i16 *dst   = job->va0 + voff * 4;
+				for (size_t j = lo; j < hi; ++j) {
+					dst[j * 4]     = util_mesh_floor_i16(pos[j * 4] * ratio);
+					dst[j * 4 + 1] = util_mesh_floor_i16(pos[j * 4 + 1] * ratio);
+					dst[j * 4 + 2] = util_mesh_floor_i16(pos[j * 4 + 2] * ratio);
+					dst[j * 4 + 3] = pos[j * 4 + 3];
+				}
+			}
+			memcpy(job->va1 + (voff + lo) * 2, nor + lo * 2, (hi - lo) * 2 * sizeof(i16));
+			if (job->atlas_stride == 1) {
+				memcpy(job->va2 + (voff + lo) * 2, tex + lo * 2, (hi - lo) * 2 * sizeof(i16));
+			}
+			else {
+				i32  slot      = _util_mesh_atlas_slot_for_object(o);
+				f32  tile_step = 32767.0f / job->atlas_stride;
+				f32  tile_x    = (slot % job->atlas_stride) * tile_step;
+				f32  tile_y    = (slot / job->atlas_stride) * tile_step;
+				f32  inv_s     = 1.0f / (float)job->atlas_stride;
+				i16 *dst       = job->va2 + voff * 2;
+				for (size_t j = lo; j < hi; ++j) {
+					dst[j * 2]     = tex[j * 2] * inv_s + tile_x;
+					dst[j * 2 + 1] = tex[j * 2 + 1] * inv_s + tile_y;
+				}
+			}
+			if (job->vatex1 != NULL) {
+				memcpy(job->vatex1 + (voff + lo) * 2, vas->buffer[job->tex1i]->values->buffer + lo * 2, (hi - lo) * 2 * sizeof(i16));
+			}
+			if (job->vacol != NULL) {
+				memcpy(job->vacol + (voff + lo) * 4, vas->buffer[job->coli]->values->buffer + lo * 4, (hi - lo) * 4 * sizeof(i16));
+			}
+		}
+
+		size_t ilo = job->istart > ioff ? job->istart - ioff : 0;
+		size_t ihi = job->iend < ioff + icnt ? (job->iend > ioff ? job->iend - ioff : 0) : icnt;
+		if (ilo < ihi) {
+			if (voff == 0) {
+				memcpy(job->ia + ioff + ilo, ias->buffer + ilo, (ihi - ilo) * sizeof(u32));
+			}
+			else {
+				u32       *dst = job->ia + ioff;
+				const u32 *src = ias->buffer;
+				u32        vo  = (u32)voff;
+				for (size_t j = ilo; j < ihi; ++j) {
+					dst[j] = src[j] + vo;
+				}
+			}
+		}
+
+		voff += vcnt;
+		ioff += icnt;
 	}
-	vlen                = math_floor(vlen / 4.0);
+}
+
+static mesh_data_t *util_mesh_build_merged_data(mesh_object_t_array_t *paint_objects, char *name, object_t *parent) {
+	size_t vlen      = 0;
+	size_t ilen      = 0;
+	bool   all_ident = true;
+	f32    max_scale = 0.0f;
+	for (i32 i = 0; i < paint_objects->length; ++i) {
+		mesh_object_t *o = paint_objects->buffer[i];
+		vlen += o->data->vertex_arrays->buffer[0]->values->length / 4;
+		ilen += o->data->index_array->length;
+		if (all_ident && util_mesh_rel_identity(o->base, parent)) {
+			max_scale = math_max(max_scale, o->data->scale_pos);
+		}
+		else {
+			all_ident = false;
+		}
+	}
 	i16_array_t *va0    = i16_array_create(vlen * 4);
 	i16_array_t *va1    = i16_array_create(vlen * 2);
 	i16_array_t *va2    = i16_array_create(vlen * 2);
@@ -389,61 +512,111 @@ static mesh_data_t *util_mesh_build_merged_data(mesh_object_t_array_t *paint_obj
 	_util_mesh_atlas_build_slots();
 	i32 atlas_stride = util_mesh_atlas_stride_merged;
 
-	// Pos, nor
-	f32 max_scale = util_mesh_pack_merged_positions(paint_objects, parent, va0, va1);
-
-	i32 voff = 0;
-	i32 ioff = 0;
-	for (i32 i = 0; i < paint_objects->length; ++i) {
-		vertex_array_t_array_t *vas = paint_objects->buffer[i]->data->vertex_arrays;
-		u32_array_t            *ias = paint_objects->buffer[i]->data->index_array;
-
-		// Tex
-		i32 slot      = _util_mesh_atlas_slot_for_object(paint_objects->buffer[i]);
-		f32 tile_step = 32767.0f / atlas_stride;
-		f32 tile_x    = atlas_stride > 1 ? (slot % atlas_stride) * tile_step : 0.0f;
-		f32 tile_y    = atlas_stride > 1 ? (slot / atlas_stride) * tile_step : 0.0f;
-		for (i32 j = 0; j < vas->buffer[2]->values->length / 2; ++j) {
-			va2->buffer[j * 2 + voff * 2]     = vas->buffer[2]->values->buffer[j * 2] / (float)atlas_stride + tile_x;
-			va2->buffer[j * 2 + 1 + voff * 2] = vas->buffer[2]->values->buffer[j * 2 + 1] / (float)atlas_stride + tile_y;
+	if (all_ident) {
+		if (max_scale <= 0.0f) {
+			max_scale = 1.0f;
 		}
-		// Tex1
-		if (vatex1 != NULL) {
-			for (i32 j = 0; j < vas->buffer[tex1i]->values->length; ++j) {
-				vatex1->buffer[j + voff * 2] = vas->buffer[tex1i]->values->buffer[j];
+		int threads = vlen >= 262144 ? iron_hardware_threads() : 1;
+		if (threads > UTIL_MESH_MERGE_MAX_THREADS) {
+			threads = UTIL_MESH_MERGE_MAX_THREADS;
+		}
+		util_mesh_merge_job_t jobs[UTIL_MESH_MERGE_MAX_THREADS];
+		iron_thread_t         workers[UTIL_MESH_MERGE_MAX_THREADS];
+		for (int ti = 0; ti < threads; ++ti) {
+			jobs[ti] = (util_mesh_merge_job_t){
+			    paint_objects,
+			    va0->buffer,
+			    va1->buffer,
+			    va2->buffer,
+			    vatex1 != NULL ? vatex1->buffer : NULL,
+			    vacol != NULL ? vacol->buffer : NULL,
+			    ia->buffer,
+			    tex1i,
+			    coli,
+			    atlas_stride,
+			    max_scale,
+			    (size_t)vlen * ti / threads,
+			    (size_t)vlen * (ti + 1) / threads,
+			    (size_t)ilen * ti / threads,
+			    (size_t)ilen * (ti + 1) / threads,
+			};
+			if (ti > 0) {
+				iron_thread_init(&workers[ti], util_mesh_merge_worker, &jobs[ti]);
 			}
 		}
-		// Col
-		if (vacol != NULL) {
-			for (i32 j = 0; j < vas->buffer[coli]->values->length; ++j) {
-				vacol->buffer[j + voff * 4] = vas->buffer[coli]->values->buffer[j];
-			}
+		util_mesh_merge_worker(&jobs[0]);
+		for (int ti = 1; ti < threads; ++ti) {
+			iron_thread_wait_and_destroy(&workers[ti]);
 		}
-		// Indices
-		for (i32 j = 0; j < ias->length; ++j) {
-			ia->buffer[j + ioff] = ias->buffer[j] + voff;
-		}
-
-		voff += math_floor(vas->buffer[0]->values->length / 4.0);
-		ioff += math_floor(ias->length);
 	}
-	mesh_data_t *raw = ALLOC_INIT(mesh_data_t, {.name          = name,
-	                                            .vertex_arrays = any_array_create_from_raw(
-	                                                (void *[]){
-	                                                    ALLOC_INIT(vertex_array_t, {.values = va0, .attrib = "pos", .data = "short4norm"}),
-	                                                    ALLOC_INIT(vertex_array_t, {.values = va1, .attrib = "nor", .data = "short2norm"}),
-	                                                    ALLOC_INIT(vertex_array_t, {.values = va2, .attrib = "tex", .data = "short2norm"}),
-	                                                },
-	                                                3),
-	                                            .index_array = ia,
-	                                            .scale_pos   = max_scale,
-	                                            .scale_tex   = 1.0});
+	else {
+		// Pos, nor
+		max_scale = util_mesh_pack_merged_positions(paint_objects, parent, va0, va1);
+
+		i32 voff = 0;
+		i32 ioff = 0;
+		for (i32 i = 0; i < paint_objects->length; ++i) {
+			vertex_array_t_array_t *vas = paint_objects->buffer[i]->data->vertex_arrays;
+			u32_array_t            *ias = paint_objects->buffer[i]->data->index_array;
+
+			// Tex
+			if (atlas_stride == 1) {
+				memcpy(va2->buffer + (size_t)voff * 2, vas->buffer[2]->values->buffer, (size_t)vas->buffer[2]->values->length * sizeof(i16));
+			}
+			else {
+				i32 slot      = _util_mesh_atlas_slot_for_object(paint_objects->buffer[i]);
+				f32 tile_step = 32767.0f / atlas_stride;
+				f32 tile_x    = (slot % atlas_stride) * tile_step;
+				f32 tile_y    = (slot / atlas_stride) * tile_step;
+				f32 inv_s     = 1.0f / (float)atlas_stride;
+				for (i32 j = 0; j < vas->buffer[2]->values->length / 2; ++j) {
+					va2->buffer[j * 2 + voff * 2]     = vas->buffer[2]->values->buffer[j * 2] * inv_s + tile_x;
+					va2->buffer[j * 2 + 1 + voff * 2] = vas->buffer[2]->values->buffer[j * 2 + 1] * inv_s + tile_y;
+				}
+			}
+			// Tex1
+			if (vatex1 != NULL) {
+				memcpy(vatex1->buffer + (size_t)voff * 2, vas->buffer[tex1i]->values->buffer, (size_t)vas->buffer[tex1i]->values->length * sizeof(i16));
+			}
+			// Col
+			if (vacol != NULL) {
+				memcpy(vacol->buffer + (size_t)voff * 4, vas->buffer[coli]->values->buffer, (size_t)vas->buffer[coli]->values->length * sizeof(i16));
+			}
+			// Indices
+			if (voff == 0) {
+				memcpy(ia->buffer + ioff, ias->buffer, (size_t)ias->length * sizeof(u32));
+			}
+			else {
+				u32       *dst = ia->buffer + (size_t)ioff;
+				const u32 *src = ias->buffer;
+				i32        len = ias->length;
+				for (i32 j = 0; j < len; ++j) {
+					dst[j] = src[j] + (u32)voff;
+				}
+			}
+
+			voff += vas->buffer[0]->values->length / 4;
+			ioff += ias->length;
+		}
+	}
+	mesh_data_t *raw   = calloc(1, sizeof(mesh_data_t));
+	raw->name          = name;
+	raw->vertex_arrays = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_array_create("pos", "short4norm", va0),
+	        vertex_array_create("nor", "short2norm", va1),
+	        vertex_array_create("tex", "short2norm", va2),
+	    },
+	    3);
+	raw->index_array = ia;
+	raw->scale_pos   = max_scale;
+	raw->scale_tex   = 1.0;
 	if (vatex1 != NULL) {
-		vertex_array_t *va = ALLOC_INIT(vertex_array_t, {.values = vatex1, .attrib = "tex1", .data = "short2norm"});
+		vertex_array_t *va = vertex_array_create("tex1", "short2norm", vatex1);
 		any_array_push(raw->vertex_arrays, va);
 	}
 	if (vacol != NULL) {
-		vertex_array_t *va = ALLOC_INIT(vertex_array_t, {.values = vacol, .attrib = "col", .data = "short4norm"});
+		vertex_array_t *va = vertex_array_create("col", "short4norm", vacol);
 		any_array_push(raw->vertex_arrays, va);
 	}
 	return raw;
@@ -1213,23 +1386,35 @@ void util_mesh_uv_unwrap(mesh_object_t_array_t *objects) {
 	i16_array_t *merged_nora = mmd->vertex_arrays->buffer[1]->values;
 	u32_array_t *merged_inda = mmd->index_array;
 
-	i16_array_t *posa      = i16_array_create(merged_posa->length);
-	i16_array_t *nora      = i16_array_create(merged_nora->length);
-	f32          max_scale = util_mesh_pack_merged_positions(util_mesh_merged_objects, NULL, posa, nora);
+	i16_array_t *posa = i16_array_create(merged_posa->length);
+	i16_array_t *nora = i16_array_create(merged_nora->length);
+	memcpy(posa->buffer, merged_posa->buffer, (size_t)merged_posa->length * sizeof(i16));
+	memcpy(nora->buffer, merged_nora->buffer, (size_t)merged_nora->length * sizeof(i16));
 
 	u32_array_t *inda = malloc(sizeof(u32_array_t));
 	inda->length = inda->capacity = merged_inda->length;
-	inda->buffer                  = malloc(merged_inda->length * sizeof(u32));
-	memcpy(inda->buffer, merged_inda->buffer, merged_inda->length * sizeof(u32));
+	inda->buffer                  = malloc((size_t)merged_inda->length * sizeof(u32));
+	memcpy(inda->buffer, merged_inda->buffer, (size_t)merged_inda->length * sizeof(u32));
 
-	raw_mesh_t *mesh = ALLOC_INIT(raw_mesh_t, {.posa = posa, .nora = nora, .texa = NULL, .inda = inda});
+	raw_mesh_t *mesh = calloc(1, sizeof(raw_mesh_t));
+	mesh->posa       = posa;
+	mesh->nora       = nora;
+	mesh->texa       = NULL;
+	mesh->inda       = inda;
 	util_uv_unwrap_run(mesh);
 
 	i32 ioff = 0;
 	for (i32 i = 0; i < objects->length; ++i) {
-		mesh_data_t *md      = objects->buffer[i]->data;
-		i32          ilen    = md->index_array->length;
-		f32          rescale = max_scale / md->scale_pos;
+		mesh_data_t *md       = objects->buffer[i]->data;
+		u32_array_t *old_inda = md->index_array;
+		i32          ilen     = old_inda->length;
+		if (ilen == 0) {
+			continue;
+		}
+
+		i16_array_t *old_posa = md->vertex_arrays->buffer[0]->values;
+		i16_array_t *old_nora = md->vertex_arrays->buffer[1]->values;
+		i16_array_t *old_texa = md->vertex_arrays->buffer[2]->values;
 
 		i16_array_t *new_posa = i16_array_create(ilen * 4);
 		i16_array_t *new_nora = i16_array_create(ilen * 2);
@@ -1237,26 +1422,52 @@ void util_mesh_uv_unwrap(mesh_object_t_array_t *objects) {
 		u32_array_t *new_inda = u32_array_create(ilen);
 
 		for (i32 j = 0; j < ilen; ++j) {
-			i32 src                     = (ioff + j) * 4;
-			new_posa->buffer[j * 4]     = (i16)math_floor(mesh->posa->buffer[src] * rescale);
-			new_posa->buffer[j * 4 + 1] = (i16)math_floor(mesh->posa->buffer[src + 1] * rescale);
-			new_posa->buffer[j * 4 + 2] = (i16)math_floor(mesh->posa->buffer[src + 2] * rescale);
-			new_posa->buffer[j * 4 + 3] = mesh->posa->buffer[src + 3];
+			u32 vi                      = old_inda->buffer[j];
+			new_posa->buffer[j * 4]     = old_posa->buffer[vi * 4];
+			new_posa->buffer[j * 4 + 1] = old_posa->buffer[vi * 4 + 1];
+			new_posa->buffer[j * 4 + 2] = old_posa->buffer[vi * 4 + 2];
+			new_posa->buffer[j * 4 + 3] = old_posa->buffer[vi * 4 + 3];
+			new_nora->buffer[j * 2]     = old_nora->buffer[vi * 2];
+			new_nora->buffer[j * 2 + 1] = old_nora->buffer[vi * 2 + 1];
+			new_inda->buffer[j]         = (u32)j;
 		}
-		for (i32 j = 0; j < ilen * 2; ++j) {
-			new_nora->buffer[j] = mesh->nora->buffer[ioff * 2 + j];
-		}
-		for (i32 j = 0; j < ilen * 2; ++j) {
-			new_texa->buffer[j] = mesh->texa->buffer[ioff * 2 + j];
-		}
-		for (i32 j = 0; j < ilen; ++j) {
-			new_inda->buffer[j] = (u32)j;
+		memcpy(new_texa->buffer, mesh->texa->buffer + (size_t)ioff * 2, (size_t)ilen * 2 * sizeof(i16));
+
+		for (i32 va = 3; va < md->vertex_arrays->length; ++va) {
+			vertex_array_t *v     = md->vertex_arrays->buffer[va];
+			i32             vsize = mesh_data_get_vertex_size(v->data);
+			i16_array_t    *old_v = v->values;
+			i16_array_t    *new_v = i16_array_create(ilen * vsize);
+			for (i32 j = 0; j < ilen; ++j) {
+				u32 vi = old_inda->buffer[j];
+				for (i32 k = 0; k < vsize; ++k) {
+					new_v->buffer[j * vsize + k] = old_v->buffer[vi * vsize + k];
+				}
+			}
+			v->values = new_v;
+			if (md->_->owns_arrays && old_v != NULL) {
+				array_free(old_v);
+				free(old_v);
+			}
 		}
 
 		md->vertex_arrays->buffer[0]->values = new_posa;
 		md->vertex_arrays->buffer[1]->values = new_nora;
 		md->vertex_arrays->buffer[2]->values = new_texa;
 		md->index_array                      = new_inda;
+
+		if (md->_->owns_arrays) {
+			array_free(old_posa);
+			free(old_posa);
+			array_free(old_nora);
+			free(old_nora);
+			if (old_texa != NULL) {
+				array_free(old_texa);
+				free(old_texa);
+			}
+			array_free(old_inda);
+			free(old_inda);
+		}
 
 		mesh_data_build(md);
 		ioff += ilen;
@@ -1270,6 +1481,7 @@ void util_mesh_uv_unwrap(mesh_object_t_array_t *objects) {
 	free(mesh->texa);
 	free(mesh->inda->buffer);
 	free(mesh->inda);
+	free(mesh);
 
 	util_mesh_merge(NULL);
 	util_uv_uvmap_cached = false;
@@ -1822,17 +2034,18 @@ static void _util_mesh_decimate(mesh_object_t *o, f32 ratio) {
 	free(remap);
 	free(compact_id);
 
-	mesh_data_t *raw = ALLOC_INIT(mesh_data_t, {.name          = string("%s_decimated", o->base->name),
-	                                            .vertex_arrays = any_array_create_from_raw(
-	                                                (void *[]){
-	                                                    ALLOC_INIT(vertex_array_t, {.values = new_va0, .attrib = "pos", .data = "short4norm"}),
-	                                                    ALLOC_INIT(vertex_array_t, {.values = new_va1, .attrib = "nor", .data = "short2norm"}),
-	                                                    ALLOC_INIT(vertex_array_t, {.values = new_va2, .attrib = "tex", .data = "short2norm"}),
-	                                                },
-	                                                3),
-	                                            .index_array = new_inda,
-	                                            .scale_pos   = o->data->scale_pos,
-	                                            .scale_tex   = 1.0});
+	mesh_data_t *raw   = calloc(1, sizeof(mesh_data_t));
+	raw->name          = string("%s_decimated", o->base->name);
+	raw->vertex_arrays = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_array_create("pos", "short4norm", new_va0),
+	        vertex_array_create("nor", "short2norm", new_va1),
+	        vertex_array_create("tex", "short2norm", new_va2),
+	    },
+	    3);
+	raw->index_array = new_inda;
+	raw->scale_pos   = o->data->scale_pos;
+	raw->scale_tex   = 1.0;
 
 	mesh_data_t *new_data    = mesh_data_create(raw);
 	new_data->_->owns_arrays = true;
@@ -2557,17 +2770,18 @@ static void _util_mesh_bevel(mesh_object_t *o, f32 amount) {
 	array_delete(next_ring);
 	array_delete(out);
 
-	mesh_data_t *raw         = ALLOC_INIT(mesh_data_t, {.name          = string("%s_beveled", o->base->name),
-	                                                    .vertex_arrays = any_array_create_from_raw(
-	                                                        (void *[]){
-	                                                            ALLOC_INIT(vertex_array_t, {.values = new_va0, .attrib = "pos", .data = "short4norm"}),
-	                                                            ALLOC_INIT(vertex_array_t, {.values = new_va1, .attrib = "nor", .data = "short2norm"}),
-	                                                            ALLOC_INIT(vertex_array_t, {.values = new_va2, .attrib = "tex", .data = "short2norm"}),
-	                                                        },
-	                                                        3),
-	                                                    .index_array = new_inda,
-	                                                    .scale_pos   = o->data->scale_pos,
-	                                                    .scale_tex   = 1.0});
+	mesh_data_t *raw   = calloc(1, sizeof(mesh_data_t));
+	raw->name          = string("%s_beveled", o->base->name);
+	raw->vertex_arrays = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_array_create("pos", "short4norm", new_va0),
+	        vertex_array_create("nor", "short2norm", new_va1),
+	        vertex_array_create("tex", "short2norm", new_va2),
+	    },
+	    3);
+	raw->index_array         = new_inda;
+	raw->scale_pos           = o->data->scale_pos;
+	raw->scale_tex           = 1.0;
 	mesh_data_t *new_data    = mesh_data_create(raw);
 	new_data->_->owns_arrays = true;
 	if (!util_mesh_data_is_shared(o->data)) {
@@ -2680,17 +2894,18 @@ static void _util_mesh_subdivide(mesh_object_t *o) {
 		new_inda->buffer[b + 11] = e2;
 	}
 
-	mesh_data_t *raw          = ALLOC_INIT(mesh_data_t, {.name          = string("%s_subdivided", o->base->name),
-	                                                     .vertex_arrays = any_array_create_from_raw(
-	                                                         (void *[]){
-	                                                             ALLOC_INIT(vertex_array_t, {.values = new_va0, .attrib = "pos", .data = "short4norm"}),
-	                                                             ALLOC_INIT(vertex_array_t, {.values = new_va1, .attrib = "nor", .data = "short2norm"}),
-	                                                             ALLOC_INIT(vertex_array_t, {.values = new_va2, .attrib = "tex", .data = "short2norm"}),
-	                                                         },
-	                                                         3),
-	                                                     .index_array = new_inda,
-	                                                     .scale_pos   = o->data->scale_pos,
-	                                                     .scale_tex   = o->data->scale_tex});
+	mesh_data_t *raw   = calloc(1, sizeof(mesh_data_t));
+	raw->name          = string("%s_subdivided", o->base->name);
+	raw->vertex_arrays = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_array_create("pos", "short4norm", new_va0),
+	        vertex_array_create("nor", "short2norm", new_va1),
+	        vertex_array_create("tex", "short2norm", new_va2),
+	    },
+	    3);
+	raw->index_array          = new_inda;
+	raw->scale_pos            = o->data->scale_pos;
+	raw->scale_tex            = o->data->scale_tex;
 	mesh_data_t *new_data2    = mesh_data_create(raw);
 	new_data2->_->owns_arrays = true;
 	if (!util_mesh_data_is_shared(o->data)) {
@@ -2818,7 +3033,9 @@ mesh_object_t *util_mesh_duplicate_object(mesh_object_t *so) {
 }
 
 void util_mesh_duplicate() {
-	mesh_object_t *dup = util_mesh_duplicate_object(g_context->paint_object);
+	mesh_object_t *dup = rig_index_of_object(g_context->paint_object) >= 0
+	                         ? (rig_duplicate(rig_index_of_object(g_context->paint_object)), g_context->paint_object)
+	                         : util_mesh_duplicate_object(g_context->paint_object);
 	if (dup != NULL) {
 		g_context->paint_object   = dup;
 		ui_header_handle->redraws = 2;
@@ -2965,7 +3182,9 @@ void util_mesh_split(mesh_object_t *o) {
 		for (i32 k = 0; k < vas->length; ++k) {
 			vertex_array_t *src    = vas->buffer[k];
 			i32             stride = math_floor(src->values->length / (f32)num_verts);
-			vertex_array_t *va     = ALLOC_INIT(vertex_array_t, {.attrib = string_copy(src->attrib), .data = string_copy(src->data)});
+			vertex_array_t *va     = calloc(1, sizeof(vertex_array_t));
+			va->attrib             = string_copy(src->attrib);
+			va->data               = string_copy(src->data);
 			va->values             = i16_array_create(vcount[c] * stride);
 			any_array_push(raw->vertex_arrays, va);
 		}

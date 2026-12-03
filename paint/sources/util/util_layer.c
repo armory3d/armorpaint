@@ -670,7 +670,7 @@ void layers_set_object_mask() {
 	else {
 		i32 atlas_mask = g_context->layer_filter > g_project->_->paint_objects->length ? g_context->layer_filter : slot_layer_get_object_mask(g_context->layer);
 		bool is_atlas  = atlas_mask > g_project->_->paint_objects->length;
-		if (g_context->merged_object == NULL || is_atlas || g_context->merged_object_is_atlas) {
+		if (g_project->_->paint_objects->length > 1 && (g_context->merged_object == NULL || is_atlas || g_context->merged_object_is_atlas)) {
 			mesh_object_t_array_t *visibles = is_atlas ? project_get_atlas_objects(atlas_mask) : NULL;
 			util_mesh_merge(visibles);
 		}
@@ -845,6 +845,9 @@ slot_layer_t *layers_new_text_layer() {
 
 void layers_create_fill_layer_on_next_frame(void *_) {
 	slot_layer_t *l = layers_new_layer(false, _layers_position, NULL);
+	if (l == NULL) {
+		return;
+	}
 	history_new_layer();
 	l->uv_type = _layers_uv_type;
 	if (!mat4_isnan(_layers_decal_mat)) {
@@ -877,7 +880,7 @@ void layers_create_fill_layer(uv_type_t uv_type, mat4_t decal_mat, i32 position,
 void tab_materials_button_new_on_next_frame(void *_);
 
 void layers_create_filter_on_next_frame(void *_) {
-	if (slot_layer_get_filters(g_context->layer, true) != NULL) {
+	if (slot_layer_get_filters(g_context->layer, true) != NULL || g_project->_->layers->length > layers_max_layers) {
 		return;
 	}
 
@@ -915,8 +918,7 @@ void layers_create_filter_on_next_frame(void *_) {
 	n->y                                 = 100;
 
 	for (int i = 0; i < 9; ++i) {
-		ui_node_link_t *l =
-		    ALLOC_INIT(ui_node_link_t, {.id = ui_next_link_id(canvas->links), .from_id = n->id, .from_socket = i, .to_id = nout->id, .to_socket = i});
+		ui_node_link_t *l = ui_node_link_create(ui_next_link_id(canvas->links), n->id, i, nout->id, i);
 		any_array_push(canvas->links, l);
 	}
 
@@ -941,26 +943,38 @@ void layers_create_image_mask(asset_t *asset) {
 }
 
 void layers_create_image_layer(asset_t *asset) {
-	history_new_layer();
 	slot_layer_t *m = layers_new_layer(false, -1, NULL);
+	if (m == NULL) {
+		return;
+	}
+	history_new_layer();
 	slot_layer_clear(m, 0x00000000, project_get_image(asset), 1.0, layers_default_rough, 0.0);
 	g_context->layer_preview_dirty = true;
 }
 
 void layers_create_color_layer_on_next_frame(void *_) {
 	slot_layer_t *l = layers_new_layer(false, _layers_position, NULL);
+	if (l == NULL) {
+		return;
+	}
 	history_new_layer();
-	l->uv_type     = UV_TYPE_UVMAP;
-	l->object_mask = g_context->layer_filter;
+	l->uv_type = UV_TYPE_UVMAP;
+	if (_layers_object_mask >= 0 && _layers_object_mask != l->object_mask) {
+		l->object_mask = _layers_object_mask;
+		layers_set_object_mask();
+		make_material_parse_mesh_material();
+	}
 	slot_layer_clear(l, _layers_base_color, NULL, _layers_occlusion, _layers_roughness, _layers_metallic);
 }
 
-void layers_create_color_layer(i32 base_color, f32 occlusion, f32 roughness, f32 metallic, i32 position) {
-	_layers_base_color = base_color;
-	_layers_occlusion  = occlusion;
-	_layers_roughness  = roughness;
-	_layers_metallic   = metallic;
-	_layers_position   = position;
+// object_mask -1 keeps the layer filter
+void layers_create_color_layer(i32 base_color, f32 occlusion, f32 roughness, f32 metallic, i32 position, i32 object_mask) {
+	_layers_base_color  = base_color;
+	_layers_occlusion   = occlusion;
+	_layers_roughness   = roughness;
+	_layers_metallic    = metallic;
+	_layers_position    = position;
+	_layers_object_mask = object_mask;
 
 	sys_notify_on_next_frame(&layers_create_color_layer_on_next_frame, NULL);
 }
@@ -1020,7 +1034,9 @@ static void layers_bake_opacity(slot_layer_t *l) {
 	}
 	else if (l->mask_opacity < 1.0) {
 		render_target_t *black = any_map_get(render_path_render_targets, "empty_black");
-		slot_layer_t    *m     = ALLOC_INIT(slot_layer_t, {.texpaint = black->_image, .mask_opacity = 1.0 - l->mask_opacity});
+		slot_layer_t    *m     = calloc(1, sizeof(slot_layer_t));
+		m->texpaint            = black->_image;
+		m->mask_opacity        = 1.0 - l->mask_opacity;
 		layers_apply_mask(l, m);
 		free(m);
 		l->mask_opacity = 1.0;
@@ -1427,7 +1443,8 @@ slot_layer_t *layers_flatten(bool height_to_normal, slot_layer_t_array_t *layers
 			layers_make_temp_mask_img();
 			draw_begin(pipes_temp_mask_image, GPU_CLEAR_COLOR, 0xffffffff);
 			draw_end();
-			slot_layer_t *l1 = ALLOC_INIT(slot_layer_t, {.texpaint = pipes_temp_mask_image});
+			slot_layer_t *l1 = calloc(1, sizeof(slot_layer_t));
+			l1->texpaint     = pipes_temp_mask_image;
 			for (i32 i = 0; i < l1masks->length; ++i) {
 				layers_merge_layer(l1, layers_move_preview(l1masks->buffer[i]), false);
 			}
@@ -1526,7 +1543,10 @@ slot_layer_t *layers_flatten(bool height_to_normal, slot_layer_t_array_t *layers
 		layers_draw_mesh_materials();
 	}
 
-	slot_layer_t *l0 = ALLOC_INIT(slot_layer_t, {.texpaint = layers_expa, .texpaint_nor = layers_expb, .texpaint_pack = layers_expc});
+	slot_layer_t *l0  = calloc(1, sizeof(slot_layer_t));
+	l0->texpaint      = layers_expa;
+	l0->texpaint_nor  = layers_expb;
+	l0->texpaint_pack = layers_expc;
 
 	// Merge height map into normal map
 	if (height_to_normal && make_material_height_used) {

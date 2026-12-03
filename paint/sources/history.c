@@ -538,7 +538,9 @@ void history_undo() {
 			history_swap_object_transform(step);
 		}
 		else if (step->action == HISTORY_ACTION_DELETE_NODE_GROUP) {
-			node_group_t *ng = ALLOC_INIT(node_group_t, {.canvas = NULL, .nodes = ui_nodes_create()});
+			node_group_t *ng = calloc(1, sizeof(node_group_t));
+			ng->canvas       = NULL;
+			ng->nodes        = ui_nodes_create();
 			array_insert(history_groups(step), step->canvas_group, ng);
 			history_swap_canvas(step);
 		}
@@ -878,12 +880,15 @@ void history_reset() {
 		array_free(history_steps);
 		free(history_steps);
 	}
-	history_steps = any_array_create_from_raw(
-	    (void *[]){
-	        ALLOC_INIT(history_step_t,
-			           {.name = tr("New"), .layer = 0, .layer_type = LAYER_SLOT_TYPE_LAYER, .layer_parent = -1, .object = 0, .material = 0, .brush = 0}),
-	    },
-	    1);
+	history_step_t *step       = calloc(1, sizeof(history_step_t));
+	step->name                 = tr("New");
+	step->layer                = 0;
+	step->layer_type           = LAYER_SLOT_TYPE_LAYER;
+	step->layer_parent         = -1;
+	step->object               = 0;
+	step->material             = 0;
+	step->brush                = 0;
+	history_steps              = any_array_create_from_raw((void *[]){step}, 1);
 	history_undos              = 0;
 	history_redos              = 0;
 	history_undo_i             = 0;
@@ -932,20 +937,20 @@ history_step_t *history_push(history_action_t action) {
 	i32 mpos = array_index_of(g_project->_->materials, g_context->material);
 	i32 bpos = array_index_of(g_project->_->brushes, g_context->brush);
 
-	history_step_t *step =
-	    ALLOC_INIT(history_step_t, {.name           = name,
-		                            .action         = action,
-		                            .layer          = lpos,
-		                            .layer_type     = slot_layer_is_mask(g_context->layer)    ? LAYER_SLOT_TYPE_MASK
-		                                              : slot_layer_is_group(g_context->layer) ? LAYER_SLOT_TYPE_GROUP
-		                                                                                      : LAYER_SLOT_TYPE_LAYER,
-		                            .layer_parent   = g_context->layer->parent == NULL ? -1 : array_index_of(g_project->_->layers, g_context->layer->parent),
-		                            .object         = opos,
-		                            .material       = mpos,
-		                            .brush          = bpos,
-		                            .layer_opacity  = g_context->layer->mask_opacity,
-		                            .layer_object   = g_context->layer->object_mask,
-		                            .layer_blending = g_context->layer->blending});
+	history_step_t *step = calloc(1, sizeof(history_step_t));
+	step->name           = name;
+	step->action         = action;
+	step->layer          = lpos;
+	step->layer_type     = slot_layer_is_mask(g_context->layer)    ? LAYER_SLOT_TYPE_MASK
+	                       : slot_layer_is_group(g_context->layer) ? LAYER_SLOT_TYPE_GROUP
+	                                                               : LAYER_SLOT_TYPE_LAYER;
+	step->layer_parent   = g_context->layer->parent == NULL ? -1 : array_index_of(g_project->_->layers, g_context->layer->parent);
+	step->object         = opos;
+	step->material       = mpos;
+	step->brush          = bpos;
+	step->layer_opacity  = g_context->layer->mask_opacity;
+	step->layer_object   = g_context->layer->object_mask;
+	step->layer_blending = g_context->layer->blending;
 
 	step->undo_slots           = history_pending_undo_slots;
 	history_pending_undo_slots = 0;

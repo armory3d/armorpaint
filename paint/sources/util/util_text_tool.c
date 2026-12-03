@@ -1,6 +1,7 @@
 
 #include "../global.h"
-#include <stb_truetype.h>
+#define IRON_TTF_HEADER_ONLY
+#include <iron_ttf.c>
 
 #define TEXT_TOOL_CURVE_STEPS 6
 #define TEXT_TOOL_SMOOTH_DOT  0.8 // Outline corners bending less than this are shaded smooth
@@ -105,23 +106,23 @@ static bool _text_contour_contains(text_contour_t *c, text_pt_t p) {
 }
 
 // Fills the contours of a glyph, x and y are in font units scaled to the text size
-static void _text_glyph_contours(stbtt_fontinfo *info, i32 glyph, f32 scale, f32 pen_x) {
+static void _text_glyph_contours(iron_ttf_t *info, i32 glyph, f32 scale, f32 pen_x) {
 	_text_pts_count      = 0;
 	_text_contours_count = 0;
-	stbtt_vertex *verts;
-	i32           num_verts = stbtt_GetGlyphShape(info, glyph, &verts);
-	f32           px        = 0.0;
-	f32           py        = 0.0;
+	iron_ttf_vertex_t *verts;
+	i32                num_verts = iron_ttf_get_glyph_shape(info, glyph, &verts);
+	f32                px        = 0.0;
+	f32                py        = 0.0;
 	for (i32 i = 0; i < num_verts; ++i) {
-		stbtt_vertex *v = &verts[i];
-		f32           x = pen_x + v->x * scale;
-		f32           y = v->y * scale;
-		if (v->type == STBTT_vmove) {
+		iron_ttf_vertex_t *v = &verts[i];
+		f32                x = pen_x + v->x * scale;
+		f32                y = v->y * scale;
+		if (v->type == IRON_TTF_VMOVE) {
 			_text_contour_end();
 			_text_contour_begin();
 			_text_contour_point(x, y);
 		}
-		else if (v->type == STBTT_vline) {
+		else if (v->type == IRON_TTF_VLINE) {
 			_text_contour_point(x, y);
 		}
 		else {
@@ -132,7 +133,7 @@ static void _text_glyph_contours(stbtt_fontinfo *info, i32 glyph, f32 scale, f32
 			for (i32 k = 1; k <= TEXT_TOOL_CURVE_STEPS; ++k) {
 				f32 t = k / (f32)TEXT_TOOL_CURVE_STEPS;
 				f32 u = 1.0 - t;
-				if (v->type == STBTT_vcurve) {
+				if (v->type == IRON_TTF_VCURVE) {
 					_text_contour_point(u * u * px + 2.0 * u * t * cx + t * t * x, u * u * py + 2.0 * u * t * cy + t * t * y);
 				}
 				else {
@@ -145,7 +146,7 @@ static void _text_glyph_contours(stbtt_fontinfo *info, i32 glyph, f32 scale, f32
 		py = y;
 	}
 	_text_contour_end();
-	stbtt_FreeShape(info, verts);
+	iron_ttf_free_shape(verts);
 
 	// Nesting decides what is a hole, the winding differs between font formats
 	for (i32 i = 0; i < _text_contours_count; ++i) {
@@ -418,27 +419,27 @@ static void _text_sides(text_contour_t *c) {
 	free(p);
 }
 
-static bool _text_font_info(stbtt_fontinfo *info) {
+static bool _text_font_info(iron_ttf_t *info) {
 	draw_font_t *font = g_context->font->font;
 	draw_font_init(font);
-	return stbtt_InitFont(info, font->blob, font->offset) != 0;
+	return iron_ttf_init(info, font->blob, font->offset) != 0;
 }
 
 // Scale from font units and the width of the text, false when there is nothing to place
-static bool _text_measure(stbtt_fontinfo *info, f32 *scale, f32 *width) {
+static bool _text_measure(iron_ttf_t *info, f32 *scale, f32 *width) {
 	char *text = g_context->text_tool_text;
 	if (text == NULL || text[0] == '\0' || !_text_font_info(info)) {
 		return false;
 	}
-	*scale   = stbtt_ScaleForPixelHeight(info, math_max(util_text_tool_size, TEXT_TOOL_MIN_DEPTH));
+	*scale   = iron_ttf_scale_for_pixel_height(info, math_max(util_text_tool_size, TEXT_TOOL_MIN_DEPTH));
 	i32 pen  = 0;
 	i32 last = 0;
 	for (i32 i = 0; text[i] != '\0';) {
-		i32 glyph = stbtt_FindGlyphIndex(info, string_utf8_decode(text + i, &i));
+		i32 glyph = iron_ttf_find_glyph(info, string_utf8_decode(text + i, &i));
 		i32 advance;
 		i32 lsb;
-		stbtt_GetGlyphHMetrics(info, glyph, &advance, &lsb);
-		pen += advance + (last != 0 ? stbtt_GetGlyphKernAdvance(info, last, glyph) : 0);
+		iron_ttf_get_hmetrics(info, glyph, &advance, &lsb);
+		pen += advance + (last != 0 ? iron_ttf_get_kern_advance(info, last, glyph) : 0);
 		last = glyph;
 	}
 	*width = pen * *scale;
@@ -447,16 +448,16 @@ static bool _text_measure(stbtt_fontinfo *info, f32 *scale, f32 *width) {
 
 // Origin is at the bottom center
 static mesh_geo_t *_text_make_geo() {
-	stbtt_fontinfo info;
-	f32            scale;
-	f32            width;
+	iron_ttf_t info;
+	f32        scale;
+	f32        width;
 	if (!_text_measure(&info, &scale, &width)) {
 		return NULL;
 	}
 	i32 ascent;
 	i32 descent;
 	i32 line_gap;
-	stbtt_GetFontVMetrics(&info, &ascent, &descent, &line_gap);
+	iron_ttf_get_vmetrics(&info, &ascent, &descent, &line_gap);
 
 	_text_verts_count = 0;
 	_text_inds_count  = 0;
@@ -469,11 +470,11 @@ static mesh_geo_t *_text_make_geo() {
 	i32   pen  = 0;
 	i32   last = 0;
 	for (i32 i = 0; text[i] != '\0';) {
-		i32 glyph = stbtt_FindGlyphIndex(&info, string_utf8_decode(text + i, &i));
+		i32 glyph = iron_ttf_find_glyph(&info, string_utf8_decode(text + i, &i));
 		i32 advance;
 		i32 lsb;
-		stbtt_GetGlyphHMetrics(&info, glyph, &advance, &lsb);
-		pen += last != 0 ? stbtt_GetGlyphKernAdvance(&info, last, glyph) : 0;
+		iron_ttf_get_hmetrics(&info, glyph, &advance, &lsb);
+		pen += last != 0 ? iron_ttf_get_kern_advance(&info, last, glyph) : 0;
 		_text_glyph_contours(&info, glyph, scale, pen * scale - width / 2.0);
 		// Lift the descenders above the ground
 		for (i32 j = 0; j < _text_pts_count; ++j) {
@@ -545,10 +546,10 @@ void util_text_tool_update() {
 
 // Baseline of the text under the mouse, called while drawing the cursor
 void util_text_tool_render() {
-	vec4_t         p;
-	stbtt_fontinfo info;
-	f32            scale;
-	f32            width;
+	vec4_t     p;
+	iron_ttf_t info;
+	f32        scale;
+	f32        width;
 	if (g_context->tool != TOOL_TYPE_TEXT_MESH || !util_tool_input_enabled() || !util_tool_ground_point(&p) || !_text_measure(&info, &scale, &width)) {
 		return;
 	}

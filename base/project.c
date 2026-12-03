@@ -3,13 +3,13 @@
 project_t *main() {
 	project_t *project = project_create("Base");
 	add_include_dir(project, "sources");
-	add_include_dir(project, "sources/libs");
+	add_include_dir(project, "tools/minic");
 	add_shaders(project, "shaders/*.shader");
 	add_assets(project, "assets/*", "data/{name}", 0);
 	add_assets(project, "assets/licenses/**", "data/licenses/{name}", 0);
 	add_assets(project, "assets/themes/*.json", "data/themes/{name}", 0);
 	add_cfiles(project, "sources/*.c");
-	add_cfiles(project, "sources/kong/dir.c");
+	add_cfiles(project, "tools/kong/dir.c");
 	add_define(project, string("EMBED_H_PATH=\"%s/build/embed.h\"", flags->dirname));
 
 	if (platform == PLATFORM_WINDOWS) {
@@ -152,15 +152,15 @@ project_t *main() {
 
 	if (flags->with_kong) {
 		add_define(project, "WITH_KONG");
-		add_cfiles(project, "sources/kong/dir.c");
-		add_cfiles(project, "sources/kong/kong.c");
-		add_cfiles(project, "sources/kong/kong_cstyle.c");
-		add_cfiles(project, "sources/kong/stb_ds.c");
-		add_cfiles(project, "sources/kong/kong_spirv.c");
-		add_cfiles(project, "sources/kong/kong_spirv_opt.c");
-		add_cfiles(project, "sources/kong/kong_wgsl.c");
+		add_cfiles(project, "tools/kong/dir.c");
+		add_cfiles(project, "tools/kong/kong.c");
+		add_cfiles(project, "tools/kong/kong_cstyle.c");
+		add_cfiles(project, "tools/kong/stb_ds.c");
+		add_cfiles(project, "tools/kong/kong_spirv.c");
+		add_cfiles(project, "tools/kong/kong_spirv_opt.c");
+		add_cfiles(project, "tools/kong/kong_wgsl.c");
 		if (platform == PLATFORM_MACOS || platform == PLATFORM_IOS) {
-			add_cfiles(project, "sources/kong/kong_metal.c");
+			add_cfiles(project, "tools/kong/kong_metal.c");
 		}
 	}
 
@@ -217,18 +217,16 @@ project_t *main() {
 
 	if (flags->with_audio) {
 		add_define(project, "IRON_AUDIO");
-		add_cfiles(project, "sources/libs/stb_vorbis.c");
 	}
 
 	if (flags->with_eval) {
 		add_define(project, "WITH_EVAL");
-		add_cfiles(project, "sources/libs/minic.c");
-		add_cfiles(project, "sources/libs/minic_tests.c");
+		add_cfiles(project, "tools/minic/minic.c");
+		add_cfiles(project, "tools/minic/minic_tests.c");
 	}
 
 	if (flags->with_bc7) {
 		add_define(project, "WITH_BC7");
-		add_cfiles(project, "sources/libs/bc7enc.c");
 		if (graphics != GRAPHICS_WEBGPU) {
 			add_shader(project, "shaders/compute/gpu_bc7.shader", "gpu_bc7", "");
 		}
@@ -272,7 +270,6 @@ project_t *main() {
 
 	if (flags->with_nfd && (platform == PLATFORM_WINDOWS || platform == PLATFORM_LINUX || platform == PLATFORM_MACOS)) {
 		add_define(project, "WITH_NFD");
-		add_cfiles(project, "sources/libs/nfd.c");
 		if (platform == PLATFORM_LINUX) {
 			add_include_dir(project, "/usr/include/gtk-3.0");
 			add_include_dir(project, "/usr/include/glib-2.0");
@@ -287,21 +284,8 @@ project_t *main() {
 			add_lib(project, "dl"); // gtk-3 is loaded at runtime, see nfd_gtk.h
 		}
 		else if (platform == PLATFORM_MACOS) {
-			add_cfiles(project, "sources/libs/nfd.m");
+			add_cfiles(project, "sources/nfd.m");
 		}
-	}
-
-	if (flags->with_compress) {
-		add_define(project, "WITH_COMPRESS");
-		add_cfiles(project, "sources/libs/untar.c");
-	}
-
-	if (flags->with_image_write) {
-		add_define(project, "WITH_IMAGE_WRITE");
-	}
-
-	if (flags->with_video_write) {
-		add_define(project, "WITH_VIDEO_WRITE");
 	}
 
 	project_flatten(project);

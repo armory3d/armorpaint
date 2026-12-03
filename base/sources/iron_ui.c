@@ -1,5 +1,4 @@
 #include "iron_ui.h"
-#include "iron_alloc.h"
 #include "iron_draw.h"
 #include "iron_file.h"
 #include "iron_gpu.h"
@@ -37,7 +36,7 @@ void (*ui_on_tab_drop)(int *, int, int *, int) = NULL; // Tab reorder via drag a
 void (*ui_on_tab_context_menu)(int *, int)     = NULL; // Tab name was right clicked
 bool (*ui_on_tab_dock)(int *)                  = NULL; // Tab group takes part in drag and drop, all groups do when not set
 #ifdef WITH_EVAL
-#include "libs/minic.h"
+#include "minic.h"
 #endif
 
 f32_array_t *_ui_row2 = NULL;

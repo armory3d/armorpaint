@@ -70,14 +70,15 @@ void parse_normal_map_color_input(ui_node_socket_t *inp) {
 }
 
 shader_out_t *parser_material_parse_shader(ui_node_t *node, ui_node_socket_t *socket) {
-	shader_out_t *sout = TMP_ALLOC_INIT(shader_out_t, {.out_basecol    = "float3(0.8, 0.8, 0.8)",
-	                                                   .out_roughness  = "0.0",
-	                                                   .out_metallic   = "0.0",
-	                                                   .out_occlusion  = "1.0",
-	                                                   .out_opacity    = "1.0",
-	                                                   .out_height     = "0.0",
-	                                                   .out_emission   = "0.0",
-	                                                   .out_subsurface = "0.0"});
+	shader_out_t *sout   = (shader_out_t *)string_tmp_alloc(sizeof(shader_out_t));
+	sout->out_basecol    = "float3(0.8, 0.8, 0.8)";
+	sout->out_roughness  = "0.0";
+	sout->out_metallic   = "0.0";
+	sout->out_occlusion  = "1.0";
+	sout->out_opacity    = "1.0";
+	sout->out_height     = "0.0";
+	sout->out_emission   = "0.0";
+	sout->out_subsurface = "0.0";
 	if (string_equals(node->type, "OUTPUT_MATERIAL_PBR")) {
 
 		// Normal - parsed first to retrieve uv coords
@@ -117,14 +118,15 @@ shader_out_t *parser_material_parse_shader_input(ui_node_socket_t *inp) {
 		return parser_material_parse_shader(from_node, from_node->outputs->buffer[l->from_socket]);
 	}
 	else {
-		shader_out_t *sout = TMP_ALLOC_INIT(shader_out_t, {.out_basecol    = "float3(0.8, 0.8, 0.8)",
-		                                                   .out_roughness  = "0.0",
-		                                                   .out_metallic   = "0.0",
-		                                                   .out_occlusion  = "1.0",
-		                                                   .out_opacity    = "1.0",
-		                                                   .out_height     = "0.0",
-		                                                   .out_emission   = "0.0",
-		                                                   .out_subsurface = "0.0"});
+		shader_out_t *sout   = (shader_out_t *)string_tmp_alloc(sizeof(shader_out_t));
+		sout->out_basecol    = "float3(0.8, 0.8, 0.8)";
+		sout->out_roughness  = "0.0";
+		sout->out_metallic   = "0.0";
+		sout->out_occlusion  = "1.0";
+		sout->out_opacity    = "1.0";
+		sout->out_height     = "0.0";
+		sout->out_emission   = "0.0";
+		sout->out_subsurface = "0.0";
 		return sout;
 	}
 }
@@ -153,17 +155,22 @@ shader_out_t *parser_material_parse(ui_node_canvas_t *canvas, node_shader_contex
 	}
 
 	if (parser_material_start_node != NULL) {
-		ui_node_link_t *link =
-		    TMP_ALLOC_INIT(ui_node_link_t, {.id = 99999, .from_id = parser_material_start_node->id, .from_socket = 0, .to_id = -1, .to_socket = -1});
+		ui_node_link_t *link = (ui_node_link_t *)string_tmp_alloc(sizeof(ui_node_link_t));
+		link->id             = 99999;
+		link->from_id        = parser_material_start_node->id;
+		link->from_socket    = 0;
+		link->to_id          = -1;
+		link->to_socket      = -1;
 		parser_material_write_result(link);
-		shader_out_t *sout = TMP_ALLOC_INIT(shader_out_t, {.out_basecol    = "float3(0.0, 0.0, 0.0)",
-		                                                   .out_roughness  = "0.0",
-		                                                   .out_metallic   = "0.0",
-		                                                   .out_occlusion  = "1.0",
-		                                                   .out_opacity    = "1.0",
-		                                                   .out_height     = "0.0",
-		                                                   .out_emission   = "0.0",
-		                                                   .out_subsurface = "0.0"});
+		shader_out_t *sout   = (shader_out_t *)string_tmp_alloc(sizeof(shader_out_t));
+		sout->out_basecol    = "float3(0.0, 0.0, 0.0)";
+		sout->out_roughness  = "0.0";
+		sout->out_metallic   = "0.0";
+		sout->out_occlusion  = "1.0";
+		sout->out_opacity    = "1.0";
+		sout->out_height     = "0.0";
+		sout->out_emission   = "0.0";
+		sout->out_subsurface = "0.0";
 		return sout;
 	}
 
@@ -532,7 +539,7 @@ char *parser_material_node_name(ui_node_t *node, ui_node_t_array_t *_parents) {
 }
 
 bind_tex_t *parser_material_make_bind_tex(char *tex_name, char *file) {
-	bind_tex_t *tex = ALLOC_INIT(bind_tex_t, {.name = string_copy(tex_name), .file = string_copy(file)});
+	bind_tex_t *tex = bind_tex_create(string_copy(tex_name), string_copy(file));
 	return tex;
 }
 

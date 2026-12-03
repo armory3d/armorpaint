@@ -6,8 +6,7 @@ void import_folder_place_image_node(ui_nodes_t *nodes, ui_node_canvas_t *canvas,
 	n->buttons->buffer[0]->default_value = f32_array_create_x(base_get_asset_index(asset));
 	n->x                                 = 72;
 	n->y                                 = ny;
-	ui_node_link_t *l =
-	    ALLOC_INIT(ui_node_link_t, {.id = ui_next_link_id(canvas->links), .from_id = n->id, .from_socket = 0, .to_id = to_id, .to_socket = to_socket});
+	ui_node_link_t *l                    = ui_node_link_create(ui_next_link_id(canvas->links), n->id, 0, to_id, to_socket);
 	any_array_push(canvas->links, l);
 }
 

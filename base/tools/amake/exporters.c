@@ -99,8 +99,7 @@ static void make_export(project_t *project, char *ccompiler, char *cflags, char 
 	if (strcmp(ccompiler, "tcc") == 0) {
 		char *tccdir = string("%s/tcc", makedir);
 		linker_flags = "-lc -lm -pthread";
-		ccompiler =
-		    string("%s/bin/%s/tcc -DSTBI_NO_SIMD -DSINFL_NO_SIMD -DIRON_NOSIMD -w -I%s/include -B%s/bin/%s", tccdir, sys_dir(), tccdir, tccdir, sys_dir());
+		ccompiler    = string("%s/bin/%s/tcc -DSTBI_NO_SIMD -DIRON_NOSIMD -w -I%s/include -B%s/bin/%s", tccdir, sys_dir(), tccdir, tccdir, sys_dir());
 	}
 	cflags = string("%s -Wno-incompatible-pointer-types", cflags);
 
@@ -167,137 +166,6 @@ static void make_export(project_t *project, char *ccompiler, char *cflags, char 
 		p(0, "%s.o: %s", name, realfile);
 		p(0, "\t%s %s $(INC) $(DEF) -MD $(CFLAGS) -c %s -o %s.o", ccompiler, optimization, realfile, name);
 	}
-	close_file();
-}
-
-//  ██████╗ ██████╗ ███╗   ███╗██████╗ ██╗██╗     ███████╗     ██████╗ ██████╗ ███╗   ███╗███╗   ███╗ █████╗ ███╗   ██╗██████╗ ███████╗
-// ██╔════╝██╔═══██╗████╗ ████║██╔══██╗██║██║     ██╔════╝    ██╔════╝██╔═══██╗████╗ ████║████╗ ████║██╔══██╗████╗  ██║██╔══██╗██╔════╝
-// ██║     ██║   ██║██╔████╔██║██████╔╝██║██║     █████╗      ██║     ██║   ██║██╔████╔██║██╔████╔██║███████║██╔██╗ ██║██║  ██║███████╗
-// ██║     ██║   ██║██║╚██╔╝██║██╔═══╝ ██║██║     ██╔══╝      ██║     ██║   ██║██║╚██╔╝██║██║╚██╔╝██║██╔══██║██║╚██╗██║██║  ██║╚════██║
-// ╚██████╗╚██████╔╝██║ ╚═╝ ██║██║     ██║███████╗███████╗    ╚██████╗╚██████╔╝██║ ╚═╝ ██║██║ ╚═╝ ██║██║  ██║██║ ╚████║██████╔╝███████║
-//  ╚═════╝ ╚═════╝ ╚═╝     ╚═╝╚═╝     ╚═╝╚══════╝╚══════╝     ╚═════╝ ╚═════╝ ╚═╝     ╚═╝╚═╝     ╚═╝╚═╝  ╚═╝╚═╝  ╚═══╝╚═════╝ ╚══════╝
-
-static char *ndk_from_sdk_root(void) {
-	char *sdk = os_env("ANDROID_HOME");
-	if (sdk == NULL) {
-		sdk = os_env("ANDROID_SDK_ROOT");
-	}
-	if (sdk == NULL || sdk[0] == '\0') {
-		return NULL;
-	}
-	char *ndk_dir = path_join(sdk, "ndk");
-	if (!fs_exists(ndk_dir)) {
-		return NULL;
-	}
-	any_array_t *ndks = fs_readdir(ndk_dir);
-	for (int i = 0; i < ndks->length; ++i) {
-		if (((char *)ndks->buffer[i])[0] != '.') {
-			return path_join(ndk_dir, ndks->buffer[i]);
-		}
-	}
-	return NULL;
-}
-
-static void json_string_list(buffer_t *sb, any_array_t *list) {
-	string_buffer_append(sb, "[");
-	for (int i = 0; i < list->length; ++i) {
-		string_buffer_append(sb, string("%s\"%s\"", i > 0 ? "," : "", json_escape(list->buffer[i])));
-	}
-	string_buffer_append(sb, "]");
-}
-
-static void compile_commands_export(project_t *project) {
-	char *from = path_resolve(os_cwd(), path_resolve("."));
-	char *to   = path_resolve("build");
-	write_file(path_resolve(to, "compile_commands.json"));
-
-	any_array_t *includes = list_create();
-	for (int i = 0; i < project->includedirs->length; ++i) {
-		any_array_push(includes, "-I");
-		any_array_push(includes, resolve_include_dir(from, project->includedirs->buffer[i]));
-	}
-	any_array_t *defines = list_create();
-	for (int i = 0; i < project->defines->length; ++i) {
-		any_array_push(defines, "-D");
-		any_array_push(defines, str_replace(project->defines->buffer[i], "\"", "\\\""));
-	}
-	any_array_t *names = object_names(project);
-
-	any_array_t *default_args = list_create();
-	if (strcmp(goptions.target, "android") == 0) {
-		any_array_push(default_args, "--target=aarch64-none-linux-android21");
-		any_array_push(default_args, "-DANDROID");
-		char *android_ndk = os_env("ANDROID_NDK");
-		if (android_ndk == NULL) {
-			android_ndk = ndk_from_sdk_root();
-		}
-		if (android_ndk != NULL && android_ndk[0] != '\0') {
-			char *host_tag = "";
-			if (strcmp(os_platform(), "linux") == 0) {
-				host_tag = "linux-x86_64";
-			}
-			else if (strcmp(os_platform(), "darwin") == 0) {
-				host_tag = "darwin-x86_64";
-			}
-			else if (strcmp(os_platform(), "win32") == 0) {
-				host_tag = "windows-x86_64";
-			}
-			char *ndk_toolchain = path_join(android_ndk, string("toolchains/llvm/prebuilt/%s", host_tag));
-			if (host_tag[0] != '\0' && fs_exists(ndk_toolchain)) {
-				any_array_push(default_args, string("--gcc-toolchain=%s", ndk_toolchain));
-				any_array_push(default_args, string("--sysroot=%s/sysroot", ndk_toolchain));
-			}
-			else {
-				// Fallback to the first found toolchain
-				any_array_t *toolchains = fs_readdir(path_join(android_ndk, "toolchains/llvm/prebuilt/"));
-				if (toolchains->length > 0) {
-					ndk_toolchain = path_join(android_ndk, string("toolchains/llvm/prebuilt/%s", toolchains->buffer[0]));
-					any_array_push(default_args, string("--gcc-toolchain=%s", ndk_toolchain));
-					any_array_push(default_args, string("--sysroot=%s/sysroot", ndk_toolchain));
-					printf("Found android ndk toolchain in %s.\n", ndk_toolchain);
-				}
-			}
-		}
-	}
-
-	buffer_t sb = {0};
-	string_buffer_init(&sb);
-	string_buffer_append(&sb, "[");
-	bool first = true;
-	for (int i = 0; i < project->files->length; ++i) {
-		char *file = ((project_file_t *)project->files->buffer[i])->file;
-		if (!is_source(file)) {
-			continue;
-		}
-		any_array_t *args = list_create();
-		any_array_push(args, "/usr/bin/clang");
-		any_array_push(args, "-c");
-		any_array_push(args, "-o");
-		any_array_push(args, string("%s%s.o", goptions.debug ? "Debug" : "Release", names->buffer[i]));
-		if (ends_with(file, ".c")) {
-			any_array_push(args, "-std=c99");
-		}
-		for (int j = 0; j < default_args->length; ++j) {
-			any_array_push(args, default_args->buffer[j]);
-		}
-		any_array_push(args, path_resolve(from, file));
-		for (int j = 0; j < includes->length; ++j) {
-			any_array_push(args, includes->buffer[j]);
-		}
-		for (int j = 0; j < defines->length; ++j) {
-			any_array_push(args, defines->buffer[j]);
-		}
-		string_buffer_append(&sb, first ? "{" : ",{");
-		first = false;
-		string_buffer_append(&sb, string("\"directory\":\"%s\",", json_escape(from)));
-		string_buffer_append(&sb, string("\"file\":\"%s\",", json_escape(path_resolve(from, file))));
-		string_buffer_append(&sb, string("\"output\":\"%s\",", json_escape(path_resolve(to, string("%s.o", names->buffer[i])))));
-		string_buffer_append(&sb, "\"arguments\":");
-		json_string_list(&sb, args);
-		string_buffer_append(&sb, "}");
-	}
-	string_buffer_append(&sb, "]");
-	p(0, "%s", string_buffer_get(&sb));
 	close_file();
 }
 
@@ -1540,7 +1408,6 @@ static void android_export(project_t *project) {
 	copy_data("android/gradle/wrapper/gradle-wrapper.jar", path_join(outdir, "gradle", "wrapper", "gradle-wrapper.jar"));
 	fs_writefile(path_join(outdir, "gradle", "wrapper", "gradle-wrapper.properties"), get_text_data("android/gradle/wrapper/gradle-wrapper.properties"));
 	fs_copydir(path_resolve(from, project->debugdir), path_resolve(to, safe_name, "app", "src", "main", "assets"));
-	compile_commands_export(project);
 }
 
 // ███████╗██╗  ██╗██████╗  ██████╗ ██████╗ ████████╗
@@ -1570,7 +1437,6 @@ void export_solution(project_t *project) {
 			linker = string("%s -Wl,--strip-all", linker);
 		}
 		make_export(project, compiler, goptions.debug ? "" : "-fno-unroll-loops", linker, ".wasm");
-		compile_commands_export(project);
 	}
 	else if (strcmp(goptions.target, "linux") == 0) {
 		char *compiler_flags = "";
@@ -1585,7 +1451,6 @@ void export_solution(project_t *project) {
 			linker_flags = string("%s -Wl,--gc-sections -Wl,-s", linker_flags);
 		}
 		make_export(project, goptions.ccompiler, compiler_flags, linker_flags, "");
-		compile_commands_export(project);
 	}
 	else {
 		vs_export(project);

@@ -6,7 +6,7 @@ Contains a general-purpose 3D engine.
 
 #### `/sources`
 
-A collection of C source files for the complete 3D engine, hardware abstraction, OS and graphics api specifics (`/backends`) and some helper libraries (`/libs`). Only a minimal single file / header libraries are used.
+A collection of C source files for the complete 3D engine, hardware abstraction, OS and graphics api specifics (`/backends`), and a minimal set of single-file / header libraries.
 
 #### `/tests`
 

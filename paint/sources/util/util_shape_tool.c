@@ -244,13 +244,14 @@ static mesh_data_t *_shape_tool_make_data(i32 tool, i32 segments) {
 mesh_data_t *util_shape_make_data(char *name) {
 	if (string_equals(name, "empty")) {
 		// No geometry, the object only carries a transform
-		raw_mesh_t  *mesh  = ALLOC_INIT(raw_mesh_t, {.name      = "Empty",
-		                                             .posa      = i16_array_create(0),
-		                                             .nora      = i16_array_create(0),
-		                                             .texa      = i16_array_create(0),
-		                                             .inda      = u32_array_create(0),
-		                                             .scale_pos = 1.0,
-		                                             .scale_tex = 1.0});
+		raw_mesh_t *mesh   = calloc(1, sizeof(raw_mesh_t));
+		mesh->name         = "Empty";
+		mesh->posa         = i16_array_create(0);
+		mesh->nora         = i16_array_create(0);
+		mesh->texa         = i16_array_create(0);
+		mesh->inda         = u32_array_create(0);
+		mesh->scale_pos    = 1.0;
+		mesh->scale_tex    = 1.0;
 		mesh_data_t *md    = mesh_data_create(import_mesh_raw_mesh(mesh));
 		md->_->owns_arrays = true;
 		return md;

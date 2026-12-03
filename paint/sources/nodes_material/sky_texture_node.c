@@ -238,14 +238,14 @@ void sky_texture_node_init() {
 	ui_node_t *n = nodes_mesh_def(nodes_material_texture, _tr("Sky Texture"), "TEX_SKY", 0xff4982a0, NULL);
 
 	// Optional UV / equirectangular coordinate input
-	any_array_push(n->inputs, ALLOC_INIT(ui_node_socket_t, {.name          = _tr("Vector"),
-	                                                        .type          = "VECTOR",
-	                                                        .color         = 0xff6363c7,
-	                                                        .default_value = f32_array_create_xyz(0.0, 0.0, 0.0),
-	                                                        .min           = 0.0,
-	                                                        .max           = 1.0,
-	                                                        .precision     = 100,
-	                                                        .display       = 0}));
+	any_array_push(n->inputs, ui_node_socket_create((ui_node_socket_t){.name          = _tr("Vector"),
+	                                                                   .type          = "VECTOR",
+	                                                                   .color         = 0xff6363c7,
+	                                                                   .default_value = f32_array_create_xyz(0.0, 0.0, 0.0),
+	                                                                   .min           = 0.0,
+	                                                                   .max           = 1.0,
+	                                                                   .precision     = 100,
+	                                                                   .display       = 0}));
 
 	// Sun and atmosphere parameters
 	nodes_mesh_def_value(n, _tr("Sun Elevation"), 25.0, -10.0, 90.0, 10);
@@ -265,18 +265,17 @@ void sky_texture_node_init() {
 	nodes_mesh_def_value(n, _tr("Cloud Seed"), 0.0, 0.0, 100.0, 100);
 
 	// Outputs: HDRI Sky Color + Cloud Mask
-	any_array_push(n->outputs, ALLOC_INIT(ui_node_socket_t, {.name          = _tr("Color"),
-	                                                         .type          = "RGBA",
-	                                                         .color         = 0xffc7c729,
-	                                                         .default_value = f32_array_create_xyzw(0.8, 0.8, 0.8, 1.0),
-	                                                         .min           = 0.0,
-	                                                         .max           = 1.0,
-	                                                         .precision     = 100}));
+	any_array_push(n->outputs, ui_node_socket_create((ui_node_socket_t){.name          = _tr("Color"),
+	                                                                    .type          = "RGBA",
+	                                                                    .color         = 0xffc7c729,
+	                                                                    .default_value = f32_array_create_xyzw(0.8, 0.8, 0.8, 1.0),
+	                                                                    .min           = 0.0,
+	                                                                    .max           = 1.0,
+	                                                                    .precision     = 100}));
 	any_array_push(
 	    n->outputs,
-	    ALLOC_INIT(
-	        ui_node_socket_t,
-	        {.name = _tr("Clouds"), .type = "VALUE", .color = 0xffa1a1a1, .default_value = f32_array_create_x(0.0), .min = 0.0, .max = 1.0, .precision = 100}));
+	    ui_node_socket_create((ui_node_socket_t){
+	        .name = _tr("Clouds"), .type = "VALUE", .color = 0xffa1a1a1, .default_value = f32_array_create_x(0.0), .min = 0.0, .max = 1.0, .precision = 100}));
 
 	// Toggle sun disc visibility
 	nodes_mesh_def_button(n, _tr("Sun Disc"), "BOOL", 1.0, NULL);

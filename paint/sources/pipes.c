@@ -10,7 +10,7 @@ static gpu_pipeline_t *pipes_get_merge_channels(i32 i, bool red, bool green, boo
 	*pipe                      = gpu_create_pipeline();
 	(*pipe)->vertex_shader     = sys_get_shader("layer_merge.vert");
 	(*pipe)->fragment_shader   = sys_get_shader("layer_merge.frag");
-	gpu_vertex_structure_t *vs = ALLOC_INIT(gpu_vertex_structure_t, {0});
+	gpu_vertex_structure_t *vs = calloc(1, sizeof(gpu_vertex_structure_t));
 	gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
 	(*pipe)->input_layout              = vs;
 	(*pipe)->color_write_mask_red[0]   = red;
@@ -59,7 +59,7 @@ void pipes_init() {
 		pipes_copy                  = gpu_create_pipeline();
 		pipes_copy->vertex_shader   = sys_get_shader("layer_copy.vert");
 		pipes_copy->fragment_shader = sys_get_shader("layer_copy.frag");
-		gpu_vertex_structure_t *vs  = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs  = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
 		gpu_vertex_structure_add(vs, "tex", GPU_VERTEX_DATA_F32_2X);
 		gpu_vertex_structure_add(vs, "col", GPU_VERTEX_DATA_F32_4X);
@@ -79,7 +79,7 @@ void pipes_init() {
 		pipes_copy_bgra                  = gpu_create_pipeline();
 		pipes_copy_bgra->vertex_shader   = sys_get_shader("layer_copy_bgra.vert");
 		pipes_copy_bgra->fragment_shader = sys_get_shader("layer_copy_bgra.frag");
-		gpu_vertex_structure_t *vs       = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs       = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
 		gpu_vertex_structure_add(vs, "tex", GPU_VERTEX_DATA_F32_2X);
 		gpu_vertex_structure_add(vs, "col", GPU_VERTEX_DATA_F32_4X);
@@ -92,7 +92,7 @@ void pipes_init() {
 		pipes_copy8                  = gpu_create_pipeline();
 		pipes_copy8->vertex_shader   = sys_get_shader("layer_copy.vert");
 		pipes_copy8->fragment_shader = sys_get_shader("layer_copy.frag");
-		gpu_vertex_structure_t *vs   = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs   = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
 		gpu_vertex_structure_add(vs, "tex", GPU_VERTEX_DATA_F32_2X);
 		gpu_vertex_structure_add(vs, "col", GPU_VERTEX_DATA_F32_4X);
@@ -107,7 +107,7 @@ void pipes_init() {
 		pipes_copy64                  = gpu_create_pipeline();
 		pipes_copy64->vertex_shader   = sys_get_shader("layer_copy.vert");
 		pipes_copy64->fragment_shader = sys_get_shader("layer_copy.frag");
-		gpu_vertex_structure_t *vs    = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs    = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
 		gpu_vertex_structure_add(vs, "tex", GPU_VERTEX_DATA_F32_2X);
 		gpu_vertex_structure_add(vs, "col", GPU_VERTEX_DATA_F32_4X);
@@ -122,7 +122,7 @@ void pipes_init() {
 		pipes_copy128                  = gpu_create_pipeline();
 		pipes_copy128->vertex_shader   = sys_get_shader("layer_copy.vert");
 		pipes_copy128->fragment_shader = sys_get_shader("layer_copy.frag");
-		gpu_vertex_structure_t *vs     = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs     = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
 		gpu_vertex_structure_add(vs, "tex", GPU_VERTEX_DATA_F32_2X);
 		gpu_vertex_structure_add(vs, "col", GPU_VERTEX_DATA_F32_4X);
@@ -137,7 +137,7 @@ void pipes_init() {
 		pipes_invert_mask                  = gpu_create_pipeline();
 		pipes_invert_mask->vertex_shader   = sys_get_shader("layer_invert.vert");
 		pipes_invert_mask->fragment_shader = sys_get_shader("layer_invert.frag");
-		gpu_vertex_structure_t *vs         = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs         = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
 		gpu_vertex_structure_add(vs, "tex", GPU_VERTEX_DATA_F32_2X);
 		gpu_vertex_structure_add(vs, "col", GPU_VERTEX_DATA_F32_4X);
@@ -150,7 +150,7 @@ void pipes_init() {
 		pipes_apply_mask                  = gpu_create_pipeline();
 		pipes_apply_mask->vertex_shader   = sys_get_shader("mask_apply.vert");
 		pipes_apply_mask->fragment_shader = sys_get_shader("mask_apply.frag");
-		gpu_vertex_structure_t *vs        = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs        = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
 		pipes_apply_mask->input_layout = vs;
 		gpu_pipeline_compile(pipes_apply_mask);
@@ -165,7 +165,7 @@ void pipes_init() {
 		pipes_merge_mask                  = gpu_create_pipeline();
 		pipes_merge_mask->vertex_shader   = sys_get_shader("mask_merge.vert");
 		pipes_merge_mask->fragment_shader = sys_get_shader("mask_merge.frag");
-		gpu_vertex_structure_t *vs        = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs        = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
 		pipes_merge_mask->input_layout = vs;
 		gpu_pipeline_compile(pipes_merge_mask);
@@ -181,7 +181,7 @@ void pipes_init() {
 		pipes_colorid_to_mask                  = gpu_create_pipeline();
 		pipes_colorid_to_mask->vertex_shader   = sys_get_shader("mask_colorid.vert");
 		pipes_colorid_to_mask->fragment_shader = sys_get_shader("mask_colorid.frag");
-		gpu_vertex_structure_t *vs             = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs             = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
 		pipes_colorid_to_mask->input_layout = vs;
 		gpu_pipeline_compile(pipes_colorid_to_mask);
@@ -194,7 +194,7 @@ void pipes_init() {
 		pipes_copy_rgb                  = gpu_create_pipeline();
 		pipes_copy_rgb->vertex_shader   = sys_get_shader("layer_copy.vert");
 		pipes_copy_rgb->fragment_shader = sys_get_shader("layer_copy.frag");
-		gpu_vertex_structure_t *vs      = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs      = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
 		gpu_vertex_structure_add(vs, "tex", GPU_VERTEX_DATA_F32_2X);
 		gpu_vertex_structure_add(vs, "col", GPU_VERTEX_DATA_F32_4X);
@@ -208,7 +208,7 @@ void pipes_init() {
 		pipes_cursor                  = gpu_create_pipeline();
 		pipes_cursor->vertex_shader   = sys_get_shader("cursor.vert");
 		pipes_cursor->fragment_shader = sys_get_shader("cursor.frag");
-		gpu_vertex_structure_t *vs    = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs    = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_I16_4X_NORM);
 		gpu_vertex_structure_add(vs, "nor", GPU_VERTEX_DATA_I16_2X_NORM);
 		gpu_vertex_structure_add(vs, "tex", GPU_VERTEX_DATA_I16_2X_NORM);
@@ -238,7 +238,7 @@ void pipes_init() {
 		pipes_cursor_decal                  = gpu_create_pipeline();
 		pipes_cursor_decal->vertex_shader   = sys_get_shader("cursor_decal.vert");
 		pipes_cursor_decal->fragment_shader = sys_get_shader("cursor_decal.frag");
-		gpu_vertex_structure_t *vs          = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs          = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_I16_4X_NORM);
 		gpu_vertex_structure_add(vs, "nor", GPU_VERTEX_DATA_I16_2X_NORM);
 		gpu_vertex_structure_add(vs, "tex", GPU_VERTEX_DATA_I16_2X_NORM);
@@ -272,7 +272,7 @@ void pipes_init() {
 		pipes_cursor_2d                  = gpu_create_pipeline();
 		pipes_cursor_2d->vertex_shader   = sys_get_shader("cursor_2d.vert");
 		pipes_cursor_2d->fragment_shader = sys_get_shader("cursor_2d.frag");
-		gpu_vertex_structure_t *vs       = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs       = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
 		gpu_vertex_structure_add(vs, "tex", GPU_VERTEX_DATA_F32_2X);
 		gpu_vertex_structure_add(vs, "col", GPU_VERTEX_DATA_F32_4X);
@@ -295,7 +295,7 @@ void pipes_init() {
 		pipes_outline                  = gpu_create_pipeline();
 		pipes_outline->vertex_shader   = sys_get_shader("outline.vert");
 		pipes_outline->fragment_shader = sys_get_shader("outline.frag");
-		gpu_vertex_structure_t *vs     = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs     = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
 		pipes_outline->input_layout            = vs;
 		pipes_outline->blend_source            = GPU_BLEND_SOURCE_ALPHA;

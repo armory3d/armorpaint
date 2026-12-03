@@ -1,13 +1,13 @@
 
 #include "../global.h"
 
-i32 util_encode_mesh_data_size(mesh_data_t_array_t *datas) {
+size_t util_encode_mesh_data_size(mesh_data_t_array_t *datas) {
 	if (datas == NULL) {
 		return 0;
 	}
-	i32 size = 0;
-	for (i32 i = 0; i < datas->length; ++i) {
-		for (i32 j = 0; j < datas->buffer[i]->vertex_arrays->length; ++j) {
+	size_t size = 0;
+	for (size_t i = 0; i < datas->length; ++i) {
+		for (size_t j = 0; j < datas->buffer[i]->vertex_arrays->length; ++j) {
 			size += datas->buffer[i]->vertex_arrays->buffer[j]->values->length * 2;
 		}
 		size += datas->buffer[i]->index_array->length * 4;
@@ -48,7 +48,7 @@ void util_encode_mesh_datas(mesh_data_t_array_t *datas) {
 }
 
 buffer_t *util_encode_scene(scene_t *raw) {
-	i32       size    = 8 * 1024 * 1024 + util_encode_mesh_data_size(raw->mesh_datas);
+	size_t    size    = (size_t)8 * 1024 * 1024 + util_encode_mesh_data_size(raw->mesh_datas);
 	buffer_t *encoded = malloc(sizeof(buffer_t));
 	encoded->buffer   = malloc(size);
 	encoded->length   = size;
@@ -72,7 +72,7 @@ buffer_t *util_encode_scene(scene_t *raw) {
 	armpack_encode_null();
 	armpack_encode_string("world_ref");
 	armpack_encode_null();
-	i32 ei          = armpack_encode_end();
+	size_t ei       = armpack_encode_end();
 	encoded->length = ei;
 	return encoded;
 }
@@ -81,12 +81,12 @@ void util_encode_node_canvas(ui_node_canvas_t *c) {
 	ui_node_canvas_encode(c);
 }
 
-i32 util_encode_packed_assets_size(packed_asset_t_array_t *assets) {
+size_t util_encode_packed_assets_size(packed_asset_t_array_t *assets) {
 	if (assets == NULL) {
 		return 0;
 	}
-	i32 size = 0;
-	for (i32 i = 0; i < assets->length; ++i) {
+	size_t size = 0;
+	for (size_t i = 0; i < assets->length; ++i) {
 		packed_asset_t *asset = assets->buffer[i];
 		buffer_t       *bytes = asset->bytes;
 		size += bytes->length;
@@ -94,34 +94,34 @@ i32 util_encode_packed_assets_size(packed_asset_t_array_t *assets) {
 	return size;
 }
 
-i32 util_encode_buffers_size(buffer_t_array_t *buffers) {
+size_t util_encode_buffers_size(buffer_t_array_t *buffers) {
 	if (buffers == NULL) {
 		return 0;
 	}
-	i32 size = 0;
-	for (i32 i = 0; i < buffers->length; ++i) {
+	size_t size = 0;
+	for (size_t i = 0; i < buffers->length; ++i) {
 		size += buffers->buffer[i]->length;
 	}
 	return size;
 }
 
-i32 util_encode_f32_arrays_size(f32_array_t_array_t *arrays) {
+size_t util_encode_f32_arrays_size(f32_array_t_array_t *arrays) {
 	if (arrays == NULL) {
 		return 0;
 	}
-	i32 size = 0;
-	for (i32 i = 0; i < arrays->length; ++i) {
+	size_t size = 0;
+	for (size_t i = 0; i < arrays->length; ++i) {
 		size += arrays->buffer[i]->length * 4;
 	}
 	return size;
 }
 
-i32 util_encode_layer_data_size(layer_data_t_array_t *datas) {
+size_t util_encode_layer_data_size(layer_data_t_array_t *datas) {
 	if (datas == NULL) {
 		return 0;
 	}
-	i32 size = 0;
-	for (i32 i = 0; i < datas->length; ++i) {
+	size_t size = 0;
+	for (size_t i = 0; i < datas->length; ++i) {
 		buffer_t *tp = datas->buffer[i]->texpaint;
 		if (tp != NULL) {
 			size += tp->length;
@@ -145,12 +145,12 @@ i32 util_encode_layer_data_size(layer_data_t_array_t *datas) {
 	return size;
 }
 
-i32 util_encode_timeline_layers_size(timeline_layer_keyframe_data_t_array_t *datas) {
+size_t util_encode_timeline_layers_size(timeline_layer_keyframe_data_t_array_t *datas) {
 	if (datas == NULL) {
 		return 0;
 	}
-	i32 size = 0;
-	for (i32 i = 0; i < datas->length; ++i) {
+	size_t size = 0;
+	for (size_t i = 0; i < datas->length; ++i) {
 		buffer_t *tp = datas->buffer[i]->texpaint;
 		if (tp != NULL) {
 			size += tp->length;
@@ -187,12 +187,12 @@ i32 util_encode_timeline_layers_size(timeline_layer_keyframe_data_t_array_t *dat
 	return size;
 }
 
-i32 util_encode_timeline_meshes_size(timeline_mesh_keyframe_data_t_array_t *datas) {
+size_t util_encode_timeline_meshes_size(timeline_mesh_keyframe_data_t_array_t *datas) {
 	if (datas == NULL) {
 		return 0;
 	}
-	i32 size = 0;
-	for (i32 i = 0; i < datas->length; ++i) {
+	size_t size = 0;
+	for (size_t i = 0; i < datas->length; ++i) {
 		f32_array_t *transform = datas->buffer[i]->transform;
 		if (transform != NULL) {
 			size += transform->length * 4;
@@ -202,18 +202,19 @@ i32 util_encode_timeline_meshes_size(timeline_mesh_keyframe_data_t_array_t *data
 }
 
 buffer_t *util_encode_project(project_t *raw) {
-	i32 size = 32 * 1024 * 1024 + util_encode_layer_data_size(raw->layer_datas) + util_encode_mesh_data_size(raw->mesh_datas) +
-	           util_encode_packed_assets_size(raw->packed_assets) + util_encode_buffers_size(raw->brush_icons) + util_encode_buffers_size(raw->material_icons) +
-	           util_encode_buffers_size(raw->mesh_icons) + util_encode_buffers_size(raw->mesh_skins) + util_encode_f32_arrays_size(raw->mesh_transforms) +
-	           util_encode_f32_arrays_size(raw->mesh_paths) + util_encode_timeline_layers_size(raw->timeline_layers) +
-	           util_encode_timeline_meshes_size(raw->timeline_meshes);
+	size_t    size    = (size_t)32 * 1024 * 1024 + util_encode_layer_data_size(raw->layer_datas) + util_encode_mesh_data_size(raw->mesh_datas) +
+	                    util_encode_packed_assets_size(raw->packed_assets) + util_encode_buffers_size(raw->brush_icons) +
+	                    util_encode_buffers_size(raw->material_icons) + util_encode_buffers_size(raw->mesh_icons) + util_encode_buffers_size(raw->mesh_skins) +
+	                    util_encode_f32_arrays_size(raw->mesh_transforms) + util_encode_f32_arrays_size(raw->mesh_paths) +
+	                    util_encode_timeline_layers_size(raw->timeline_layers) + util_encode_timeline_meshes_size(raw->timeline_meshes) +
+	                    (raw->rigs != NULL ? ((buffer_t *)raw->rigs)->length : 0);
 	buffer_t *encoded = malloc(sizeof(buffer_t));
 	encoded->buffer   = malloc(size);
 	encoded->length   = size;
 	encoded->capacity = size;
 
 	armpack_encode_start(encoded->buffer);
-	armpack_encode_map(46);
+	armpack_encode_map(47);
 
 	armpack_encode_string("version");
 	armpack_encode_string(raw->version);
@@ -632,7 +633,15 @@ buffer_t *util_encode_project(project_t *raw) {
 		armpack_encode_null();
 	}
 
-	i32 ei          = armpack_encode_end();
+	armpack_encode_string("rigs");
+	if (raw->rigs != NULL) {
+		armpack_encode_array_u8(raw->rigs);
+	}
+	else {
+		armpack_encode_null();
+	}
+
+	size_t ei       = armpack_encode_end();
 	encoded->length = ei;
 	return encoded;
 }

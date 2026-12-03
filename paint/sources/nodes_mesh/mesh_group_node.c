@@ -125,19 +125,19 @@ void nodes_mesh_group_reset_eval() {
 }
 
 static ui_node_t *mesh_group_io_node(i32 id, char *name, char *type, char *button, f32 x) {
-	ui_node_t *n = ALLOC_INIT(ui_node_t, {.id      = id,
-	                                      .name    = name,
-	                                      .type    = type,
-	                                      .x       = x,
-	                                      .y       = 200,
-	                                      .color   = 0xff448c6d,
-	                                      .inputs  = any_array_create(0),
-	                                      .outputs = any_array_create(0),
-	                                      .buttons = any_array_create(0),
-	                                      .width   = 0,
-	                                      .flags   = 0});
-	any_array_push(n->buttons,
-	               ALLOC_INIT(ui_node_button_t, {.name = button, .type = "CUSTOM", .height = 1, .output = -1, .default_value = f32_array_create_x(0.0)}));
+	ui_node_t *n = ui_node_create((ui_node_t){.id      = id,
+	                                          .name    = name,
+	                                          .type    = type,
+	                                          .x       = x,
+	                                          .y       = 200,
+	                                          .color   = 0xff448c6d,
+	                                          .inputs  = any_array_create(0),
+	                                          .outputs = any_array_create(0),
+	                                          .buttons = any_array_create(0),
+	                                          .width   = 0,
+	                                          .flags   = 0});
+	any_array_push(n->buttons, ui_node_button_create(
+	                               (ui_node_button_t){.name = button, .type = "CUSTOM", .height = 1, .output = -1, .default_value = f32_array_create_x(0.0)}));
 	return n;
 }
 
@@ -151,14 +151,17 @@ static ui_node_socket_t *mesh_group_socket(ui_node_t *node, char *name, char *ty
 }
 
 static ui_node_canvas_t *mesh_group_canvas(char *name) {
-	ui_node_canvas_t *c   = ALLOC_INIT(ui_node_canvas_t, {.name = name, .nodes = any_array_create(0), .links = any_array_create(0)});
-	ui_node_t        *in  = mesh_group_io_node(0, _tr("Group Input"), "GROUP_INPUT", "nodes_mesh_group_input_button", 50);
-	ui_node_t        *out = mesh_group_io_node(1, _tr("Group Output"), "GROUP_OUTPUT", "nodes_mesh_group_output_button", 450);
+	ui_node_canvas_t *c = calloc(1, sizeof(ui_node_canvas_t));
+	c->name             = name;
+	c->nodes            = any_array_create(0);
+	c->links            = any_array_create(0);
+	ui_node_t *in       = mesh_group_io_node(0, _tr("Group Input"), "GROUP_INPUT", "nodes_mesh_group_input_button", 50);
+	ui_node_t *out      = mesh_group_io_node(1, _tr("Group Output"), "GROUP_OUTPUT", "nodes_mesh_group_output_button", 450);
 	any_array_push(c->nodes, in);
 	any_array_push(c->nodes, out);
 	any_array_push(in->outputs, mesh_group_socket(in, _tr("Mesh"), "MESH", c));
 	any_array_push(out->inputs, mesh_group_socket(out, _tr("Mesh"), "MESH", c));
-	any_array_push(c->links, ALLOC_INIT(ui_node_link_t, {.id = 0, .from_id = in->id, .from_socket = 0, .to_id = out->id, .to_socket = 0}));
+	any_array_push(c->links, ui_node_link_create(0, in->id, 0, out->id, 0));
 	return c;
 }
 
@@ -172,7 +175,10 @@ static void mesh_group_node_button(i32 node_id) {
 			}
 		}
 		ui_node_canvas_t *canvas = mesh_group_canvas(node->name);
-		any_array_push(g_project->_->mesh_groups, ALLOC_INIT(node_group_t, {.canvas = canvas, .nodes = ui_nodes_create()}));
+		node_group_t     *ng     = calloc(1, sizeof(node_group_t));
+		ng->canvas               = canvas;
+		ng->nodes                = ui_nodes_create();
+		any_array_push(g_project->_->mesh_groups, ng);
 		ui_node_t *in  = canvas->nodes->buffer[0];
 		ui_node_t *out = canvas->nodes->buffer[1];
 		nodes_material_sync_group_sockets(ui_nodes_get_canvas(true), node->name, in);

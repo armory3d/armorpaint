@@ -1,4 +1,3 @@
-#include "iron_alloc.h"
 #include "iron_draw.h"
 #include "iron_string.h"
 #include "iron_system.h"
@@ -1217,13 +1216,13 @@ f32 ui_MENUBAR_H(ui_t *ui) {
 }
 
 ui_t *ui_create(ui_options_t *ops) {
-	ui_t *raw = ALLOC_INIT(ui_t, {0});
+	ui_t *raw = calloc(1, sizeof(ui_t));
 	ui_init(raw, ops);
 	return raw;
 }
 
 ui_theme_t *ui_theme_create() {
-	ui_theme_t *raw = ALLOC_INIT(ui_theme_t, {0});
+	ui_theme_t *raw = calloc(1, sizeof(ui_theme_t));
 	ui_theme_default(raw);
 	return raw;
 }

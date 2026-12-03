@@ -1,6 +1,5 @@
 #pragma once
 
-#include "iron_alloc.h"
 #include "iron_armpack.h"
 #include "iron_array.h"
 #include "iron_audio.h"
@@ -13,6 +12,7 @@
 #include "iron_system.h"
 #include "iron_thread.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #ifdef WITH_PHYSICS
 #include "iron_physics.h"
@@ -22,44 +22,44 @@ typedef struct object object_t;
 
 typedef struct object_desc_t_array {
 	struct object_desc **buffer;
-	int                  length;
-	int                  capacity;
+	size_t               length;
+	size_t               capacity;
 } object_desc_t_array_t;
 
 typedef struct vertex_array_t_array {
 	struct vertex_array **buffer;
-	int                   length;
-	int                   capacity;
+	size_t                length;
+	size_t                capacity;
 } vertex_array_t_array_t;
 
 typedef struct shader_data_t_array {
 	struct shader_data **buffer;
-	int                  length;
-	int                  capacity;
+	size_t               length;
+	size_t               capacity;
 } shader_data_t_array_t;
 
 typedef struct tex_unit_t_array {
 	struct tex_unit **buffer;
-	int               length;
-	int               capacity;
+	size_t            length;
+	size_t            capacity;
 } tex_unit_t_array_t;
 
 typedef struct shader_const_t_array {
 	struct shader_const **buffer;
-	int                   length;
-	int                   capacity;
+	size_t                length;
+	size_t                capacity;
 } shader_const_t_array_t;
 
 typedef struct vertex_element_t_array {
 	struct vertex_element **buffer;
-	int                     length;
-	int                     capacity;
+	size_t                  length;
+	size_t                  capacity;
 } vertex_element_t_array_t;
 
 typedef struct bind_tex_t_array {
 	struct bind_tex **buffer;
-	int               length;
-	int               capacity;
+	size_t            length;
+	size_t            capacity;
 } bind_tex_t_array_t;
 
 typedef struct object_desc {
@@ -91,6 +91,8 @@ typedef struct mesh_data_runtime {
 	i32                    skin_pending_frame; // Frame to pose at once back in view
 	bool                   skin_pending;
 	bool                   owns_arrays;
+	i16                   *chunk_bounds; // 6 i16 per MESH_CHUNK_INDICES: min(x,y,z), max(x,y,z)
+	i32                    chunk_count;
 } mesh_data_runtime_t;
 
 typedef struct mesh_data {
@@ -119,8 +121,8 @@ typedef struct frustum_plane {
 
 typedef struct frustum_plane_array {
 	frustum_plane_t **buffer;
-	int               length;
-	int               capacity;
+	size_t            length;
+	size_t            capacity;
 } frustum_plane_array_t;
 
 typedef struct camera_object {
@@ -403,6 +405,11 @@ void                world_data_load_envmap(world_data_t *raw);
 // ╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═════╝ ╚══════╝╚═╝  ╚═╝    ╚═════╝ ╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝
 
 extern i32           _shader_data_uid_counter;
+vertex_element_t    *vertex_element_create(char *name, char *data);
+vertex_array_t      *vertex_array_create(char *attrib, char *data, i16_array_t *values);
+shader_const_t      *shader_const_create(char *name, char *type, char *link);
+tex_unit_t          *tex_unit_create(char *name, char *link);
+bind_tex_t          *bind_tex_create(char *name, char *file);
 shader_data_t       *shader_data_create(shader_data_t *raw);
 char                *shader_data_ext();
 shader_data_t       *shader_data_parse(char *file, char *name);
@@ -444,9 +451,11 @@ void                   mesh_data_build_vertices(gpu_buffer_t *vertex_buffer, any
 void                   mesh_data_build_indices(gpu_buffer_t *index_buffer, u32_array_t *index_array);
 vertex_array_t        *mesh_data_get_vertex_array(mesh_data_t *raw, char *name);
 void                   mesh_data_build(mesh_data_t *raw);
-vec4_t                 mesh_data_calculate_aabb(mesh_data_t *raw);
-void                   mesh_data_calculate_aabb_min_max(mesh_data_t *raw, vec4_t *out_min, vec4_t *out_max);
-void                   mesh_data_delete(mesh_data_t *raw);
+#define MESH_CHUNK_INDICES (4096 * 3)
+vec4_t mesh_data_calculate_aabb(mesh_data_t *raw);
+void   mesh_data_calculate_aabb_min_max(mesh_data_t *raw, vec4_t *out_min, vec4_t *out_max);
+void   mesh_data_ensure_chunks(mesh_data_t *raw);
+void   mesh_data_delete(mesh_data_t *raw);
 
 // ███╗   ███╗███████╗███████╗██╗  ██╗     ██████╗ ██████╗      ██╗███████╗ ██████╗████████╗
 // ████╗ ████║██╔════╝██╔════╝██║  ██║    ██╔═══██╗██╔══██╗     ██║██╔════╝██╔════╝╚══██╔══╝

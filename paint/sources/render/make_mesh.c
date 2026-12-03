@@ -90,27 +90,28 @@ char *make_mesh_context_id(i32 layer_pass) {
 }
 
 node_shader_context_t *make_mesh_run(material_t *data, i32 layer_pass) {
-	char                  *context_id = make_mesh_context_id(layer_pass);
-	shader_context_t      *props      = ALLOC_INIT(shader_context_t, {.name            = context_id,
-	                                                                  .depth_write     = layer_pass == 0 ? true : false,
-	                                                                  .compare_mode    = layer_pass == 0 ? "less" : "equal",
-	                                                                  .cull_mode       = (g_context->cull_backfaces || layer_pass > 0) ? "clockwise" : "none",
-	                                                                  .vertex_elements = any_array_create_from_raw(
-	                                                                      (void *[]){
-	                                                                          ALLOC_INIT(vertex_element_t, {.name = "pos", .data = "short4norm"}),
-	                                                                          ALLOC_INIT(vertex_element_t, {.name = "nor", .data = "short2norm"}),
-	                                                                          ALLOC_INIT(vertex_element_t, {.name = "tex", .data = "short2norm"}),
-	                                                                      },
-	                                                                      3),
-	                                                                  .color_attachments = any_array_create_from_raw(
-	                                                                      (void *[]){
-	                                                                          "RGBA64",
-	                                                                          "RGBA64",
-	                                                                          "RGBA64",
-	                                                                      },
-	                                                                      render_path_base_gbuffer_uv() ? 3 : 2),
-	                                                                  .depth_attachment = "D32"});
-	node_shader_context_t *con_mesh   = node_shader_context_create(data, props);
+	char             *context_id = make_mesh_context_id(layer_pass);
+	shader_context_t *props      = calloc(1, sizeof(shader_context_t));
+	props->name                  = context_id;
+	props->depth_write           = layer_pass == 0 ? true : false;
+	props->compare_mode          = layer_pass == 0 ? "less" : "equal";
+	props->cull_mode             = (g_context->cull_backfaces || layer_pass > 0) ? "clockwise" : "none";
+	props->vertex_elements       = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_element_create("pos", "short4norm"),
+	        vertex_element_create("nor", "short2norm"),
+	        vertex_element_create("tex", "short2norm"),
+	    },
+	    3);
+	props->color_attachments = any_array_create_from_raw(
+	    (void *[]){
+	        "RGBA64",
+	        "RGBA64",
+	        "RGBA64",
+	    },
+	    render_path_base_gbuffer_uv() ? 3 : 2);
+	props->depth_attachment         = "D32";
+	node_shader_context_t *con_mesh = node_shader_context_create(data, props);
 
 	if (mesh_data_get_vertex_array(g_context->paint_object->data, "col") != NULL) {
 		node_shader_context_add_elem(con_mesh, "col", "short4norm");
@@ -359,6 +360,11 @@ node_shader_context_t *make_mesh_run(material_t *data, i32 layer_pass) {
 				node_shader_write_frag(kong, string_tmp("texpaint_opac *= float(%s);", f32_to_string(opac)));
 			}
 
+			bool skip_zero_opac = l != g_project->_->layers->buffer[0];
+			if (skip_zero_opac) {
+				node_shader_write_frag(kong, "if (texpaint_opac > 0.0) {");
+			}
+
 			if (transluc) {
 				node_shader_write_frag(kong, l == g_project->_->layers->buffer[0] ? "transluc_opac = texpaint_opac;"
 				                                                                  : "transluc_opac += texpaint_opac * (1.0 - transluc_opac);");
@@ -445,6 +451,10 @@ node_shader_context_t *make_mesh_run(material_t *data, i32 layer_pass) {
 						                 i32_to_string(l->id), tex_coord, tex_coord));
 					node_shader_write_frag(kong, "}");
 				}
+			}
+
+			if (skip_zero_opac) {
+				node_shader_write_frag(kong, "}");
 			}
 
 			if (slot_layer_get_object_mask(l) > 0) {

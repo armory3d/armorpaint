@@ -1,8 +1,8 @@
 #include "iron_raycast.h"
 
-#include "iron_alloc.h"
 #include "iron_math.h"
 #include <math.h>
+#include <stdlib.h>
 
 i32 sys_w(void);
 i32 sys_h(void);

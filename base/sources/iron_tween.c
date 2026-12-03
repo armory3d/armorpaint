@@ -1,9 +1,9 @@
 #include "iron_tween.h"
 
-#include "iron_alloc.h"
 #include "iron_array.h"
 #include <math.h>
 #include <stdbool.h>
+#include <stdlib.h>
 
 static any_array_t *_tween_anims      = NULL;
 static bool         _tween_registered = false;
@@ -49,6 +49,10 @@ void tween_stop(tween_anim_t *anim) {
 
 void tween_reset(void) {
 	_tween_anims = any_array_create(0);
+}
+
+bool tween_active(void) {
+	return _tween_anims != NULL && _tween_anims->length > 0;
 }
 
 static f32 _tween_ease_linear(f32 k) {

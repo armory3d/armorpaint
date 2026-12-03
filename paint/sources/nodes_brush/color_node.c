@@ -12,7 +12,8 @@ logic_node_value_t *color_node_get(color_node_t *self, i32 from) {
 		return logic_node_input_get(self->base->inputs->buffer[0]);
 	}
 	else {
-		logic_node_value_t *v = TMP_ALLOC_INIT(logic_node_value_t, {._vec4 = self->value});
+		logic_node_value_t *v = (logic_node_value_t *)string_tmp_alloc(sizeof(logic_node_value_t));
+		v->_vec4              = self->value;
 		return v;
 	}
 }
@@ -52,7 +53,7 @@ void *color_node_create(ui_node_t *raw, f32_array_t *args) {
 	f32           g       = args == NULL ? 0.8 : args->buffer[1];
 	f32           b       = args == NULL ? 0.8 : args->buffer[2];
 	f32           a       = args == NULL ? 1.0 : args->buffer[3];
-	color_node_t *n       = ALLOC_INIT(color_node_t, {0});
+	color_node_t *n       = calloc(1, sizeof(color_node_t));
 	n->base               = logic_node_create(n);
 	n->base->get          = color_node_get;
 	n->base->get_as_image = color_node_get_as_image;

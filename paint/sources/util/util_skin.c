@@ -12,41 +12,15 @@
 #define UTIL_SKIN_VERSION 1
 #define UTIL_SKIN_BONES   0x454e4f42 // "BONE"
 
-typedef struct util_skin_header {
-	u32 magic;
-	u32 version;
-	u32 vertex_count;
-	u32 index_count;
-	u32 joint_count;
-	u32 frame_count;
-	f32 scale_pos;
-	u32 name_len;
-} util_skin_header_t;
-
-typedef struct util_skin_view {
-	util_skin_header_t *h;
-	char               *name;
-	f32                *pos;
-	f32                *nor;
-	f32                *tex;
-	u32                *ind;
-	u16                *joints;
-	f32                *weights;
-	f32                *mats;
-	i32                *parents; // NULL when the blob has no bone section
-	f32                *heads;
-	f32                *tails;
-} util_skin_view_t;
-
 static u32 util_skin_pad4(u32 n) {
 	return (n + 3) & ~3u;
 }
 
-static u32 util_skin_size(u32 vc, u32 ic, u32 jc, u32 fc, u32 name_len) {
+u32 util_skin_size(u32 vc, u32 ic, u32 jc, u32 fc, u32 name_len) {
 	return sizeof(util_skin_header_t) + util_skin_pad4(name_len) + vc * (3 + 3 + 2) * 4 + ic * 4 + vc * 4 * 2 + vc * 4 * 4 + fc * jc * 12 * 4;
 }
 
-static bool util_skin_view(buffer_t *blob, util_skin_view_t *v) {
+bool util_skin_view(buffer_t *blob, util_skin_view_t *v) {
 	if (blob == NULL || blob->length < sizeof(util_skin_header_t)) {
 		return false;
 	}
@@ -123,11 +97,30 @@ static void util_skin_vertex(util_skin_view_t *v, i32 frame, i32 i, f32 *op, f32
 	}
 }
 
+static f32 *util_skin_tmp     = NULL;
+static u32  util_skin_tmp_cap = 0;
+
 static void util_skin_pack(util_skin_view_t *v, i32 frame, i16 *posa, i16 *nora) {
+	u32 vc = v->h->vertex_count;
+	if (util_skin_tmp_cap < vc) {
+		free(util_skin_tmp);
+		util_skin_tmp     = malloc(sizeof(f32) * 6 * vc);
+		util_skin_tmp_cap = vc;
+	}
+	f32 mx = 0.0f;
+	for (u32 i = 0; i < vc; ++i) {
+		f32 *p = &util_skin_tmp[i * 6];
+		util_skin_vertex(v, frame, i, p, p + 3);
+		mx = fmaxf(mx, fmaxf(fabsf(p[0]), fmaxf(fabsf(p[1]), fabsf(p[2]))));
+	}
+	// Posed out of the packed range (rig poses are not known ahead), grow it
+	if (mx > v->h->scale_pos) {
+		v->h->scale_pos = mx * 1.25f;
+	}
 	f32 inv = 32767.0f / v->h->scale_pos;
-	for (u32 i = 0; i < v->h->vertex_count; ++i) {
-		f32 p[3], n[3];
-		util_skin_vertex(v, frame, i, p, n);
+	for (u32 i = 0; i < vc; ++i) {
+		f32 *p          = &util_skin_tmp[i * 6];
+		f32 *n          = p + 3;
 		posa[i * 4]     = (i16)(p[0] * inv);
 		posa[i * 4 + 1] = (i16)(p[1] * inv);
 		posa[i * 4 + 2] = (i16)(p[2] * inv);

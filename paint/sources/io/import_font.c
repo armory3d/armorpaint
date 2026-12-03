@@ -27,7 +27,9 @@ void import_font_run(char *path) {
 	for (i32 i = 0; i < count; ++i) {
 		string_array_t *ar   = string_split(path, PATH_SEP);
 		char           *name = ar->buffer[ar->length - 1];
-		draw_font_t    *f    = ALLOC_INIT(draw_font_t, {.buf = font->buf, .index = font->index});
+		draw_font_t    *f    = calloc(1, sizeof(draw_font_t));
+		f->buf               = font->buf;
+		f->index             = font->index;
 		draw_font_init(f);
 		if (!draw_set_font(f, util_render_font_preview_size)) {
 			console_error(tr("Error: Failed to read font data"));

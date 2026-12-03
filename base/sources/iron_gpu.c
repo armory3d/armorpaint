@@ -112,6 +112,33 @@ void gpu_draw() {
 	gpu_constant_buffer_lock(&constant_buffer, constant_buffer_index * GPU_CONSTANT_BUFFER_SIZE, GPU_CONSTANT_BUFFER_SIZE);
 }
 
+void gpu_draw_indexed(const int *starts, const int *counts, int range_count) {
+	if (current_pipeline == NULL || current_pipeline->impl.pipeline == NULL || range_count <= 0) {
+		return;
+	}
+	gpu_constant_buffer_unlock(&constant_buffer);
+	gpu_set_constant_buffer(&constant_buffer, constant_buffer_index * GPU_CONSTANT_BUFFER_SIZE, GPU_CONSTANT_BUFFER_SIZE);
+	for (int i = 0; i < range_count; ++i) {
+		gpu_draw_indexed_internal(starts[i], counts[i]);
+	}
+#ifndef NDEBUG
+	gpu_debug_draw_calls += (uint32_t)range_count;
+#endif
+
+	constant_buffer_index++;
+	if (constant_buffer_index >= GPU_CONSTANT_BUFFER_MULTIPLE) {
+		constant_buffer_index = 0;
+	}
+
+	draw_calls++;
+	if (draw_calls + draw_calls_last >= GPU_CONSTANT_BUFFER_MULTIPLE) {
+		draw_calls = draw_calls_last = constant_buffer_index = 0;
+		gpu_execute_and_wait();
+	}
+
+	gpu_constant_buffer_lock(&constant_buffer, constant_buffer_index * GPU_CONSTANT_BUFFER_SIZE, GPU_CONSTANT_BUFFER_SIZE);
+}
+
 void gpu_end() {
 	if (!gpu_in_use && !gpu_thrown) {
 		gpu_thrown = true;
@@ -429,8 +456,8 @@ void _gpu_raytrace_dispatch_rays(gpu_texture_t *render_target, buffer_t *buffer)
 
 #ifdef WITH_BC7
 
+#include "bc7enc.h"
 #include <iron_thread.h>
-#include <libs/bc7enc.h>
 #define BC7_THREAD_COUNT 16
 
 typedef struct {

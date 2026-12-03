@@ -150,7 +150,7 @@ void config_save() {
 }
 
 config_t *config_create_default() {
-	config_t *c           = ALLOC_INIT(config_t, {0});
+	config_t *c           = calloc(1, sizeof(config_t));
 	c->version            = string_copy(manifest_version_config);
 	c->sha                = string_copy(config_get_sha());
 	c->locale             = "en"; // "system";
@@ -287,7 +287,7 @@ config_t *config_create_default() {
 	c->large_asset_previews = true;
 	c->tooltips             = true;
 #endif
-#ifdef NDEBUG
+#ifdef WITH_EMBED
 	c->auto_run_scripts = false;
 #else
 	c->auto_run_scripts = true;
@@ -321,7 +321,7 @@ void config_init() {
 }
 
 config_t *config_from_map_to_config(any_map_t *old) {
-	config_t *c              = ALLOC_INIT(config_t, {0});
+	config_t *c              = calloc(1, sizeof(config_t));
 	c->version               = string_copy(manifest_version_config);
 	c->sha                   = string_copy(config_get_sha());
 	c->locale                = string_copy(any_map_get(old, "locale"));
@@ -489,15 +489,16 @@ iron_window_options_t *config_get_options() {
 		features |= IRON_WINDOW_FEATURES_MINIMIZABLE;
 	}
 	char                  *title = string("untitled - %s", manifest_title);
-	iron_window_options_t *ops   = ALLOC_INIT(iron_window_options_t, {.title     = title,
-	                                                                  .width     = g_config->window_w,
-	                                                                  .height    = g_config->window_h,
-	                                                                  .x         = g_config->window_x,
-	                                                                  .y         = g_config->window_y,
-	                                                                  .mode      = window_mode,
-	                                                                  .features  = features,
-	                                                                  .vsync     = g_config->window_vsync,
-	                                                                  .frequency = g_config->window_frequency});
+	iron_window_options_t *ops   = calloc(1, sizeof(iron_window_options_t));
+	ops->title                   = title;
+	ops->width                   = g_config->window_w;
+	ops->height                  = g_config->window_h;
+	ops->x                       = g_config->window_x;
+	ops->y                       = g_config->window_y;
+	ops->mode                    = window_mode;
+	ops->features                = features;
+	ops->vsync                   = g_config->window_vsync;
+	ops->frequency               = g_config->window_frequency;
 	return ops;
 }
 

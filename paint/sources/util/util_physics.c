@@ -36,7 +36,7 @@ void util_physics_store(object_t *o, i32 shape, f32 mass) {
 	}
 	util_physics_t *p = any_imap_get(util_physics_map, o->uid);
 	if (p == NULL) {
-		p = ALLOC_INIT(util_physics_t, {0});
+		p = calloc(1, sizeof(util_physics_t));
 		any_imap_set(util_physics_map, o->uid, p);
 	}
 	p->shape = shape;

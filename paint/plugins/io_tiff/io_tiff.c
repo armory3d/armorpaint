@@ -341,7 +341,6 @@ void *io_tiff_parse(uint8_t *buf, size_t buf_size) {
 			raw_free = true;
 			lzw_decode(buf + off, blen, raw, expected_sz);
 		}
-#ifdef WITH_COMPRESS
 		else if (compression == COMP_DEFLATE || compression == COMP_DEFLATE2) {
 			buffer_t compressed;
 			compressed.buffer = buf + off;
@@ -350,7 +349,6 @@ void *io_tiff_parse(uint8_t *buf, size_t buf_size) {
 			raw                                     = decomp->buffer;
 			raw_free                                = false;
 		}
-#endif
 		else {
 			console_info("Error: TIFF compression type not supported");
 			continue;

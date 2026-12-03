@@ -13,11 +13,13 @@ static mesh_data_t *export_arm_named_mesh_data(mesh_object_t *p) {
 }
 
 static mesh_data_t *export_arm_linked_mesh_data(mesh_object_t *p, i32 source_index) {
-	return ALLOC_INIT(mesh_data_t, {.name          = util_mesh_link_name(source_index, p->base->name),
-	                                .scale_pos     = p->data->scale_pos,
-	                                .scale_tex     = p->data->scale_tex,
-	                                .vertex_arrays = any_array_create_from_raw((void *[]){}, 0),
-	                                .index_array   = u32_array_create(0)});
+	mesh_data_t *md   = calloc(1, sizeof(mesh_data_t));
+	md->name          = util_mesh_link_name(source_index, p->base->name);
+	md->scale_pos     = p->data->scale_pos;
+	md->scale_tex     = p->data->scale_tex;
+	md->vertex_arrays = any_array_create_from_raw((void *[]){}, 0);
+	md->index_array   = u32_array_create(0);
+	return md;
 }
 
 void export_arm_run_mesh(char *path, mesh_object_t_array_t *paint_objects) {
@@ -27,8 +29,9 @@ void export_arm_run_mesh(char *path, mesh_object_t_array_t *paint_objects) {
 		any_array_push(mesh_datas, export_arm_named_mesh_data(p));
 	}
 
-	scene_t  *raw = ALLOC_INIT(scene_t, {.mesh_datas = mesh_datas});
-	buffer_t *b   = util_encode_scene(raw);
+	scene_t *raw    = calloc(1, sizeof(scene_t));
+	raw->mesh_datas = mesh_datas;
+	buffer_t *b     = util_encode_scene(raw);
 
 	if (!ends_with(path, ".arm")) {
 		path = string("%s.arm", path);
@@ -314,17 +317,16 @@ buffer_t *export_arm_encode_project(char *path) {
 		mdata2 = any_array_create_from_raw((void *[]){}, 0);
 		for (i32 i = 0; i < g_project->_->materials->length; ++i) {
 			slot_material_t  *m = g_project->_->materials->buffer[i];
-			material_data2_t *d = ALLOC_INIT(material_data2_t, {
-			                                                       .paint_base   = m->paint_base,
-			                                                       .paint_opac   = m->paint_opac,
-			                                                       .paint_occ    = m->paint_occ,
-			                                                       .paint_rough  = m->paint_rough,
-			                                                       .paint_met    = m->paint_met,
-			                                                       .paint_nor    = m->paint_nor,
-			                                                       .paint_height = m->paint_height,
-			                                                       .paint_emis   = m->paint_emis,
-			                                                       .paint_subs   = m->paint_subs,
-			                                                   });
+			material_data2_t *d = calloc(1, sizeof(material_data2_t));
+			d->paint_base       = m->paint_base;
+			d->paint_opac       = m->paint_opac;
+			d->paint_occ        = m->paint_occ;
+			d->paint_rough      = m->paint_rough;
+			d->paint_met        = m->paint_met;
+			d->paint_nor        = m->paint_nor;
+			d->paint_height     = m->paint_height;
+			d->paint_emis       = m->paint_emis;
+			d->paint_subs       = m->paint_subs;
 			any_array_push(mdata2, d);
 		}
 	}
@@ -355,41 +357,41 @@ buffer_t *export_arm_encode_project(char *path) {
 	i32                     job_count  = 0;
 	u32                     max_size   = 0;
 	for (i32 i = 0; i < layer_cnt; ++i) {
-		slot_layer_t *l = g_project->_->layers->buffer[i];
-		layer_data_t *d =
-		    ALLOC_INIT(layer_data_t, {.name               = l->name,
-			                          .res                = l->texpaint != NULL ? l->texpaint->width : g_project->_->layers->buffer[0]->texpaint->width,
-			                          .bpp                = bpp,
-			                          .uv_scale           = l->scale,
-			                          .uv_rot             = l->angle,
-			                          .uv_type            = l->uv_type,
-			                          .uv_map             = l->uv_map,
-			                          .decal_mat          = l->uv_type == UV_TYPE_PROJECT ? mat4_to_f32_array(l->decal_mat) : NULL,
-			                          .opacity_mask       = l->mask_opacity,
-			                          .fill_material      = l->fill_material != NULL ? array_index_of(g_project->_->materials, l->fill_material) : -1,
-			                          .object_mask        = l->object_mask,
-			                          .blending           = l->blending,
-			                          .parent             = l->parent != NULL ? array_index_of(g_project->_->layers, l->parent) : -1,
-			                          .visible            = l->visible,
-			                          .paint_base         = l->paint_base,
-			                          .paint_opac         = l->paint_opac,
-			                          .paint_occ          = l->paint_occ,
-			                          .paint_rough        = l->paint_rough,
-			                          .paint_met          = l->paint_met,
-			                          .paint_nor          = l->paint_nor,
-			                          .paint_nor_blend    = l->paint_nor_blend,
-			                          .paint_height       = l->paint_height,
-			                          .paint_height_blend = l->paint_height_blend,
-			                          .paint_emis         = l->paint_emis,
-			                          .paint_subs         = l->paint_subs,
-			                          .path_points        = l->path_points,
-			                          .path_points_world  = l->path_points_world,
-			                          .path_points_camera = l->path_points_camera,
-			                          .path_points_parent = l->path_points_parent,
-			                          .path_tool          = l->path_tool,
-			                          .path_curved        = l->path_curved,
-			                          .path_text          = l->path_text,
-			                          .path_material      = l->path_material != NULL ? array_index_of(g_project->_->materials, l->path_material) : -1});
+		slot_layer_t *l       = g_project->_->layers->buffer[i];
+		layer_data_t *d       = calloc(1, sizeof(layer_data_t));
+		d->name               = l->name;
+		d->res                = l->texpaint != NULL ? l->texpaint->width : g_project->_->layers->buffer[0]->texpaint->width;
+		d->bpp                = bpp;
+		d->uv_scale           = l->scale;
+		d->uv_rot             = l->angle;
+		d->uv_type            = l->uv_type;
+		d->uv_map             = l->uv_map;
+		d->decal_mat          = l->uv_type == UV_TYPE_PROJECT ? mat4_to_f32_array(l->decal_mat) : NULL;
+		d->opacity_mask       = l->mask_opacity;
+		d->fill_material      = l->fill_material != NULL ? array_index_of(g_project->_->materials, l->fill_material) : -1;
+		d->object_mask        = l->object_mask;
+		d->blending           = l->blending;
+		d->parent             = l->parent != NULL ? array_index_of(g_project->_->layers, l->parent) : -1;
+		d->visible            = l->visible;
+		d->paint_base         = l->paint_base;
+		d->paint_opac         = l->paint_opac;
+		d->paint_occ          = l->paint_occ;
+		d->paint_rough        = l->paint_rough;
+		d->paint_met          = l->paint_met;
+		d->paint_nor          = l->paint_nor;
+		d->paint_nor_blend    = l->paint_nor_blend;
+		d->paint_height       = l->paint_height;
+		d->paint_height_blend = l->paint_height_blend;
+		d->paint_emis         = l->paint_emis;
+		d->paint_subs         = l->paint_subs;
+		d->path_points        = l->path_points;
+		d->path_points_world  = l->path_points_world;
+		d->path_points_camera = l->path_points_camera;
+		d->path_points_parent = l->path_points_parent;
+		d->path_tool          = l->path_tool;
+		d->path_curved        = l->path_curved;
+		d->path_text          = l->path_text;
+		d->path_material      = l->path_material != NULL ? array_index_of(g_project->_->materials, l->path_material) : -1;
 		export_arm_push_layer_job(layer_jobs, &job_count, &max_size, l->texpaint, &d->texpaint);
 		export_arm_push_layer_job(layer_jobs, &job_count, &max_size, l->texpaint_nor, &d->texpaint_nor);
 		export_arm_push_layer_job(layer_jobs, &job_count, &max_size, l->texpaint_pack, &d->texpaint_pack);
@@ -445,6 +447,7 @@ buffer_t *export_arm_encode_project(char *path) {
 
 	// Source mesh bytes
 	// Meshes with no skin data store an empty buffer
+	g_project->rigs              = rig_export();
 	buffer_t_array_t *mesh_skins = any_array_create_from_raw((void *[]){}, 0);
 	bool              has_skins  = false;
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
@@ -657,26 +660,26 @@ void export_arm_run_material(char *path) {
 	    1);
 
 	material_data2_t_array_t *mdata2 = any_array_create_from_raw((void *[]){}, 0);
-	material_data2_t         *md2    = ALLOC_INIT(material_data2_t, {
-	                                                                    .paint_base   = m->paint_base,
-	                                                                    .paint_opac   = m->paint_opac,
-	                                                                    .paint_occ    = m->paint_occ,
-	                                                                    .paint_rough  = m->paint_rough,
-	                                                                    .paint_met    = m->paint_met,
-	                                                                    .paint_nor    = m->paint_nor,
-	                                                                    .paint_height = m->paint_height,
-	                                                                    .paint_emis   = m->paint_emis,
-	                                                                    .paint_subs   = m->paint_subs,
-	                                                                });
+	material_data2_t         *md2    = calloc(1, sizeof(material_data2_t));
+	md2->paint_base                  = m->paint_base;
+	md2->paint_opac                  = m->paint_opac;
+	md2->paint_occ                   = m->paint_occ;
+	md2->paint_rough                 = m->paint_rough;
+	md2->paint_met                   = m->paint_met;
+	md2->paint_nor                   = m->paint_nor;
+	md2->paint_height                = m->paint_height;
+	md2->paint_emis                  = m->paint_emis;
+	md2->paint_subs                  = m->paint_subs;
 	any_array_push(mdata2, md2);
 
-	project_t *raw = ALLOC_INIT(project_t, {.version         = manifest_version_project,
-	                                        .material_nodes  = mnodes,
-	                                        .material_groups = mgroups,
-	                                        .material_icons  = micons,
-	                                        .material_datas  = mdata2,
-	                                        .assets          = texture_files,
-	                                        .packed_assets   = packed_assets});
+	project_t *raw       = calloc(1, sizeof(project_t));
+	raw->version         = manifest_version_project;
+	raw->material_nodes  = mnodes;
+	raw->material_groups = mgroups;
+	raw->material_icons  = micons;
+	raw->material_datas  = mdata2;
+	raw->assets          = texture_files;
+	raw->packed_assets   = packed_assets;
 
 	if (g_context->write_icon_on_export) { // Separate icon files
 		buffer_t *buf = buffer_half_to_u8(gpu_get_texture_pixels(m->image));
@@ -721,9 +724,12 @@ void export_arm_run_brush(char *path) {
 	    },
 	    1);
 
-	project_t *raw = ALLOC_INIT(
-	    project_t,
-	    {.version = manifest_version_project, .brush_nodes = bnodes, .brush_icons = bicons, .assets = texture_files, .packed_assets = packed_assets});
+	project_t *raw     = calloc(1, sizeof(project_t));
+	raw->version       = manifest_version_project;
+	raw->brush_nodes   = bnodes;
+	raw->brush_icons   = bicons;
+	raw->assets        = texture_files;
+	raw->packed_assets = packed_assets;
 
 	if (g_context->write_icon_on_export) { // Separate icon files
 		buffer_t *buf = gpu_get_texture_pixels(b->image);
@@ -781,7 +787,9 @@ void export_arm_pack_assets(project_t *raw, asset_t_array_t *assets) {
 				continue;
 			}
 		}
-		packed_asset_t *pa = ALLOC_INIT(packed_asset_t, {.name = file, .bytes = bytes});
+		packed_asset_t *pa = calloc(1, sizeof(packed_asset_t));
+		pa->name           = file;
+		pa->bytes          = bytes;
 		any_array_push(raw->packed_assets, pa);
 	}
 
@@ -804,7 +812,9 @@ void export_arm_pack_sounds(project_t *raw, slot_sound_t_array_t *sounds) {
 		if (bytes == NULL) {
 			continue;
 		}
-		packed_asset_t *pa = ALLOC_INIT(packed_asset_t, {.name = s->file, .bytes = bytes});
+		packed_asset_t *pa = calloc(1, sizeof(packed_asset_t));
+		pa->name           = s->file;
+		pa->bytes          = bytes;
 		any_array_push(raw->packed_assets, pa);
 	}
 }
@@ -813,8 +823,10 @@ void export_arm_run_swatches(char *path) {
 	if (!ends_with(path, ".arm")) {
 		path = string("%s.arm", path);
 	}
-	project_t *raw    = ALLOC_INIT(project_t, {.version = manifest_version_project, .swatches = g_project->swatches});
-	buffer_t  *buffer = util_encode_project(raw);
+	project_t *raw   = calloc(1, sizeof(project_t));
+	raw->version     = manifest_version_project;
+	raw->swatches    = g_project->swatches;
+	buffer_t *buffer = util_encode_project(raw);
 	iron_file_save_bytes(path, buffer, buffer->length + 1);
 	array_free(buffer);
 	free(buffer);

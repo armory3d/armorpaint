@@ -68,7 +68,7 @@ static int git_compare(const void *a, const void *b) {
 }
 
 static void git_add_file(char status, char *rel, char *orig, bool staged) {
-	git_file_t *f = ALLOC_INIT(git_file_t, {0});
+	git_file_t *f = calloc(1, sizeof(git_file_t));
 	f->status     = status;
 	f->rel        = string_copy(rel);
 	f->orig       = orig != NULL ? string_copy(orig) : NULL;

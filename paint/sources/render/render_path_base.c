@@ -649,7 +649,7 @@ static gpu_pipeline_t *render_path_base_mesh_pipe(render_path_base_mesh_pipes_t 
 	gpu_pipeline_t *pipe         = gpu_create_pipeline();
 	pipe->vertex_shader          = sys_get_shader(vert);
 	pipe->fragment_shader        = sys_get_shader(frag);
-	gpu_vertex_structure_t *vs   = ALLOC_INIT(gpu_vertex_structure_t, {0});
+	gpu_vertex_structure_t *vs   = calloc(1, sizeof(gpu_vertex_structure_t));
 	*vs                          = *structure;
 	pipe->input_layout           = vs;
 	pipe->color_attachment_count = 1;
@@ -744,8 +744,8 @@ void render_path_base_draw_outline() {
 	}
 
 	mesh_object_t *drop_object = NULL;
-	if (base_is_dragging && base_is_dragging_material()) {
-		drop_object = base_material_drop_object();
+	if (base_is_dragging && (base_is_dragging_material() || base_drag_swatch != NULL)) {
+		drop_object = base_drop_object();
 		if (drop_object == NULL) {
 			return;
 		}
@@ -806,6 +806,66 @@ void render_path_base_draw_outline() {
 	render_path_end();
 }
 
+extern i32             make_material_mesh_version;
+static gpu_pipeline_t *render_path_base_gbuf_equal_pipe    = NULL;
+static gpu_pipeline_t *render_path_base_gbuf_equal_src     = NULL;
+static i32             render_path_base_gbuf_equal_version = -1;
+static mat4_t          render_path_base_gbuf_depth_vp[2];
+static bool            render_path_base_gbuf_depth_valid[2] = {false, false};
+static i32             render_path_base_gbuf_depth_slot     = 0;
+static i32             render_path_base_gbuf_depth_w        = 0;
+static i32             render_path_base_gbuf_depth_h        = 0;
+
+static void render_path_base_select_depth_slot(i32 slot) {
+	if (render_path_base_gbuf_depth_slot == slot) {
+		return;
+	}
+	render_target_t *a = any_map_get(render_path_render_targets, "main");
+	render_target_t *b = any_map_get(render_path_render_targets, "main_prev");
+	if (b == NULL) {
+		render_target_t *t = render_target_create();
+		t->name            = "main_prev";
+		t->width           = 0;
+		t->height          = 0;
+		t->format          = "D32";
+		t->scale           = render_path_base_get_super_sampling();
+		b                  = render_path_create_render_target(t);
+	}
+	if (a != NULL && b != NULL) {
+		a->name = "main_prev";
+		b->name = "main";
+		any_map_set(render_path_render_targets, "main_prev", a);
+		any_map_set(render_path_render_targets, "main", b);
+		render_path_base_gbuf_depth_slot = slot;
+	}
+}
+
+static gpu_pipeline_t *render_path_base_get_gbuf_equal_pipe(gpu_pipeline_t *src) {
+	if (src == NULL || src->vertex_shader == NULL || src->fragment_shader == NULL) {
+		return NULL;
+	}
+	if (render_path_base_gbuf_equal_pipe != NULL && render_path_base_gbuf_equal_src == src &&
+	    render_path_base_gbuf_equal_version == make_material_mesh_version) {
+		return render_path_base_gbuf_equal_pipe;
+	}
+	if (render_path_base_gbuf_equal_pipe != NULL) {
+		render_path_base_gbuf_equal_pipe->vertex_shader   = NULL;
+		render_path_base_gbuf_equal_pipe->fragment_shader = NULL;
+		gpu_delete_pipeline(render_path_base_gbuf_equal_pipe);
+		render_path_base_gbuf_equal_pipe = NULL;
+	}
+	gpu_pipeline_t *p = gpu_create_pipeline();
+	*p                = *src;
+	memset(&p->impl, 0, sizeof(p->impl));
+	p->depth_write = false;
+	p->depth_mode  = GPU_COMPARE_MODE_EQUAL;
+	gpu_pipeline_compile(p);
+	render_path_base_gbuf_equal_pipe    = p;
+	render_path_base_gbuf_equal_src     = src;
+	render_path_base_gbuf_equal_version = make_material_mesh_version;
+	return p;
+}
+
 void render_path_base_draw_gbuffer() {
 	string_array_t *additional = any_array_create_from_raw_tmp(
 	    (void *[]){
@@ -814,8 +874,53 @@ void render_path_base_draw_gbuffer() {
 	    },
 	    render_path_base_gbuffer_uv() ? 2 : 1);
 
+	bool hide            = keymap_shortcut(any_map_get(g_keymap, "stencil_hide"), SHORTCUT_TYPE_DOWN) || keyboard_down("control");
+	bool is_decal        = base_is_decal_layer();
+	bool can_cache_depth = !g_project->_->translucency && !gpu_vertex_textures && !base_is_split() && !render_path_base_path_trace() && !g_context->paint2d &&
+	                       !g_context->material_preview && !base_player && !args_player && !tab_timeline_playing && !render_pass_any() &&
+	                       !(is_decal && !hide) && g_context->viewport_mode != VIEWPORT_MODE_OBJECT_ID && mesh_scatter_count == 0;
+	if (can_cache_depth) {
+		i32 total_indices = 0;
+		for (i32 i = 0; i < scene_meshes->length; ++i) {
+			mesh_object_t *m = scene_meshes->buffer[i];
+			if (!m->base->visible) {
+				continue;
+			}
+			if (!make_material_is_default(m->material)) {
+				can_cache_depth = false;
+				break;
+			}
+			if (m->data != NULL && m->data->index_array != NULL) {
+				total_indices += m->data->index_array->length;
+			}
+		}
+		if (total_indices < 500000 * 3) {
+			can_cache_depth = false;
+		}
+	}
+
+	if (!can_cache_depth || g_context->ddirty > 0 || render_path_base_gbuf_depth_w != render_path_current_w ||
+	    render_path_base_gbuf_depth_h != render_path_current_h) {
+		render_path_base_gbuf_depth_valid[0] = false;
+		render_path_base_gbuf_depth_valid[1] = false;
+	}
+
+	i32 slot = scene_camera->frame & 1;
+	if (can_cache_depth) {
+		render_path_base_select_depth_slot(slot);
+	}
+
+	shader_context_t *scon0       = render_path_base_mesh_scon(0);
+	gpu_pipeline_t   *orig_pipe   = scon0 != NULL ? scon0->_->pipe : NULL;
+	bool              reuse_depth = can_cache_depth && render_path_base_gbuf_depth_valid[slot] && g_context->ddirty <= 0 && g_context->pdirty > 0 &&
+	                                memcmp(&scene_camera->vp, &render_path_base_gbuf_depth_vp[slot], sizeof(mat4_t)) == 0;
+	gpu_pipeline_t   *equal_pipe  = reuse_depth ? render_path_base_get_gbuf_equal_pipe(orig_pipe) : NULL;
+	if (equal_pipe == NULL) {
+		reuse_depth = false;
+	}
+
 	if (!g_project->_->translucency) {
-		render_path_set_target("gbuffer0", additional, "main", GPU_CLEAR_COLOR | GPU_CLEAR_DEPTH, 0x00000000, 1.0);
+		render_path_set_target("gbuffer0", additional, "main", reuse_depth ? GPU_CLEAR_COLOR : (GPU_CLEAR_COLOR | GPU_CLEAR_DEPTH), 0x00000000, 1.0);
 	}
 	else {
 		render_path_set_target("gbuffer0", NULL, NULL, GPU_CLEAR_COLOR, 0x00000000, 0.0);
@@ -824,8 +929,21 @@ void render_path_base_draw_gbuffer() {
 		render_path_set_target("gbuffer0", additional, "main", GPU_CLEAR_NONE, 0, 0.0);
 	}
 	render_path_paint_bind_layers();
-	render_path_base_draw_layer_pass(0);
+	if (reuse_depth) {
+		scon0->_->pipe = equal_pipe;
+		render_path_base_draw_layer_pass(0);
+		scon0->_->pipe = orig_pipe;
+	}
+	else {
+		render_path_base_draw_layer_pass(0);
+	}
 	render_path_paint_unbind_layers();
+	if (can_cache_depth && g_context->ddirty <= 0) {
+		render_path_base_gbuf_depth_vp[slot]    = scene_camera->vp;
+		render_path_base_gbuf_depth_w           = render_path_current_w;
+		render_path_base_gbuf_depth_h           = render_path_current_h;
+		render_path_base_gbuf_depth_valid[slot] = true;
+	}
 	if (make_mesh_layer_pass_count > 1) {
 		render_path_base_make_gbuffer_copy_textures();
 		for (i32 i = 1; i < make_mesh_layer_pass_count; ++i) {
@@ -857,8 +975,6 @@ void render_path_base_draw_gbuffer() {
 		render_path_base_draw_meshes(make_material_depth_scon, false);
 	}
 
-	bool hide     = keymap_shortcut(any_map_get(g_keymap, "stencil_hide"), SHORTCUT_TYPE_DOWN) || keyboard_down("control");
-	bool is_decal = base_is_decal_layer();
 	if (is_decal && !hide) {
 		line_draw_color            = 0xff000000;
 		line_draw_strength         = 0.002;

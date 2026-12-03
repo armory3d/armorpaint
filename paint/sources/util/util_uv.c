@@ -106,7 +106,7 @@ void util_uv_cache_dilate_map() {
 		util_uv_pipe_dilate                  = gpu_create_pipeline();
 		util_uv_pipe_dilate->vertex_shader   = sys_get_shader("dilate_map.vert");
 		util_uv_pipe_dilate->fragment_shader = sys_get_shader("dilate_map.frag");
-		gpu_vertex_structure_t *vs           = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs           = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_I16_4X_NORM);
 		gpu_vertex_structure_add(vs, "nor", GPU_VERTEX_DATA_I16_2X_NORM);
 		gpu_vertex_structure_add(vs, "tex", GPU_VERTEX_DATA_I16_2X_NORM);
@@ -551,7 +551,7 @@ void util_uv_blur_seamless(gpu_texture_t *dst, gpu_texture_t *tmp, gpu_texture_t
 		util_uv_pipe_blur_seam                  = gpu_create_pipeline();
 		util_uv_pipe_blur_seam->vertex_shader   = sys_get_shader("blur_seam.vert");
 		util_uv_pipe_blur_seam->fragment_shader = sys_get_shader("blur_seam.frag");
-		gpu_vertex_structure_t *vs              = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs              = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
 		util_uv_pipe_blur_seam->input_layout           = vs;
 		util_uv_pipe_blur_seam->color_attachment_count = 1;
