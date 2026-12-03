@@ -1,5 +1,5 @@
 
-#include "../global.h"
+#include "global.h"
 
 slot_font_t *slot_font_create(char *name, draw_font_t *font, char *file) {
 	slot_font_t *raw   = calloc(1, sizeof(slot_font_t));
