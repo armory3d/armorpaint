@@ -833,23 +833,23 @@ void step_objects() {
 // 24 - Mesh modifiers
 
 void step_mesh_modifiers() {
-	any_array_t *objects = util_mesh_get_hierarchy(shape_box->ext);
+	any_array_t *objects = ops_mesh_get_hierarchy(shape_box->ext);
 	int          before  = index_count(shape_box);
-	util_mesh_subdivide(objects);
+	ops_mesh_subdivide(objects);
 	int subdivided = index_count(shape_box);
 	check(subdivided > before, string("subdivide %d -> %d indices", before, subdivided));
 
-	util_mesh_smooth(objects);
+	ops_mesh_smooth(objects);
 	check(index_count(shape_box) == subdivided, "smooth keeps topology");
 
-	util_mesh_decimate(objects, 0.5);
+	ops_mesh_decimate(objects, 0.5);
 	int decimated = index_count(shape_box);
 	check(decimated > 0 && decimated < subdivided, string("decimate %d -> %d indices", subdivided, decimated));
 
-	util_mesh_bevel(objects, 0.05);
+	ops_mesh_bevel(objects, 0.05);
 	check(index_count(shape_box) > decimated, string("bevel %d -> %d indices", decimated, index_count(shape_box)));
 
-	util_mesh_uv_unwrap(objects);
+	ops_mesh_uv_unwrap(objects);
 	check(index_count(shape_box) > 0, "uv unwrap");
 
 	script_object_origin_to_geometry(shape_box);
@@ -1082,7 +1082,7 @@ void step_bake_lightmap() {
 		script_object_remove(script_get_object("test_bake_torus"));
 	}
 	else if (sub == 4) {
-		util_mesh_subdivide(util_mesh_get_hierarchy(shape_box->ext));
+		ops_mesh_subdivide(ops_mesh_get_hierarchy(shape_box->ext));
 	}
 	if (script_bake_lightmap_busy() && sub < 600) {
 		step_again = 1;
@@ -2023,12 +2023,12 @@ void step_duplicate_merge() {
 	context_t     *ctx    = script_get_context();
 	mesh_object_t *before = ctx->paint_object;
 	int            count  = index_count(before->base);
-	util_mesh_duplicate();
+	ops_mesh_duplicate();
 	mesh_object_t *dup = ctx->paint_object;
 	check(dup != before && index_count(dup->base) == count, "paint object duplicated");
 	dup->base->transform->loc.x = 3.0;
 	transform_build_matrix(dup->base->transform);
-	util_mesh_merge_geometry();
+	ops_mesh_merge_geometry();
 	mesh_object_t *main = context_main_object();
 	check(index_count(main->base) == count * 2, string("paint objects merged (%d -> %d indices)", count, index_count(main->base)));
 }

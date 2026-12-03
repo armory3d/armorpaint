@@ -66,10 +66,10 @@ static void mesh_group_node_leave() {
 static mesh_geo_t *mesh_group_node_eval(ui_node_t *node) {
 	i32 socket = nodes_mesh_eval_socket;
 	if (!mesh_group_node_enter(node)) {
-		return util_geo_create(0, 0);
+		return ops_geo_create(0, 0);
 	}
 	ui_node_t  *out = mesh_group_node_find(nodes_mesh_eval_canvas, "GROUP_OUTPUT");
-	mesh_geo_t *g   = out != NULL && socket < out->inputs->length ? nodes_mesh_eval_input(out, socket) : util_geo_create(0, 0);
+	mesh_geo_t *g   = out != NULL && socket < out->inputs->length ? nodes_mesh_eval_input(out, socket) : ops_geo_create(0, 0);
 	mesh_group_node_leave();
 	return g;
 }
@@ -88,14 +88,14 @@ static vec4_t mesh_group_node_vector(ui_node_t *node) {
 static mesh_geo_t *mesh_group_input_node_eval(ui_node_t *node) {
 	i32 socket = nodes_mesh_eval_socket;
 	if (mesh_group_frames_count == 0) {
-		return util_geo_create(0, 0);
+		return ops_geo_create(0, 0);
 	}
 	mesh_group_frame_t f                         = mesh_group_frames[--mesh_group_frames_count];
 	ui_node_canvas_t  *inner                     = nodes_mesh_eval_canvas;
 	u32                key                       = nodes_mesh_eval_group_key;
 	nodes_mesh_eval_canvas                       = f.canvas;
 	nodes_mesh_eval_group_key                    = f.key;
-	mesh_geo_t *g                                = socket < f.node->inputs->length ? nodes_mesh_eval_input(f.node, socket) : util_geo_create(0, 0);
+	mesh_geo_t *g                                = socket < f.node->inputs->length ? nodes_mesh_eval_input(f.node, socket) : ops_geo_create(0, 0);
 	nodes_mesh_eval_canvas                       = inner;
 	nodes_mesh_eval_group_key                    = key;
 	mesh_group_frames[mesh_group_frames_count++] = f;

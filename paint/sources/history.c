@@ -246,7 +246,7 @@ void history_new_brush_slot(history_step_t *step) {
 	ui_nodes_canvas_changed();
 	ui_nodes_hwnd->redraws = 2;
 	ui_dock_redraw(TAB_AREA_SIDEBAR1);
-	util_render_make_brush_preview();
+	ops_render_make_brush_preview();
 }
 
 void history_delete_brush_slot(history_step_t *step) {
@@ -291,7 +291,7 @@ void history_swap_swatch(history_step_t *step) {
 	*s                      = *step->swatch_color;
 	*step->swatch_color     = t;
 	g_context->swatch       = s;
-	g_context->picked_color = util_clone_swatch_color(s);
+	g_context->picked_color = ops_clone_swatch_color(s);
 	ui_dock_redraw(TAB_AREA_STATUS);
 	ui_header_handle->redraws = 2;
 }
@@ -318,7 +318,7 @@ void history_swap_object_transform(history_step_t *step) {
 		physics_body_sync_transform(pb);
 		sim_world_collider_moved();
 	}
-	util_mesh_transform_changed();
+	ops_mesh_transform_changed();
 	context_select_paint_object(g_project->_->paint_objects->buffer[step->object]);
 	ui_header_handle->redraws = 2;
 }
@@ -964,7 +964,7 @@ void history_edit_nodes(ui_node_canvas_t *canvas, i32 canvas_type, i32 canvas_gr
 	history_step_t *step = history_push(HISTORY_ACTION_EDIT_NODES);
 	step->canvas_group   = canvas_group;
 	step->canvas_type    = canvas_type;
-	step->canvas         = util_clone_canvas(canvas);
+	step->canvas         = ops_clone_canvas(canvas);
 }
 
 void history_paint() {
@@ -1172,19 +1172,19 @@ void history_layer_uv_type() {
 void history_new_brush() {
 	history_step_t *step = history_push(HISTORY_ACTION_NEW_BRUSH);
 	step->canvas_type    = CANVAS_TYPE_BRUSH;
-	step->canvas         = util_clone_canvas(g_context->brush->canvas);
+	step->canvas         = ops_clone_canvas(g_context->brush->canvas);
 }
 
 void history_delete_brush() {
 	history_step_t *step = history_push(HISTORY_ACTION_DELETE_BRUSH);
 	step->canvas_type    = CANVAS_TYPE_BRUSH;
-	step->canvas         = util_clone_canvas(g_context->brush->canvas);
+	step->canvas         = ops_clone_canvas(g_context->brush->canvas);
 }
 
 void history_duplicate_brush() {
 	history_step_t *step = history_push(HISTORY_ACTION_DUPLICATE_BRUSH);
 	step->canvas_type    = CANVAS_TYPE_BRUSH;
-	step->canvas         = util_clone_canvas(g_context->brush->canvas);
+	step->canvas         = ops_clone_canvas(g_context->brush->canvas);
 }
 
 void history_object_transform(mesh_object_t *o, vec4_t loc, quat_t rot, vec4_t scale) {
@@ -1231,30 +1231,30 @@ void history_replace_swatches(char *name) {
 void history_edit_swatch(i32 index, swatch_color_t *prev) {
 	history_step_t *step = history_push(HISTORY_ACTION_EDIT_SWATCH);
 	step->swatch         = index;
-	step->swatch_color   = util_clone_swatch_color(prev);
+	step->swatch_color   = ops_clone_swatch_color(prev);
 }
 
 void history_new_material() {
 	history_step_t *step = history_push(HISTORY_ACTION_NEW_MATERIAL);
 	step->canvas_type    = 0;
-	step->canvas         = util_clone_canvas(g_context->material->canvas);
+	step->canvas         = ops_clone_canvas(g_context->material->canvas);
 }
 
 void history_delete_material() {
 	history_step_t *step = history_push(HISTORY_ACTION_DELETE_MATERIAL);
 	step->canvas_type    = 0;
-	step->canvas         = util_clone_canvas(g_context->material->canvas);
+	step->canvas         = ops_clone_canvas(g_context->material->canvas);
 }
 
 void history_duplicate_material() {
 	history_step_t *step = history_push(HISTORY_ACTION_DUPLICATE_MATERIAL);
 	step->canvas_type    = 0;
-	step->canvas         = util_clone_canvas(g_context->material->canvas);
+	step->canvas         = ops_clone_canvas(g_context->material->canvas);
 }
 
 void history_delete_material_group(node_group_t *group) {
 	history_step_t *step = history_push(HISTORY_ACTION_DELETE_NODE_GROUP);
 	step->canvas_type    = ui_nodes_canvas_type == CANVAS_TYPE_MESH ? CANVAS_TYPE_MESH : CANVAS_TYPE_MATERIAL;
 	step->canvas_group   = array_index_of(history_groups(step), group);
-	step->canvas         = util_clone_canvas(group->canvas);
+	step->canvas         = ops_clone_canvas(group->canvas);
 }

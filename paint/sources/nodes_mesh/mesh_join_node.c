@@ -3,11 +3,11 @@
 
 // Takes ownership of a and b
 mesh_geo_t *nodes_mesh_geo_join(mesh_geo_t *a, mesh_geo_t *b) {
-	mesh_geo_t *g = util_geo_create(a->vertex_count + b->vertex_count, a->index_count + b->index_count);
+	mesh_geo_t *g = ops_geo_create(a->vertex_count + b->vertex_count, a->index_count + b->index_count);
 	nodes_mesh_geo_copy_into(g, a, 0, 0);
 	nodes_mesh_geo_copy_into(g, b, a->vertex_count, a->index_count);
-	util_geo_free(a);
-	util_geo_free(b);
+	ops_geo_free(a);
+	ops_geo_free(b);
 	return g;
 }
 

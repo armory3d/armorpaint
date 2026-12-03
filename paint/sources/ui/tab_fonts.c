@@ -8,7 +8,7 @@ void tab_fonts_draw_make_font_preview(void *_) {
 	i32          i     = _tab_fonts_draw_i;
 	slot_font_t *_font = g_context->font;
 	g_context->font    = g_project->_->fonts->buffer[i];
-	util_render_make_font_preview();
+	ops_render_make_font_preview();
 	g_context->font = _font;
 }
 

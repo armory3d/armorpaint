@@ -1137,7 +1137,7 @@ typedef struct ui_nodes_editor_state {
 	i32              line;
 } ui_nodes_editor_state_t;
 
-typedef struct util_skin_header {
+typedef struct ops_skin_header {
 	u32 magic;
 	u32 version;
 	u32 vertex_count;
@@ -1146,10 +1146,10 @@ typedef struct util_skin_header {
 	u32 frame_count;
 	f32 scale_pos;
 	u32 name_len;
-} util_skin_header_t;
+} ops_skin_header_t;
 
-typedef struct util_skin_view {
-	util_skin_header_t *h;
+typedef struct ops_skin_view {
+	ops_skin_header_t *h;
 	char               *name;
 	f32                *pos;
 	f32                *nor;
@@ -1161,4 +1161,4 @@ typedef struct util_skin_view {
 	i32                *parents; // NULL when the blob has no bone section
 	f32                *heads;
 	f32                *tails;
-} util_skin_view_t;
+} ops_skin_view_t;

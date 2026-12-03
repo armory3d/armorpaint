@@ -425,7 +425,7 @@ void ui_header_draw_tool_properties() {
 				if (g_context->tool == TOOL_TYPE_DECAL || g_context->tool == TOOL_TYPE_TEXT) {
 					gpu_texture_t *current = _draw_current;
 					draw_end();
-					util_render_make_decal_preview();
+					ops_render_make_decal_preview();
 					draw_begin(current, false, 0);
 				}
 			}
@@ -525,8 +525,8 @@ void ui_header_draw_tool_properties() {
 			if (ui_item_changed()) {
 				gpu_texture_t *current = _draw_current;
 				draw_end();
-				util_render_make_text_preview();
-				util_render_make_decal_preview();
+				ops_render_make_text_preview();
+				ops_render_make_decal_preview();
 				draw_begin(current, false, 0);
 			}
 		}
@@ -583,7 +583,7 @@ void ui_header_draw_tool_properties() {
 					gpu_texture_t *current = _draw_current;
 					draw_end();
 					// cache_uv_map();
-					util_uv_cache_triangle_map();
+					ops_uv_cache_triangle_map();
 					draw_begin(current, false, 0);
 					// draw_wireframe = true;
 				}
@@ -669,7 +669,7 @@ void ui_header_draw_tool_properties() {
 		i32 select_mode = g_context->select_mode;
 		ui_combo(&select_mode, select_mode_combo, tr("Mode"), false, UI_ALIGN_LEFT, true);
 		if (ui_item_changed()) {
-			util_select_set_mode(select_mode);
+			ops_select_set_mode(select_mode);
 		}
 		g_ui->enabled = g_context->select_active;
 		if (ui_icon_button(tr("Clear"), ICON_ERASE, UI_ALIGN_CENTER)) {
@@ -684,8 +684,8 @@ void ui_header_draw_tool_properties() {
 		g_ui->enabled = true;
 	}
 
-	if (util_shape_tool_has_segments(g_context->tool)) {
-		f32 *segments = &util_shape_tool_segments[g_context->tool - TOOL_TYPE_EMPTY];
+	if (ops_shape_tool_has_segments(g_context->tool)) {
+		f32 *segments = &ops_shape_tool_segments[g_context->tool - TOOL_TYPE_EMPTY];
 		ui_slider(segments, tr("Segments"), g_context->tool == TOOL_TYPE_PLANE ? 1.0 : 3.0, 256.0, true, 1.0, true, UI_ALIGN_RIGHT, true);
 	}
 
@@ -700,12 +700,12 @@ void ui_header_draw_tool_properties() {
 		}
 		ui_text_input(&g_context->text_tool_text, "", UI_ALIGN_LEFT, true, true);
 		g_ui->_w = w;
-		ui_slider(&util_text_tool_size, tr("Size"), 0.05, 2.0, true, 100.0, true, UI_ALIGN_RIGHT, true);
-		ui_slider(&util_text_tool_depth, tr("Depth"), 0.01, 1.0, true, 100.0, true, UI_ALIGN_RIGHT, true);
+		ui_slider(&ops_text_tool_size, tr("Size"), 0.05, 2.0, true, 100.0, true, UI_ALIGN_RIGHT, true);
+		ui_slider(&ops_text_tool_depth, tr("Depth"), 0.01, 1.0, true, 100.0, true, UI_ALIGN_RIGHT, true);
 	}
 
 	if (g_context->tool == TOOL_TYPE_PATH || g_context->tool == TOOL_TYPE_CURVE) {
-		ui_slider(&util_path_tool_radius, tr("Radius"), 0.01, 0.5, true, 100.0, true, UI_ALIGN_RIGHT, true);
+		ui_slider(&ops_path_tool_radius, tr("Radius"), 0.01, 0.5, true, 100.0, true, UI_ALIGN_RIGHT, true);
 	}
 
 	if (g_context->tool == TOOL_TYPE_CURSOR) {

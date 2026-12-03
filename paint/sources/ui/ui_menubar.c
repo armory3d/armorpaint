@@ -446,7 +446,7 @@ void ui_menubar_draw_category_items() {
 		if (ui_item_changed()) {
 			gpu_texture_t *current = _draw_current;
 			draw_end();
-			util_uv_cache_uv_map();
+			ops_uv_cache_uv_map();
 			draw_begin(current, false, 0);
 			make_material_parse_mesh_material();
 		}

@@ -6,7 +6,7 @@ void import_font_run_on_next_frame(slot_font_t_array_t *font_slots) {
 		slot_font_t *f  = font_slots->buffer[i];
 		g_context->font = f;
 		any_array_push(g_project->_->fonts, f);
-		util_render_make_font_preview();
+		ops_render_make_font_preview();
 	}
 }
 
@@ -31,7 +31,7 @@ void import_font_run(char *path) {
 		f->buf               = font->buf;
 		f->index             = font->index;
 		draw_font_init(f);
-		if (!draw_set_font(f, util_render_font_preview_size)) {
+		if (!draw_set_font(f, ops_render_font_preview_size)) {
 			console_error(tr("Error: Failed to read font data"));
 			continue;
 		}

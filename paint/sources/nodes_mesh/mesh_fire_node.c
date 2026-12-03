@@ -4,7 +4,7 @@
 
 // Elongated octahedron along the velocity, as if blurred over a part of the frame
 static mesh_geo_t *mesh_fire_sparks(f32 *sparks, i32 count, f32 radius, f32 shutter, f32 radiance) {
-	mesh_geo_t *g = util_geo_create(count * 6, count * 24);
+	mesh_geo_t *g = ops_geo_create(count * 6, count * 24);
 	for (i32 s = 0; s < count; ++s) {
 		f32   *k      = &sparks[s * 7];
 		vec4_t v      = {k[3], k[4], k[5], 0.0f};
@@ -61,7 +61,7 @@ mesh_geo_t *mesh_fire_node_eval(ui_node_t *node) {
 		}
 	}
 	f32 size = fmaxf(fmaxf(mx[0] - mn[0], fmaxf(mx[1] - mn[1], mx[2] - mn[2])), 1e-4f);
-	util_geo_free(g);
+	ops_geo_free(g);
 
 	// Glow of the flame per unit of distance at full heat, a core about the size of the emitter
 	f32 intensity = math_max(0.0, nodes_mesh_value(node, 9));

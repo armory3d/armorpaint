@@ -132,7 +132,7 @@ mesh_geo_t *mesh_volume_surface(physics_sim_t *grid, u8 *density, u8 *flame) {
 	if (g->index_count > 0) {
 		f32 dmn[3] = {grid->min[0], grid->min[1], grid->min[2]};
 		f32 dmx[3] = {grid->min[0] + grid->nx * grid->cell, grid->min[1] + grid->ny * grid->cell, grid->min[2] + grid->nz * grid->cell};
-		util_geo_uv_box(g, dmn, dmx);
+		ops_geo_uv_box(g, dmn, dmx);
 	}
 	return g;
 }
@@ -150,7 +150,7 @@ mesh_geo_t *mesh_smoke_node_eval(ui_node_t *node) {
 	if (density == NULL) {
 		return g; // Not simulated yet
 	}
-	util_geo_free(g);
+	ops_geo_free(g);
 
 	mesh_volume_set(o->base->uid, grid, density, NULL, 0.0f);
 	g = mesh_volume_surface(grid, density, NULL);

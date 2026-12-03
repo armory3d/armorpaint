@@ -45,14 +45,14 @@ slot_brush_t *slot_brush_create(ui_node_canvas_t *c) {
 			slot_brush_default_canvas = b;
 		}
 		ui_node_canvas_t *decoded = armpack_decode(slot_brush_default_canvas);
-		raw->canvas               = util_clone_canvas(decoded);
+		raw->canvas               = ops_clone_canvas(decoded);
 		free(decoded);
 
 		i32 id            = (raw->id + 1);
 		raw->canvas->name = string("Brush %d", id);
 	}
 	else {
-		raw->canvas = util_clone_canvas(c);
+		raw->canvas = ops_clone_canvas(c);
 	}
 	raw->canvas->name = string_copy(slot_brush_unique_name(raw->canvas, raw->canvas->name));
 

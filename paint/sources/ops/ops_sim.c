@@ -87,8 +87,8 @@ static bool sim_node_type(char *type, i32 *out) {
 }
 
 static bool sim_dynamic(object_t *o) {
-	i32 shape = util_physics_get_shape(o);
-	return o->_->body != NULL && (shape == PHYSICS_SHAPE_BOX || shape == PHYSICS_SHAPE_SPHERE) && util_physics_get_mass(o) > 0.0;
+	i32 shape = ops_physics_get_shape(o);
+	return o->_->body != NULL && (shape == PHYSICS_SHAPE_BOX || shape == PHYSICS_SHAPE_SPHERE) && ops_physics_get_mass(o) > 0.0;
 }
 
 // Changes when the world has to start over
@@ -97,7 +97,7 @@ static u32 sim_world_key() {
 	for (i32 i = 0; nodes_mesh_slots != NULL && i < nodes_mesh_slots->length; ++i) {
 		mesh_nodes_t  *slot = nodes_mesh_slots->buffer[i];
 		mesh_object_t *o    = nodes_mesh_object(slot->uid);
-		if (o == NULL || !util_physics_in_stage(o->base)) {
+		if (o == NULL || !ops_physics_in_stage(o->base)) {
 			continue;
 		}
 		bool any = false;
@@ -114,8 +114,8 @@ static u32 sim_world_key() {
 	}
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 		object_t *o     = ((mesh_object_t *)g_project->_->paint_objects->buffer[i])->base;
-		i32       shape = util_physics_get_shape(o);
-		f32       mass  = util_physics_get_mass(o);
+		i32       shape = ops_physics_get_shape(o);
+		f32       mass  = ops_physics_get_mass(o);
 		bool      body  = o->_->body != NULL;
 		key             = nodes_mesh_hash_bytes(key, &shape, sizeof(i32));
 		key             = nodes_mesh_hash_bytes(key, &mass, sizeof(f32));
@@ -308,7 +308,7 @@ static void sim_input_end() {
 static bool sim_domain(f32 *mn, f32 *mx) {
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 		mesh_object_t *mo = g_project->_->paint_objects->buffer[i];
-		if (util_physics_get_shape(mo->base) != PHYSICS_SHAPE_DOMAIN || !util_physics_in_stage(mo->base)) {
+		if (ops_physics_get_shape(mo->base) != PHYSICS_SHAPE_DOMAIN || !ops_physics_in_stage(mo->base)) {
 			continue;
 		}
 		i16_array_t *pa = mesh_data_get_vertex_array(mo->data, "pos")->values;
@@ -458,7 +458,7 @@ static void sim_world_reset() {
 	for (i32 i = 0; nodes_mesh_slots != NULL && i < nodes_mesh_slots->length; ++i) {
 		mesh_nodes_t  *slot = nodes_mesh_slots->buffer[i];
 		mesh_object_t *o    = nodes_mesh_object(slot->uid);
-		if (o == NULL || !util_physics_in_stage(o->base)) {
+		if (o == NULL || !ops_physics_in_stage(o->base)) {
 			continue;
 		}
 		for (i32 j = 0; j < slot->canvas->nodes->length && sim_part_count < 255; ++j) {
@@ -507,7 +507,7 @@ static void sim_world_reset() {
 					}
 				}
 			}
-			util_geo_free(g);
+			ops_geo_free(g);
 			sim_input_end();
 		}
 	}
@@ -587,7 +587,7 @@ static void sim_world_reset() {
 				}
 			}
 		}
-		util_geo_free(g);
+		ops_geo_free(g);
 		sim_input_end();
 	}
 
@@ -732,7 +732,7 @@ static void sim_world_show(i32 frame) {
 			render_path_raytrace_ready = false;
 		}
 		else {
-			util_mesh_transform_changed();
+			ops_mesh_transform_changed();
 		}
 		g_context->ddirty = 2;
 	}
@@ -784,7 +784,7 @@ static void sim_release_meshes(sim_held_t *held) {
 	}
 	free(held);
 	if (moved) {
-		util_mesh_transform_changed();
+		ops_mesh_transform_changed();
 		g_context->ddirty = 2;
 	}
 }

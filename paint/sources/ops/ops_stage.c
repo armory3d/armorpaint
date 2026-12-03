@@ -71,8 +71,8 @@ void tab_stages_apply(stage_t *stage) {
 			any_array_push(visibles, p);
 		}
 	}
-	util_mesh_merge(visibles);
-	util_physics_apply_stage(stage);
+	ops_mesh_merge(visibles);
+	ops_physics_apply_stage(stage);
 	g_context->ddirty = 2;
 }
 
@@ -86,7 +86,7 @@ void tab_stages_apply_visible(mesh_object_t *o) {
 		g_context->ddirty          = 2;
 		return;
 	}
-	util_mesh_visibility_changed();
+	ops_mesh_visibility_changed();
 }
 
 void tab_stages_add_object(char *name) {

@@ -143,7 +143,7 @@ void make_texcoord_run(node_shader_t *kong, bool is_atlas) {
 		if (g_context->layer->uv_map == 1) {
 			node_shader_write_vert(kong, string_tmp("output.tex_coord = input.tex1 * %s;", scale));
 		}
-		else if (!is_atlas && util_mesh_udim_layer(g_context->layer)) {
+		else if (!is_atlas && ops_mesh_udim_layer(g_context->layer)) {
 			// Materials repeat per tile, bake reads layer textures in atlas space
 			char *uv = "atlas_uv";
 			if (g_context->tool != TOOL_TYPE_BAKE) {

@@ -16,7 +16,7 @@ void     *io_psd_parse(uint8_t *buf, size_t len, const char *filename);
 void     *io_tiff_parse(uint8_t *buf, size_t len);
 void     *io_gltf_parse(char *buf, size_t size, const char *path);
 buffer_t *io_gltf_skin_blob(char *buf, size_t size, const char *path);
-void     *util_skin_raw_mesh(buffer_t *blob);
+void     *ops_skin_raw_mesh(buffer_t *blob);
 void     *io_fbx_parse(char *buf, size_t size);
 void     *io_fbx_parse_skinned(char *buf, size_t size);
 
@@ -144,7 +144,7 @@ static void *import_gltf_glb(char *path) {
 		buffer_t *blob = io_gltf_skin_blob((char *)b->buffer, b->length, path);
 		if (blob != NULL) {
 			plugins_mesh_blob_release();
-			return util_skin_raw_mesh(blob);
+			return ops_skin_raw_mesh(blob);
 		}
 	}
 	raw_mesh_t *res = io_gltf_parse((char *)b->buffer, b->length, path);

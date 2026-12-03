@@ -19,7 +19,7 @@ void import_json_material_add_output_node(ui_node_canvas_t *canvas) {
 		free(def);
 		return;
 	}
-	ui_node_t *n = util_clone_canvas_node(template);
+	ui_node_t *n = ops_clone_canvas_node(template);
 	free(def);
 
 	i32 id = 0;

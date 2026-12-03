@@ -123,7 +123,7 @@ slot_layer_t *slot_layer_create(char *ext, layer_slot_type_t type, slot_layer_t 
 			slot_layer_alloc_textures(raw);
 		}
 
-		raw->texpaint_preview = gpu_create_render_target(util_render_layer_preview_size, util_render_layer_preview_size, GPU_TEXTURE_FORMAT_RGBA32);
+		raw->texpaint_preview = gpu_create_render_target(ops_render_layer_preview_size, ops_render_layer_preview_size, GPU_TEXTURE_FORMAT_RGBA32);
 
 		if (slot_layer_is_filter(raw)) {
 			raw->name = string("Filter %d", id);
@@ -145,7 +145,7 @@ slot_layer_t *slot_layer_create(char *ext, layer_slot_type_t type, slot_layer_t 
 			raw->texpaint      = render_path_create_render_target(t)->_image;
 		}
 
-		raw->texpaint_preview = gpu_create_render_target(util_render_layer_preview_size, util_render_layer_preview_size, GPU_TEXTURE_FORMAT_RGBA32);
+		raw->texpaint_preview = gpu_create_render_target(ops_render_layer_preview_size, ops_render_layer_preview_size, GPU_TEXTURE_FORMAT_RGBA32);
 	}
 
 	raw->name = string_copy(slot_layer_unique_name(raw, raw->name));
@@ -565,7 +565,7 @@ void slot_layer_to_paint_layer(slot_layer_t *raw) {
 		raw->path_material = NULL;
 		raw->path_points   = NULL;
 		raw->path_text     = false;
-		util_layer_update_path();
+		ops_layer_update_path();
 	}
 	make_material_parse_paint_material(true);
 	g_context->layer_preview_dirty = true;

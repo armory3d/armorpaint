@@ -239,7 +239,7 @@ void tab_swatches_draw_edit_menu() {
 	}
 	if (g_ui->input_released) {
 		g_context->swatch         = g_context->swatch; // Trigger material preview update
-		g_context->picked_color   = util_clone_swatch_color(g_context->swatch);
+		g_context->picked_color   = ops_clone_swatch_color(g_context->swatch);
 		ui_header_handle->redraws = 2;
 		sys_notify_on_next_frame(&tab_swatches_apply_picked_color_on_next_frame, NULL);
 	}
@@ -390,7 +390,7 @@ void tab_swatches_draw(i32 *htab) {
 					base_drag_off_x           = -(mouse_x - uix - g_ui->_window_x);
 					base_drag_off_y           = -(mouse_y - uiy - g_ui->_window_y + 1);
 					base_drag_swatch          = g_context->swatch;
-					g_context->picked_color   = util_clone_swatch_color(g_context->swatch);
+					g_context->picked_color   = ops_clone_swatch_color(g_context->swatch);
 					ui_header_handle->redraws = 2;
 					sys_notify_on_next_frame(&tab_swatches_apply_picked_color_on_next_frame, NULL);
 				}

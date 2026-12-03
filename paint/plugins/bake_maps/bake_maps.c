@@ -42,9 +42,9 @@ void               console_error(char *s);
 buffer_t          *iron_load_blob(char *file);
 bool               bake_to_target(render_target_t *rt, bake_type_t bake_type, void (*done)(void *), void *data);
 gpu_texture_t     *gpu_create_render_target(i32 width, i32 height, i32 format);
-bool               util_mesh_udim_active();
-i32                util_mesh_atlas_stride();
-i32                util_mesh_atlas_slot(object_t *object);
+bool               ops_mesh_udim_active();
+i32                ops_mesh_atlas_stride();
+i32                ops_mesh_atlas_slot(object_t *object);
 i32                config_get_texture_res_x();
 i32                config_get_texture_res_y();
 extern bool        bake_texture_node_baking;
@@ -648,10 +648,10 @@ static bool bake_rays_set_low() {
 		// Udim tiles share one atlas, remap the tile local uvs into the slot of the tile
 		i32 stride = 1;
 		f32 off_x = 0.0, off_y = 0.0;
-		if (util_mesh_udim_active()) {
-			i32 slot = util_mesh_atlas_slot(o->base);
+		if (ops_mesh_udim_active()) {
+			i32 slot = ops_mesh_atlas_slot(o->base);
 			if (slot >= 0) {
-				stride = util_mesh_atlas_stride();
+				stride = ops_mesh_atlas_stride();
 				off_x  = (f32)(slot % stride) / stride;
 				off_y  = (f32)(slot / stride) / stride;
 			}

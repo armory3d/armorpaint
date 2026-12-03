@@ -21,7 +21,7 @@ mesh_geo_t *nodes_mesh_geo_array(mesh_geo_t *g, i32 count, vec4_t offset, bool r
 		offset.z *= mx[2] - mn[2];
 	}
 
-	mesh_geo_t *out = util_geo_create(g->vertex_count * count, g->index_count * count);
+	mesh_geo_t *out = ops_geo_create(g->vertex_count * count, g->index_count * count);
 	for (i32 c = 0; c < count; ++c) {
 		i32 vo = g->vertex_count * c;
 		nodes_mesh_geo_copy_into(out, g, vo, g->index_count * c);
@@ -31,7 +31,7 @@ mesh_geo_t *nodes_mesh_geo_array(mesh_geo_t *g, i32 count, vec4_t offset, bool r
 			out->pos[(vo + i) * 3 + 2] += offset.z * c;
 		}
 	}
-	util_geo_free(g);
+	ops_geo_free(g);
 	return out;
 }
 

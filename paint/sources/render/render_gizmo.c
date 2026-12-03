@@ -157,7 +157,7 @@ static f32  gizmo_rect_x       = 0.0;
 static f32  gizmo_rect_y       = 0.0;
 
 static void gizmo_rect_start() {
-	if (util_tool_input_enabled()) {
+	if (ops_tool_input_enabled()) {
 		gizmo_rect_pressed = true;
 		gizmo_rect_active  = false;
 		gizmo_rect_x       = mouse_x;
@@ -307,7 +307,7 @@ void render_gizmo_render_bones() {
 				continue;
 			}
 			i32  count = 0;
-			f32 *bones = util_skin_bones(o->data->_->skin_blob, math_max(o->data->_->skin_frame, 0), &count);
+			f32 *bones = ops_skin_bones(o->data->_->skin_blob, math_max(o->data->_->skin_frame, 0), &count);
 			render_gizmo_draw_bones(bones, count, mat4_mult_mat(o->base->transform->world_unpack, vp));
 			free(bones);
 		}
@@ -590,7 +590,7 @@ void render_gizmo_update() {
 				changed = true;
 			}
 			if (changed) {
-				util_mesh_transform_changed();
+				ops_mesh_transform_changed();
 			}
 		}
 		if (render_path_raytrace_moving) {

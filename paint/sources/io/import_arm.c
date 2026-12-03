@@ -52,7 +52,7 @@ static mesh_data_t_array_t *import_arm_get_mesh_datas(project_t *project, string
 		mesh_data_t *raw = project->mesh_datas->buffer[i];
 		i32          source_index;
 		char        *object_name;
-		if (i > 0 && util_mesh_link_parse(raw->name, &source_index, &object_name)) {
+		if (i > 0 && ops_mesh_link_parse(raw->name, &source_index, &object_name)) {
 			any_array_push(mesh_datas, NULL);
 			string_array_push(mesh_names, object_name);
 		}
@@ -70,7 +70,7 @@ static mesh_data_t_array_t *import_arm_get_mesh_datas(project_t *project, string
 		}
 		i32   source_index;
 		char *object_name;
-		util_mesh_link_parse(((mesh_data_t *)project->mesh_datas->buffer[i])->name, &source_index, &object_name);
+		ops_mesh_link_parse(((mesh_data_t *)project->mesh_datas->buffer[i])->name, &source_index, &object_name);
 		bool linked           = source_index >= 0 && source_index < mesh_datas->length && mesh_datas->buffer[source_index] != NULL;
 		mesh_datas->buffer[i] = linked ? mesh_datas->buffer[source_index] : mesh_datas->buffer[0];
 	}
@@ -94,7 +94,7 @@ void import_arm_run_mesh(project_t *raw) {
 		transform_build_matrix(object->base->transform);
 		object->base->name = md->name;
 		any_array_push(g_project->_->paint_objects, object);
-		util_mesh_merge(NULL);
+		ops_mesh_merge(NULL);
 		viewport_scale_to_bounds(2.0);
 	}
 	sys_notify_on_next_frame(&import_arm_run_mesh_on_next_frame, NULL);
@@ -190,7 +190,7 @@ void import_arm_run_material_from_project_on_next_frame(slot_material_t_array_t 
 		slot_material_t *m = imported->buffer[i];
 		context_set_material(m);
 		make_material_parse_paint_material(true);
-		util_render_make_material_preview();
+		ops_render_make_material_preview();
 	}
 }
 
@@ -628,7 +628,7 @@ static void import_arm_trust_scripts_on_next_frame(void *_) {
 	slot_material_t *current = g_context->material;
 	for (i32 i = 0; i < g_project->_->materials->length; ++i) {
 		g_context->material = g_project->_->materials->buffer[i];
-		util_render_make_material_preview();
+		ops_render_make_material_preview();
 	}
 	g_context->material = current;
 	make_material_parse_paint_material(true);
@@ -806,7 +806,7 @@ static void import_arm_import_groups(project_t *project, ui_node_canvas_t_array_
 	}
 	ui_node_canvas_t_array_t *cloned = any_array_create(0);
 	for (i32 i = 0; i < used_groups->length; ++i) {
-		any_array_push(cloned, util_clone_canvas(used_groups->buffer[i]));
+		any_array_push(cloned, ops_clone_canvas(used_groups->buffer[i]));
 	}
 	for (i32 i = 0; i < cloned->length; ++i) {
 		ui_node_canvas_t *c = cloned->buffer[i];
@@ -861,7 +861,7 @@ static void import_arm_import_materials(project_t *project, char *path, i32_arra
 		if (!import_arm_is_selected(selected, i)) {
 			continue;
 		}
-		ui_node_canvas_t *c = util_clone_canvas(project->material_nodes->buffer[i]); // Project data is temporary
+		ui_node_canvas_t *c = ops_clone_canvas(project->material_nodes->buffer[i]); // Project data is temporary
 		import_arm_init_nodes_mapped(project, c->nodes, src_to_dest_asset);
 		g_context->material = slot_material_create(m0, c);
 		if (project->material_datas != NULL && i < project->material_datas->length) {
@@ -975,7 +975,7 @@ static void import_arm_run_mesh_append_from_project(project_t *project, char *pa
 
 			ui_node_canvas_t_array_t *cloned_roots = any_array_create(0);
 			for (i32 i = 0; i < mesh_roots->length; ++i) {
-				ui_node_canvas_t *c = util_clone_canvas(mesh_roots->buffer[i]);
+				ui_node_canvas_t *c = ops_clone_canvas(mesh_roots->buffer[i]);
 				import_arm_init_nodes_mapped(project, c->nodes, src_to_dest_asset);
 				import_arm_remap_mesh_object_nodes(c->nodes, src_to_dest_obj);
 				any_array_push(cloned_roots, c);
@@ -1018,7 +1018,7 @@ static void import_arm_run_mesh_append_from_project(project_t *project, char *pa
 	}
 
 	if (g_project->_->paint_objects->length > 1) {
-		util_mesh_merge(NULL);
+		ops_mesh_merge(NULL);
 		if (g_context->merged_object != NULL) {
 			g_context->merged_object->base->visible = true;
 		}
@@ -1030,10 +1030,10 @@ static void import_arm_run_mesh_append_from_project(project_t *project, char *pa
 	tab_meshes_reset_preview_map();
 	base_update_tools();
 
-	util_uv_uvmap_cached       = false;
-	util_uv_trianglemap_cached = false;
-	util_uv_seammap_cached     = false;
-	util_uv_dilatemap_cached   = false;
+	ops_uv_uvmap_cached       = false;
+	ops_uv_trianglemap_cached = false;
+	ops_uv_seammap_cached     = false;
+	ops_uv_dilatemap_cached   = false;
 	g_context->ddirty          = 4;
 	ui_dock_redraw(TAB_AREA_SIDEBAR0);
 }
@@ -1105,7 +1105,7 @@ void import_arm_run_swatches_from_project(project_t *project, char *path, bool r
 
 	if (project->swatches != NULL) {
 		for (i32 i = 0; i < project->swatches->length; ++i) {
-			swatch_color_t *s = util_clone_swatch_color(project->swatches->buffer[i]);
+			swatch_color_t *s = ops_clone_swatch_color(project->swatches->buffer[i]);
 			any_array_push(g_project->swatches, s);
 		}
 	}
@@ -1546,7 +1546,7 @@ void import_arm_run_project(char *path) {
 		g_context->material = g_project->_->materials->buffer[i];
 		if (make_previews) {
 			make_material_bake_node_previews();
-			util_render_make_material_preview();
+			ops_render_make_material_preview();
 		}
 	}
 	make_material_parse_paint_material(!make_previews);
@@ -1560,7 +1560,7 @@ void import_arm_run_project(char *path) {
 		make_material_parse_brush();
 		brush_output_node_parse_inputs();
 		if (make_previews) {
-			util_render_make_brush_preview();
+			ops_render_make_brush_preview();
 		}
 	}
 
@@ -1619,12 +1619,12 @@ void import_arm_run_project(char *path) {
 				continue; // No physics
 			}
 			f32 mass = g_project->mesh_physics_masses != NULL && i < g_project->mesh_physics_masses->length ? g_project->mesh_physics_masses->buffer[i] : 0.0;
-			util_physics_store(g_project->_->paint_objects->buffer[i]->base, shape, mass);
+			ops_physics_store(g_project->_->paint_objects->buffer[i]->base, shape, mass);
 		}
 	}
 
 	nodes_mesh_import();
-	util_path_tool_import();
+	ops_path_tool_import();
 
 	ui_header_draw_progress(0.95);
 	tab_meshes_sort_hierarchy();
@@ -1637,7 +1637,7 @@ void import_arm_run_project(char *path) {
 	tab_stages_apply(g_project->stages->buffer[0]);
 
 	if (g_context->merged_object == NULL) {
-		util_mesh_merge(NULL);
+		ops_mesh_merge(NULL);
 	}
 	if (slot_layer_get_object_mask(g_context->layer) > 0 || g_context->layer_filter > 0) {
 		layers_set_object_mask();
@@ -1718,14 +1718,14 @@ void import_arm_run_brush_from_project(project_t *project, char *path) {
 	slot_brush_t_array_t *imported = any_array_create_from_raw((void *[]){}, 0);
 
 	for (i32 i = 0; i < project->brush_nodes->length; ++i) {
-		ui_node_canvas_t *c = util_clone_canvas(project->brush_nodes->buffer[i]);
+		ui_node_canvas_t *c = ops_clone_canvas(project->brush_nodes->buffer[i]);
 		import_arm_init_nodes(c->nodes);
 		g_context->brush = slot_brush_create(c);
 		any_array_push(g_project->_->brushes, g_context->brush);
 		any_array_push(imported, g_context->brush);
 		make_material_parse_brush();
 		brush_output_node_parse_inputs();
-		util_render_make_brush_preview();
+		ops_render_make_brush_preview();
 	}
 
 	ui_dock_redraw(TAB_AREA_SIDEBAR1);

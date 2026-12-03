@@ -142,7 +142,7 @@ void nodes_material_sync_group_sockets(ui_node_canvas_t *canvas, char *group_nam
 		if (string_equals(n->type, "GROUP") && string_equals(n->name, group_name)) {
 			bool                      is_inputs   = string_equals(node->name, "Group Input");
 			ui_node_socket_t_array_t *old_sockets = is_inputs ? n->inputs : n->outputs;
-			ui_node_socket_t_array_t *sockets     = util_clone_canvas_sockets(is_inputs ? node->outputs : node->inputs);
+			ui_node_socket_t_array_t *sockets     = ops_clone_canvas_sockets(is_inputs ? node->outputs : node->inputs);
 			if (is_inputs) {
 				n->inputs = sockets;
 			}

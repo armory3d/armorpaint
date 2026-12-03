@@ -144,12 +144,12 @@ static bool render_path_raytrace_env_luma(char *file, float *out) {
 		memcpy(out, render_path_raytrace_env_imported_weight, sizeof(float) * ENV_CDF_N);
 		return true;
 	}
-	if (util_render_is_default_envmap(file)) {
-		buffer_t *pixels = util_render_default_envmap_pixels();
+	if (ops_render_is_default_envmap(file)) {
+		buffer_t *pixels = ops_render_default_envmap_pixels();
 		if (pixels == NULL) {
 			return false;
 		}
-		i32 w = util_render_default_envmap_w;
+		i32 w = ops_render_default_envmap_w;
 		render_path_raytrace_env_luma_pixels(pixels->buffer, w, w / 2, true, out);
 		return true;
 	}
@@ -1065,8 +1065,8 @@ void render_path_raytrace_raytrace_init(char *shader_name, bool build) {
 	}
 
 	if (build && g_context->merged_object == NULL) {
-		mesh_object_t_array_t *visibles = util_mesh_get_visible();
-		util_mesh_merge(visibles);
+		mesh_object_t_array_t *visibles = ops_mesh_get_visible();
+		ops_mesh_merge(visibles);
 		array_delete(visibles);
 	}
 
@@ -1079,9 +1079,9 @@ void render_path_raytrace_raytrace_init(char *shader_name, bool build) {
 
 	mesh_object_t *merged = g_context->merged_object;
 	bool           moving = render_path_raytrace_moving || tab_timeline_playing;
-	if (merged != NULL && (merged->base->visible || util_mesh_udim_active()) && !util_mesh_merged_stale &&
+	if (merged != NULL && (merged->base->visible || ops_mesh_udim_active()) && !ops_mesh_merged_stale &&
 	    (render_path_raytrace_sculpt_visible() ||
-	     (!render_path_raytrace_overrides_visible() && !moving && !util_mesh_merged_partial() && !render_path_raytrace_special_visible()))) {
+	     (!render_path_raytrace_overrides_visible() && !moving && !ops_mesh_merged_partial() && !render_path_raytrace_special_visible()))) {
 		render_path_raytrace_override_count = 0;
 		transform_t *t                      = merged->base->transform;
 		t->scale_world                      = merged->data->scale_pos;

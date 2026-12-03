@@ -22,12 +22,12 @@ bool ui_toolbar_tool_visible(i32 tool) {
 	if (g_config->tools == TOOLS_SCULPT) {
 		// Brush is replaced by the sculpt mode icons
 		return tool != TOOL_TYPE_BRUSH && tool != TOOL_TYPE_PARTICLE && tool != TOOL_TYPE_COLORID && tool != TOOL_TYPE_PICKER && tool != TOOL_TYPE_MATERIAL &&
-		       !util_tool_is_object_tool(tool);
+		       !ops_tool_is_object_tool(tool);
 	}
 	if (g_config->tools == TOOLS_OBJECT) {
-		return tool == TOOL_TYPE_CURSOR || util_tool_is_object_tool(tool);
+		return tool == TOOL_TYPE_CURSOR || ops_tool_is_object_tool(tool);
 	}
-	return !util_tool_is_object_tool(tool);
+	return !ops_tool_is_object_tool(tool);
 }
 
 static i32 ui_toolbar_item_count() {
@@ -201,7 +201,7 @@ void ui_toolbar_draw_tool(i32 tool, gpu_texture_t *img, i32 icon_accent) {
 	i32  tile_y  = math_floor(tool / 12.0);
 	i32  tile_x  = tile_y % 2 == 0 ? tool % 12 : (11 - (tool % 12));
 	i32  _y      = g_ui->_y;
-	i32  tile_i  = util_tool_is_object_tool(tool) ? ui_toolbar_object_tool_icons[tool - TOOL_TYPE_EMPTY] : tile_y * 12 + tile_x;
+	i32  tile_i  = ops_tool_is_object_tool(tool) ? ui_toolbar_object_tool_icons[tool - TOOL_TYPE_EMPTY] : tile_y * 12 + tile_x;
 	if (tool >= TOOL_TYPE_PLUGIN) {
 		tile_i = plugin_tool_get(tool)->icon;
 	}
@@ -233,7 +233,7 @@ void ui_toolbar_draw_tool(i32 tool, gpu_texture_t *img, i32 icon_accent) {
 		}
 		char *key = any_map_get(g_keymap, key_name);
 		// Object tools have no shortcuts, the text one shares its name with the paint tool
-		if (key != NULL && !string_equals(key, "") && !util_tool_is_object_tool(tool)) {
+		if (key != NULL && !string_equals(key, "") && !ops_tool_is_object_tool(tool)) {
 			tooltip = string_tmp("%s (%s)", tooltip, key);
 		}
 		char *extra = ui_toolbar_tooltip_extras->buffer[tool];

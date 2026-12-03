@@ -1,7 +1,7 @@
 
 #include "../global.h"
 
-size_t util_encode_mesh_data_size(mesh_data_t_array_t *datas) {
+size_t ops_encode_mesh_data_size(mesh_data_t_array_t *datas) {
 	if (datas == NULL) {
 		return 0;
 	}
@@ -15,7 +15,7 @@ size_t util_encode_mesh_data_size(mesh_data_t_array_t *datas) {
 	return size;
 }
 
-void util_encode_mesh_datas(mesh_data_t_array_t *datas) {
+void ops_encode_mesh_datas(mesh_data_t_array_t *datas) {
 	armpack_encode_string("mesh_datas");
 	if (datas == NULL) {
 		armpack_encode_null();
@@ -47,8 +47,8 @@ void util_encode_mesh_datas(mesh_data_t_array_t *datas) {
 	}
 }
 
-buffer_t *util_encode_scene(scene_t *raw) {
-	size_t    size    = (size_t)8 * 1024 * 1024 + util_encode_mesh_data_size(raw->mesh_datas);
+buffer_t *ops_encode_scene(scene_t *raw) {
+	size_t    size    = (size_t)8 * 1024 * 1024 + ops_encode_mesh_data_size(raw->mesh_datas);
 	buffer_t *encoded = malloc(sizeof(buffer_t));
 	encoded->buffer   = malloc(size);
 	encoded->length   = size;
@@ -59,7 +59,7 @@ buffer_t *util_encode_scene(scene_t *raw) {
 	armpack_encode_null();
 	armpack_encode_string("objects");
 	armpack_encode_null();
-	util_encode_mesh_datas(raw->mesh_datas);
+	ops_encode_mesh_datas(raw->mesh_datas);
 	armpack_encode_string("camera_datas");
 	armpack_encode_null();
 	armpack_encode_string("camera_ref");
@@ -77,11 +77,11 @@ buffer_t *util_encode_scene(scene_t *raw) {
 	return encoded;
 }
 
-void util_encode_node_canvas(ui_node_canvas_t *c) {
+void ops_encode_node_canvas(ui_node_canvas_t *c) {
 	ui_node_canvas_encode(c);
 }
 
-size_t util_encode_packed_assets_size(packed_asset_t_array_t *assets) {
+size_t ops_encode_packed_assets_size(packed_asset_t_array_t *assets) {
 	if (assets == NULL) {
 		return 0;
 	}
@@ -94,7 +94,7 @@ size_t util_encode_packed_assets_size(packed_asset_t_array_t *assets) {
 	return size;
 }
 
-size_t util_encode_buffers_size(buffer_t_array_t *buffers) {
+size_t ops_encode_buffers_size(buffer_t_array_t *buffers) {
 	if (buffers == NULL) {
 		return 0;
 	}
@@ -105,7 +105,7 @@ size_t util_encode_buffers_size(buffer_t_array_t *buffers) {
 	return size;
 }
 
-size_t util_encode_f32_arrays_size(f32_array_t_array_t *arrays) {
+size_t ops_encode_f32_arrays_size(f32_array_t_array_t *arrays) {
 	if (arrays == NULL) {
 		return 0;
 	}
@@ -116,7 +116,7 @@ size_t util_encode_f32_arrays_size(f32_array_t_array_t *arrays) {
 	return size;
 }
 
-size_t util_encode_layer_data_size(layer_data_t_array_t *datas) {
+size_t ops_encode_layer_data_size(layer_data_t_array_t *datas) {
 	if (datas == NULL) {
 		return 0;
 	}
@@ -145,7 +145,7 @@ size_t util_encode_layer_data_size(layer_data_t_array_t *datas) {
 	return size;
 }
 
-size_t util_encode_timeline_layers_size(timeline_layer_keyframe_data_t_array_t *datas) {
+size_t ops_encode_timeline_layers_size(timeline_layer_keyframe_data_t_array_t *datas) {
 	if (datas == NULL) {
 		return 0;
 	}
@@ -187,7 +187,7 @@ size_t util_encode_timeline_layers_size(timeline_layer_keyframe_data_t_array_t *
 	return size;
 }
 
-size_t util_encode_timeline_meshes_size(timeline_mesh_keyframe_data_t_array_t *datas) {
+size_t ops_encode_timeline_meshes_size(timeline_mesh_keyframe_data_t_array_t *datas) {
 	if (datas == NULL) {
 		return 0;
 	}
@@ -201,12 +201,12 @@ size_t util_encode_timeline_meshes_size(timeline_mesh_keyframe_data_t_array_t *d
 	return size;
 }
 
-buffer_t *util_encode_project(project_t *raw) {
-	size_t    size    = (size_t)32 * 1024 * 1024 + util_encode_layer_data_size(raw->layer_datas) + util_encode_mesh_data_size(raw->mesh_datas) +
-	                    util_encode_packed_assets_size(raw->packed_assets) + util_encode_buffers_size(raw->brush_icons) +
-	                    util_encode_buffers_size(raw->material_icons) + util_encode_buffers_size(raw->mesh_icons) + util_encode_buffers_size(raw->mesh_skins) +
-	                    util_encode_f32_arrays_size(raw->mesh_transforms) + util_encode_f32_arrays_size(raw->mesh_paths) +
-	                    util_encode_timeline_layers_size(raw->timeline_layers) + util_encode_timeline_meshes_size(raw->timeline_meshes) +
+buffer_t *ops_encode_project(project_t *raw) {
+	size_t    size    = (size_t)32 * 1024 * 1024 + ops_encode_layer_data_size(raw->layer_datas) + ops_encode_mesh_data_size(raw->mesh_datas) +
+	                    ops_encode_packed_assets_size(raw->packed_assets) + ops_encode_buffers_size(raw->brush_icons) +
+	                    ops_encode_buffers_size(raw->material_icons) + ops_encode_buffers_size(raw->mesh_icons) + ops_encode_buffers_size(raw->mesh_skins) +
+	                    ops_encode_f32_arrays_size(raw->mesh_transforms) + ops_encode_f32_arrays_size(raw->mesh_paths) +
+	                    ops_encode_timeline_layers_size(raw->timeline_layers) + ops_encode_timeline_meshes_size(raw->timeline_meshes) +
 	                    (raw->rigs != NULL ? ((buffer_t *)raw->rigs)->length : 0);
 	buffer_t *encoded = malloc(sizeof(buffer_t));
 	encoded->buffer   = malloc(size);
@@ -289,7 +289,7 @@ buffer_t *util_encode_project(project_t *raw) {
 	if (raw->brush_nodes != NULL) {
 		armpack_encode_array(raw->brush_nodes->length);
 		for (i32 i = 0; i < raw->brush_nodes->length; ++i) {
-			util_encode_node_canvas(raw->brush_nodes->buffer[i]);
+			ops_encode_node_canvas(raw->brush_nodes->buffer[i]);
 		}
 	}
 	else {
@@ -311,7 +311,7 @@ buffer_t *util_encode_project(project_t *raw) {
 	if (raw->material_nodes != NULL) {
 		armpack_encode_array(raw->material_nodes->length);
 		for (i32 i = 0; i < raw->material_nodes->length; ++i) {
-			util_encode_node_canvas(raw->material_nodes->buffer[i]);
+			ops_encode_node_canvas(raw->material_nodes->buffer[i]);
 		}
 	}
 	else {
@@ -322,7 +322,7 @@ buffer_t *util_encode_project(project_t *raw) {
 	if (raw->material_groups != NULL) {
 		armpack_encode_array(raw->material_groups->length);
 		for (i32 i = 0; i < raw->material_groups->length; ++i) {
-			util_encode_node_canvas(raw->material_groups->buffer[i]);
+			ops_encode_node_canvas(raw->material_groups->buffer[i]);
 		}
 	}
 	else {
@@ -459,7 +459,7 @@ buffer_t *util_encode_project(project_t *raw) {
 		armpack_encode_null();
 	}
 
-	util_encode_mesh_datas(raw->mesh_datas);
+	ops_encode_mesh_datas(raw->mesh_datas);
 
 	armpack_encode_string("mesh_assets");
 	armpack_encode_array_string(raw->mesh_assets);
@@ -602,7 +602,7 @@ buffer_t *util_encode_project(project_t *raw) {
 	if (raw->mesh_nodes != NULL) {
 		armpack_encode_array(raw->mesh_nodes->length);
 		for (i32 i = 0; i < raw->mesh_nodes->length; ++i) {
-			util_encode_node_canvas(raw->mesh_nodes->buffer[i]);
+			ops_encode_node_canvas(raw->mesh_nodes->buffer[i]);
 		}
 	}
 	else {
@@ -626,7 +626,7 @@ buffer_t *util_encode_project(project_t *raw) {
 	if (raw->mesh_groups != NULL) {
 		armpack_encode_array(raw->mesh_groups->length);
 		for (i32 i = 0; i < raw->mesh_groups->length; ++i) {
-			util_encode_node_canvas(raw->mesh_groups->buffer[i]);
+			ops_encode_node_canvas(raw->mesh_groups->buffer[i]);
 		}
 	}
 	else {

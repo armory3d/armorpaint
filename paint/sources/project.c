@@ -89,9 +89,9 @@ void project_save_as(bool save_and_quit) {
 
 void project_cleanup() {
 	render_path_raytrace_bake_lightmap_cancel();
-	util_mesh_remove_merged();
+	ops_mesh_remove_merged();
 	nodes_mesh_reset();
-	util_path_tool_reset();
+	ops_path_tool_reset();
 	sculpt_reset_objects();
 
 	if (g_project->_->paint_objects != NULL) {
@@ -99,11 +99,11 @@ void project_cleanup() {
 			mesh_object_t *p = g_project->_->paint_objects->buffer[i];
 			object_set_parent(p->base, NULL);
 		}
-		util_mesh_remove_objects(g_project->_->paint_objects, g_context->paint_object);
+		ops_mesh_remove_objects(g_project->_->paint_objects, g_context->paint_object);
 	}
 
 	if (g_context->paint_object != NULL) {
-		util_mesh_delete_data_uncache(g_context->paint_object->data);
+		ops_mesh_delete_data_uncache(g_context->paint_object->data);
 	}
 
 	for (i32 i = 0; i < g_project->_->assets->length; ++i) {
@@ -116,12 +116,12 @@ void project_cleanup() {
 		data_delete_sound(g_project->_->sounds->buffer[i]->file);
 	}
 
-	util_physics_clear();
+	ops_physics_clear();
 }
 
 void project_new_on_next_frame(void *_) {
 	// Once layers and meshes are populated on project open
-	util_render_make_material_preview();
+	ops_render_make_material_preview();
 	g_context->ddirty = 4;
 }
 
@@ -155,7 +155,7 @@ void project_new(bool reset_layers) {
 	bool  no_default = project_default_mesh_list == NULL || g_context->project_type == -1;
 	char *mesh_name  = no_default ? "cube_bevel" : project_default_mesh_list->buffer[g_context->project_type];
 
-	mesh_data_t *md = util_shape_make_data(mesh_name);
+	mesh_data_t *md = ops_shape_make_data(mesh_name);
 	if (md != NULL) {
 		md->name = "Tessellated";
 	}
@@ -272,7 +272,7 @@ void project_set_default_envmap() {
 	g_context->saved_envmap          = NULL;
 	g_context->envmap_loaded         = false;
 	scene_world->_->envmap           = g_context->empty_envmap;
-	scene_world->envmap              = util_render_default_envmap_name;
+	scene_world->envmap              = ops_render_default_envmap_name;
 	g_context->show_envmap           = false;
 	scene_world->_->radiance         = g_context->default_radiance;
 	scene_world->_->radiance_mipmaps = g_context->default_radiance_mipmaps;
@@ -302,7 +302,7 @@ ui_node_link_t *project_create_node_link(ui_node_link_t_array_t *links, i32 from
 }
 
 void project_import_brush_make_brush_preview(void *_) {
-	util_render_make_brush_preview();
+	ops_render_make_brush_preview();
 }
 
 void project_import_brush_on_file_picked(char *path) {
@@ -379,7 +379,7 @@ bool project_reskin_object(mesh_object_t *o, i32 frame) {
 	}
 
 	// Each mesh loops over its own animation length
-	i32 frames     = util_skin_frame_count(md->_->skin_blob);
+	i32 frames     = ops_skin_frame_count(md->_->skin_blob);
 	i32 mesh_frame = frames > 0 ? frame % frames : frame;
 	if (mesh_frame == md->_->skin_frame) {
 		md->_->skin_pending = false;
@@ -397,7 +397,7 @@ bool project_reskin_object(mesh_object_t *o, i32 frame) {
 	vertex_array_t *pos       = mesh_data_get_vertex_array(md, "pos");
 	vertex_array_t *nor       = mesh_data_get_vertex_array(md, "nor");
 	f32             scale_pos = md->scale_pos;
-	if (!util_skin_apply(md->_->skin_blob, mesh_frame, pos->values, nor->values, &md->scale_pos)) {
+	if (!ops_skin_apply(md->_->skin_blob, mesh_frame, pos->values, nor->values, &md->scale_pos)) {
 		return false;
 	}
 	if (md->scale_pos != scale_pos) {
@@ -443,11 +443,11 @@ void project_reskin_pending() {
 
 void project_reskin_finish() {
 	if (g_context->merged_object != NULL && base_player) {
-		util_mesh_merged_stale = true;
+		ops_mesh_merged_stale = true;
 	}
 	else if (g_context->merged_object != NULL) {
-		if (!util_mesh_merge_refresh()) {
-			util_mesh_merge(NULL);
+		if (!ops_mesh_merge_refresh()) {
+			ops_mesh_merge(NULL);
 		}
 		if (g_context->viewport_mode == VIEWPORT_MODE_PATH_TRACE) {
 			sculpt_bake_to_mesh();
@@ -462,13 +462,13 @@ static mesh_object_t_array_t *project_unwrap_objects = NULL;
 void project_unwrap_mesh_box_draw() {
 	static f32 margin = -1.0;
 	if (margin < 0.0) {
-		margin = util_uv_unwrap_margin * 100.0;
+		margin = ops_uv_unwrap_margin * 100.0;
 	}
 	ui_slider(&margin, tr("Island Margin"), 0.0, 5.0, true, 100.0, true, UI_ALIGN_RIGHT, true);
 
 	static f32 angle = -1.0;
 	if (angle < 0.0) {
-		angle = util_uv_unwrap_angle;
+		angle = ops_uv_unwrap_angle;
 	}
 	ui_slider(&angle, tr("Angle Limit"), 1.0, 180.0, true, 1.0, true, UI_ALIGN_RIGHT, true);
 
@@ -480,7 +480,7 @@ void project_unwrap_mesh_box_draw() {
 	        "270",
 	    },
 	    4);
-	ui_combo(&util_uv_unwrap_rotation, rotation_combo, tr("Rotation"), true, UI_ALIGN_LEFT, false);
+	ui_combo(&ops_uv_unwrap_rotation, rotation_combo, tr("Rotation"), true, UI_ALIGN_LEFT, false);
 
 	ui_row2();
 	if (ui_icon_button(tr("Cancel"), ICON_CLOSE, UI_ALIGN_CENTER)) {
@@ -495,9 +495,9 @@ void project_unwrap_mesh_box_draw() {
 		console_toast(tr("Unwrapping mesh"));
 #endif
 
-		util_uv_unwrap_margin = margin / 100.0;
-		util_uv_unwrap_angle  = angle;
-		util_mesh_uv_unwrap(objects);
+		ops_uv_unwrap_margin = margin / 100.0;
+		ops_uv_unwrap_angle  = angle;
+		ops_mesh_uv_unwrap(objects);
 		if (objects != NULL) {
 			array_delete(objects);
 		}
@@ -550,7 +550,7 @@ void project_reimport_textures() {
 
 void project_reimport_texture_load_on_next_frame(void *_) {
 	make_material_parse_paint_material(true);
-	util_render_make_material_preview();
+	ops_render_make_material_preview();
 	ui_dock_redraw(TAB_AREA_SIDEBAR1);
 }
 

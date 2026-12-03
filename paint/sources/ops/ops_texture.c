@@ -1,7 +1,7 @@
 
 #include "../global.h"
 
-void util_texture_capture_output(gpu_texture_t *img, char *basename) {
+void ops_texture_capture_output(gpu_texture_t *img, char *basename) {
 	if (img == NULL) {
 		return;
 	}

@@ -13,7 +13,7 @@ void viewport_scale_to_bounds(f32 bounds) {
 		}
 	}
 	if (moved && g_context->merged_object != NULL) {
-		util_mesh_transform_changed();
+		ops_mesh_transform_changed();
 	}
 
 	mesh_data_t *md            = g_context->merged_object == NULL ? po->data : g_context->merged_object->data;

@@ -431,7 +431,7 @@ static bool _text_measure(iron_ttf_t *info, f32 *scale, f32 *width) {
 	if (text == NULL || text[0] == '\0' || !_text_font_info(info)) {
 		return false;
 	}
-	*scale   = iron_ttf_scale_for_pixel_height(info, math_max(util_text_tool_size, TEXT_TOOL_MIN_DEPTH));
+	*scale   = iron_ttf_scale_for_pixel_height(info, math_max(ops_text_tool_size, TEXT_TOOL_MIN_DEPTH));
 	i32 pen  = 0;
 	i32 last = 0;
 	for (i32 i = 0; text[i] != '\0';) {
@@ -461,7 +461,7 @@ static mesh_geo_t *_text_make_geo() {
 
 	_text_verts_count = 0;
 	_text_inds_count  = 0;
-	_text_half_depth  = math_max(util_text_tool_depth, TEXT_TOOL_MIN_DEPTH) / 2.0;
+	_text_half_depth  = math_max(ops_text_tool_depth, TEXT_TOOL_MIN_DEPTH) / 2.0;
 	_text_uv_x        = -width / 2.0;
 	_text_uv_w        = width;
 	_text_uv_h        = (ascent - descent) * scale;
@@ -495,7 +495,7 @@ static mesh_geo_t *_text_make_geo() {
 		return NULL;
 	}
 
-	mesh_geo_t *g = util_geo_create(_text_verts_count, _text_inds_count);
+	mesh_geo_t *g = ops_geo_create(_text_verts_count, _text_inds_count);
 	for (i32 i = 0; i < _text_verts_count; ++i) {
 		f32 *v = &_text_verts[i * 8];
 		memcpy(&g->pos[i * 3], v, 3 * sizeof(f32));
@@ -520,14 +520,14 @@ static void _text_commit(vec4_t p) {
 		draw_end();
 	}
 	mesh_object_t *mo = tab_meshes_append_data(nodes_mesh_geo_to_data(g, "Text"));
-	util_geo_free(g);
+	ops_geo_free(g);
 	if (in_use) {
 		draw_begin(current, false, 0);
 	}
 
 	mo->base->transform->loc = p;
 	transform_build_matrix(mo->base->transform);
-	util_mesh_transform_changed();
+	ops_mesh_transform_changed();
 	tab_meshes_reset_preview_map();
 
 	ui_dock_redraw(TAB_AREA_SIDEBAR0);
@@ -536,25 +536,25 @@ static void _text_commit(vec4_t p) {
 	g_context->ddirty         = 2;
 }
 
-void util_text_tool_update() {
+void ops_text_tool_update() {
 	vec4_t p;
-	if (g_context->tool != TOOL_TYPE_TEXT_MESH || !util_tool_input_enabled() || !mouse_started("left") || !util_tool_ground_point(&p)) {
+	if (g_context->tool != TOOL_TYPE_TEXT_MESH || !ops_tool_input_enabled() || !mouse_started("left") || !ops_tool_ground_point(&p)) {
 		return;
 	}
 	_text_commit(p);
 }
 
 // Baseline of the text under the mouse, called while drawing the cursor
-void util_text_tool_render() {
+void ops_text_tool_render() {
 	vec4_t     p;
 	iron_ttf_t info;
 	f32        scale;
 	f32        width;
-	if (g_context->tool != TOOL_TYPE_TEXT_MESH || !util_tool_input_enabled() || !util_tool_ground_point(&p) || !_text_measure(&info, &scale, &width)) {
+	if (g_context->tool != TOOL_TYPE_TEXT_MESH || !ops_tool_input_enabled() || !ops_tool_ground_point(&p) || !_text_measure(&info, &scale, &width)) {
 		return;
 	}
 
-	f32    h = math_max(util_text_tool_size, TEXT_TOOL_MIN_DEPTH);
+	f32    h = math_max(ops_text_tool_size, TEXT_TOOL_MIN_DEPTH);
 	vec4_t c[4];
 	c[0] = (vec4_t){p.x - width / 2.0, p.y, 0.0, 1.0};
 	c[1] = (vec4_t){p.x + width / 2.0, p.y, 0.0, 1.0};
@@ -563,7 +563,7 @@ void util_text_tool_render() {
 	draw_scissor(base_x(), base_y(), base_w(), base_h());
 	draw_set_color(0xffffffff);
 	for (i32 i = 0; i < 4; ++i) {
-		util_tool_draw_line(c[i], c[(i + 1) % 4]);
+		ops_tool_draw_line(c[i], c[(i + 1) % 4]);
 	}
 	draw_flush();
 	gpu_disable_scissor();

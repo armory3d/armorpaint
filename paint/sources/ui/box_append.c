@@ -31,7 +31,7 @@ static bool box_append_mesh_exists(i32 i) {
 	}
 	i32   source_index;
 	char *object_name;
-	char *name = (i > 0 && util_mesh_link_parse(raw->name, &source_index, &object_name)) ? object_name : raw->name;
+	char *name = (i > 0 && ops_mesh_link_parse(raw->name, &source_index, &object_name)) ? object_name : raw->name;
 	return import_arm_object_name_exists(name);
 }
 
@@ -67,7 +67,7 @@ static char *box_append_mesh_name(mesh_data_t *raw, i32 i) {
 	}
 	i32   source_index;
 	char *object_name;
-	if (util_mesh_link_parse(raw->name, &source_index, &object_name)) {
+	if (ops_mesh_link_parse(raw->name, &source_index, &object_name)) {
 		return object_name;
 	}
 	return raw->name;

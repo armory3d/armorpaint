@@ -401,7 +401,7 @@ static void csg_bounds(mesh_geo_t *g, f32 *mn, f32 *mx) {
 	}
 }
 
-mesh_geo_t *util_csg_boolean(mesh_geo_t *ga, mesh_geo_t *gb, i32 op) {
+mesh_geo_t *ops_csg_boolean(mesh_geo_t *ga, mesh_geo_t *gb, i32 op) {
 	// Fit both meshes into a unit box to keep the epsilon meaningful
 	f32 mn[3] = {FLT_MAX, FLT_MAX, FLT_MAX};
 	f32 mx[3] = {-FLT_MAX, -FLT_MAX, -FLT_MAX};
@@ -490,7 +490,7 @@ mesh_geo_t *util_csg_boolean(mesh_geo_t *ga, mesh_geo_t *gb, i32 op) {
 		tri_count += p->n - 2;
 	}
 
-	mesh_geo_t *out = util_geo_create(tri_count * 3, tri_count * 3);
+	mesh_geo_t *out = ops_geo_create(tri_count * 3, tri_count * 3);
 	i32         vi  = 0;
 	for (csg_poly_t *p = polys.head; p != NULL; p = p->next) {
 		for (i32 i = 1; i + 1 < p->n; ++i) {

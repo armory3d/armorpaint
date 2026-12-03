@@ -24,9 +24,9 @@
 #endif
 #define UV_MAX_PAIRS 4
 
-float util_uv_unwrap_margin   = UV_PACK_MARGIN;
-int   util_uv_unwrap_rotation = 0; // Quarter turns of the packed uv map
-float util_uv_unwrap_angle    = UV_ANGLE_THRESHOLD;
+float ops_uv_unwrap_margin   = UV_PACK_MARGIN;
+int   ops_uv_unwrap_rotation = 0; // Quarter turns of the packed uv map
+float ops_uv_unwrap_angle    = UV_ANGLE_THRESHOLD;
 
 typedef struct {
 	int16_t x, y, z;
@@ -1670,7 +1670,7 @@ static void uv_out_worker(void *param) {
 	}
 }
 
-void util_uv_unwrap_run(raw_mesh_t *mesh) {
+void ops_uv_unwrap_run(raw_mesh_t *mesh) {
 	double t = iron_time();
 
 	int       vertex_count = mesh->posa->length / 4;
@@ -1767,7 +1767,7 @@ void util_uv_unwrap_run(raw_mesh_t *mesh) {
 	// Grow charts via BFS with area-weighted running normal bounded by angle_cos from seed
 	int  *chart_id    = (int *)malloc(sizeof(int) * fc);
 	int   chart_count = 0;
-	float angle_cos   = cosf(util_uv_unwrap_angle * 3.14159265f / 180.0f);
+	float angle_cos   = cosf(ops_uv_unwrap_angle * 3.14159265f / 180.0f);
 	int  *queue       = (int *)malloc(sizeof(int) * fc);
 	memset(chart_id, -1, sizeof(int) * face_count);
 
@@ -1832,7 +1832,7 @@ void util_uv_unwrap_run(raw_mesh_t *mesh) {
 				c_n[c * 3 + 2] /= l;
 			}
 		}
-		float merge_cos = cosf(fminf(util_uv_unwrap_angle + 15.0f, 80.0f) * 3.14159265f / 180.0f);
+		float merge_cos = cosf(fminf(ops_uv_unwrap_angle + 15.0f, 80.0f) * 3.14159265f / 180.0f);
 		for (int f = 0; f < face_count; f++) {
 			int c = chart_id[f];
 			if (c < 0 || c_cnt[c] > 4) {
@@ -1939,7 +1939,7 @@ void util_uv_unwrap_run(raw_mesh_t *mesh) {
 	}
 	free(chart_sort);
 
-	float       margin = util_uv_unwrap_margin;
+	float       margin = ops_uv_unwrap_margin;
 	uv_place_t *place  = (uv_place_t *)calloc(cc, sizeof(uv_place_t));
 	float       best_s = 0.0f, best_r = 0.0f, best_eff = 0.0f;
 	int         best_norm = 1;
@@ -2026,7 +2026,7 @@ void util_uv_unwrap_run(raw_mesh_t *mesh) {
 	                     place,
 	                     out_v_count,
 	                     chart_count,
-	                     util_uv_unwrap_rotation & 3,
+	                     ops_uv_unwrap_rotation & 3,
 	                     best_s,
 	                     best_r,
 	                     1.0f / (float)best_norm,

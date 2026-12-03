@@ -182,7 +182,7 @@ static stage_t *tab_timeline_clip_of(mesh_object_t *mesh) {
 
 // A mesh clip spans its keys and its skin animation
 static i32 tab_timeline_clip_length(mesh_object_t *mesh, stage_t *stage) {
-	i32 length = util_skin_frame_count(mesh->data->_->skin_blob);
+	i32 length = ops_skin_frame_count(mesh->data->_->skin_blob);
 	if (stage != NULL && tab_timeline_mesh_keyframes != NULL) {
 		for (i32 i = 0; i < tab_timeline_mesh_keyframes->length; ++i) {
 			tab_timeline_mesh_keyframe_t *kf = tab_timeline_mesh_keyframes->buffer[i];
@@ -640,7 +640,7 @@ static void tab_timeline_mesh_moved() {
 		return;
 	}
 	tab_timeline_mesh_refresh_pending = false;
-	util_mesh_transform_changed();
+	ops_mesh_transform_changed();
 }
 
 static void tab_timeline_save_mesh_to_keyframes(i32 frame) {
@@ -1780,7 +1780,7 @@ void tab_timeline_update() {
 		project_reskin_pending();
 		if (tab_timeline_mesh_refresh_pending) {
 			tab_timeline_mesh_refresh_pending = false;
-			util_mesh_transform_changed();
+			ops_mesh_transform_changed();
 		}
 		sim_world_update();
 		nodes_mesh_frame_changed();
@@ -1951,7 +1951,7 @@ static bool  tab_timeline_rig_box_init = false;
 
 static void tab_timeline_duplicate_rig_on_next_frame(void *_) {
 	tab_timeline_rig_select(rig_duplicate(rig_get_active()), -1);
-	util_mesh_merge(NULL);
+	ops_mesh_merge(NULL);
 }
 
 static void tab_timeline_rig_box_draw() {
@@ -2238,8 +2238,8 @@ void tab_timeline_stage_edit_box_draw() {
 
 			o->base->visible = in_stage;
 			tab_stages_set_hidden(s, o->base->name, false);
-			util_mesh_visibility_changed();
-			util_physics_apply_stage(s);
+			ops_mesh_visibility_changed();
+			ops_physics_apply_stage(s);
 			ui_dock_redraw(TAB_AREA_SIDEBAR0);
 		}
 	}

@@ -131,7 +131,7 @@ void nodes_mesh_init() {
 
 // Geometry
 
-mesh_geo_t *util_geo_create(i32 vertex_count, i32 index_count) {
+mesh_geo_t *ops_geo_create(i32 vertex_count, i32 index_count) {
 	mesh_geo_t *g      = calloc(1, sizeof(mesh_geo_t));
 	g->vertex_count    = vertex_count;
 	g->index_count     = index_count;
@@ -144,7 +144,7 @@ mesh_geo_t *util_geo_create(i32 vertex_count, i32 index_count) {
 	return g;
 }
 
-void util_geo_free(mesh_geo_t *g) {
+void ops_geo_free(mesh_geo_t *g) {
 	free(g->pos);
 	free(g->nor);
 	free(g->tex);
@@ -153,7 +153,7 @@ void util_geo_free(mesh_geo_t *g) {
 }
 
 // Uvs box projected over a box which holds all of the mesh, so the uvs stay in 0 - 1
-void util_geo_uv_box(mesh_geo_t *g, f32 *mn, f32 *mx) {
+void ops_geo_uv_box(mesh_geo_t *g, f32 *mn, f32 *mx) {
 	f32 size       = fmaxf(fmaxf(fmaxf(mx[0] - mn[0], mx[1] - mn[1]), mx[2] - mn[2]), 1e-6f); // Same scale on all axes
 	f32 gap        = 1.0f / 256.0f;                                                           // Around each cell
 	f32 cell       = 0.5f - gap * 2.0f;
@@ -218,7 +218,7 @@ mesh_geo_t *nodes_mesh_geo_from_data(mesh_data_t *md) {
 	i16_array_t *va0 = md->vertex_arrays->buffer[0]->values;
 	i16_array_t *va1 = md->vertex_arrays->buffer[1]->values;
 	i16_array_t *va2 = md->vertex_arrays->length > 2 ? md->vertex_arrays->buffer[2]->values : NULL;
-	mesh_geo_t  *g   = util_geo_create(va0->length / 4, md->index_array->length);
+	mesh_geo_t  *g   = ops_geo_create(va0->length / 4, md->index_array->length);
 	f32          sp  = md->scale_pos / 32767.0;
 	f32          st  = md->scale_tex / 32767.0;
 	for (i32 i = 0; i < g->vertex_count; ++i) {
@@ -567,7 +567,7 @@ mesh_geo_t *nodes_mesh_eval_input(ui_node_t *node, i32 socket) {
 	ui_node_link_t *link = nodes_mesh_link(nodes_mesh_eval_canvas, node, socket);
 	ui_node_t      *from = link != NULL ? ui_get_node(nodes_mesh_eval_canvas->nodes, link->from_id) : NULL;
 	if (from == NULL || link->from_socket >= from->outputs->length || !string_equals(from->outputs->buffer[link->from_socket]->type, "MESH")) {
-		return util_geo_create(0, 0);
+		return ops_geo_create(0, 0);
 	}
 	nodes_mesh_eval_socket = link->from_socket;
 	return nodes_mesh_eval_node(from);
@@ -581,41 +581,41 @@ mesh_geo_t *nodes_mesh_geo_modify(mesh_geo_t *g, char *type, f32 value) {
 
 	mesh_object_t temp = *o;
 	temp.data          = nodes_mesh_geo_to_data(g, o->base->name);
-	util_geo_free(g);
+	ops_geo_free(g);
 
 	// Modifiers swap the data of the object and free the previous one on the next frame
 	bool smooth = true;
 	if (string_equals(type, "MESH_SUBDIVIDE")) {
 		i32 levels = math_floor(value);
 		for (i32 i = 0; i < levels && i < 6; ++i) {
-			_util_mesh_subdivide(&temp);
+			_ops_mesh_subdivide(&temp);
 		}
 	}
 	else if (string_equals(type, "MESH_SMOOTH")) {
 		i32 iterations = math_floor(value);
 		for (i32 i = 0; i < iterations && i < 32; ++i) {
-			_util_mesh_smooth(&temp);
+			_ops_mesh_smooth(&temp);
 		}
 	}
 	else if (string_equals(type, "MESH_DECIMATE")) {
 		if (value < 1.0) {
-			_util_mesh_decimate(&temp, math_max(value, 0.01));
+			_ops_mesh_decimate(&temp, math_max(value, 0.01));
 			nodes_mesh_eval_unwrap = true;
 		}
 	}
 	else if (string_equals(type, "MESH_BEVEL")) {
 		if (value > 0.0) {
-			_util_mesh_bevel(&temp, value);
+			_ops_mesh_bevel(&temp, value);
 			nodes_mesh_eval_unwrap = true;
 		}
 	}
 	else {
 		smooth = value > 0.0; // Normals only
 	}
-	util_mesh_calc_normals(any_array_create_from_raw_tmp((void *[]){&temp}, 1), smooth);
+	ops_mesh_calc_normals(any_array_create_from_raw_tmp((void *[]){&temp}, 1), smooth);
 
 	g = nodes_mesh_geo_from_data(temp.data);
-	util_mesh_delete_data_uncache(temp.data);
+	ops_mesh_delete_data_uncache(temp.data);
 	return g;
 }
 
@@ -630,11 +630,11 @@ mesh_geo_t *nodes_mesh_eval_modifier(ui_node_t *node) {
 
 static mesh_geo_t *nodes_mesh_eval_node(ui_node_t *node) {
 	if (++nodes_mesh_eval_depth > NODES_MESH_MAX_DEPTH) {
-		return util_geo_create(0, 0); // Links form a loop
+		return ops_geo_create(0, 0); // Links form a loop
 	}
 
 	mesh_geo_t *(*node_eval)(ui_node_t *) = any_map_get(nodes_mesh_node_evals, node->type);
-	mesh_geo_t *g                         = node_eval != NULL ? node_eval(node) : util_geo_create(0, 0);
+	mesh_geo_t *g                         = node_eval != NULL ? node_eval(node) : ops_geo_create(0, 0);
 
 	nodes_mesh_eval_depth--;
 	return g;
@@ -674,8 +674,8 @@ static mesh_data_t *nodes_mesh_eval(mesh_nodes_t *slot, mesh_object_t *o) {
 
 	if (g->index_count == 0) {
 		// Keep the vertex buffers valid
-		util_geo_free(g);
-		g         = util_geo_create(3, 3);
+		ops_geo_free(g);
+		g         = ops_geo_create(3, 3);
 		g->ind[1] = 1;
 		g->ind[2] = 2;
 		g->nor[2] = g->nor[5] = g->nor[8] = 1.0;
@@ -683,7 +683,7 @@ static mesh_data_t *nodes_mesh_eval(mesh_nodes_t *slot, mesh_object_t *o) {
 	}
 
 	mesh_data_t *md = nodes_mesh_geo_to_data(g, o->base->name);
-	util_geo_free(g);
+	ops_geo_free(g);
 	return md;
 }
 
@@ -879,10 +879,10 @@ static void nodes_mesh_set_data(mesh_object_t *o, mesh_data_t *data, bool unwrap
 	}
 
 	if (unwrap) {
-		util_mesh_uv_unwrap(any_array_create_from_raw_tmp((void *[]){o}, 1));
+		ops_mesh_uv_unwrap(any_array_create_from_raw_tmp((void *[]){o}, 1));
 	}
 	else if (g_context->merged_object != NULL || g_project->_->paint_objects->length > 1) {
-		util_mesh_merge(NULL);
+		ops_mesh_merge(NULL);
 	}
 
 	char          *uid_key = i32_to_string(o->base->uid);
@@ -892,10 +892,10 @@ static void nodes_mesh_set_data(mesh_object_t *o, mesh_data_t *data, bool unwrap
 		map_delete(tab_meshes_preview_map, uid_key);
 	}
 
-	util_uv_uvmap_cached       = false;
-	util_uv_trianglemap_cached = false;
-	util_uv_seammap_cached     = false;
-	util_uv_dilatemap_cached   = false;
+	ops_uv_uvmap_cached       = false;
+	ops_uv_trianglemap_cached = false;
+	ops_uv_seammap_cached     = false;
+	ops_uv_dilatemap_cached   = false;
 	render_path_raytrace_ready = false;
 	g_context->ddirty          = 2;
 	ui_dock_redraw(TAB_AREA_SIDEBAR0);
@@ -930,8 +930,8 @@ void nodes_mesh_update(mesh_object_t *o, bool force) {
 		return;
 	}
 
-	if (old != slot->input && !util_mesh_data_is_shared(old)) {
-		sys_notify_on_next_frame(&util_mesh_delete_data_uncache, old);
+	if (old != slot->input && !ops_mesh_data_is_shared(old)) {
+		sys_notify_on_next_frame(&ops_mesh_delete_data_uncache, old);
 	}
 	slot->output = out;
 	nodes_mesh_set_data(o, out, nodes_mesh_eval_unwrap && out != slot->input);
@@ -957,8 +957,8 @@ void nodes_mesh_remove(mesh_object_t *o) {
 		}
 		sim_world_invalidate();
 		mesh_data_t *input = slot->output != slot->input ? slot->input : NULL;
-		if (input != NULL && util_mesh_data_owner(input) == -1 && !nodes_mesh_holds(input)) {
-			sys_notify_on_next_frame(&util_mesh_delete_data_uncache, input);
+		if (input != NULL && ops_mesh_data_owner(input) == -1 && !nodes_mesh_holds(input)) {
+			sys_notify_on_next_frame(&ops_mesh_delete_data_uncache, input);
 		}
 		return;
 	}
@@ -1043,8 +1043,8 @@ void nodes_mesh_apply_modifier(mesh_object_t *o) {
 	if (out == NULL) {
 		return;
 	}
-	if (!util_mesh_data_is_shared(old)) {
-		sys_notify_on_next_frame(&util_mesh_delete_data_uncache, old);
+	if (!ops_mesh_data_is_shared(old)) {
+		sys_notify_on_next_frame(&ops_mesh_delete_data_uncache, old);
 	}
 	// Nodes of the object are kept, they run again on their next change
 	mesh_nodes_t *slot = nodes_mesh_find(o->base->uid);
@@ -1065,8 +1065,8 @@ bool nodes_mesh_set_input(mesh_object_t *o, mesh_data_t *data) {
 	}
 	mesh_data_t *old = slot->input;
 	slot->input      = data;
-	if (old != data && util_mesh_data_owner(old) == -1 && !nodes_mesh_holds(old)) {
-		sys_notify_on_next_frame(&util_mesh_delete_data_uncache, old);
+	if (old != data && ops_mesh_data_owner(old) == -1 && !nodes_mesh_holds(old)) {
+		sys_notify_on_next_frame(&ops_mesh_delete_data_uncache, old);
 	}
 	slot->dirty                = true;
 	nodes_mesh_refresh_pending = true;
@@ -1160,8 +1160,8 @@ void nodes_mesh_reset() {
 	while (nodes_mesh_slots->length > 0) {
 		mesh_nodes_t *slot  = array_pop(nodes_mesh_slots);
 		mesh_data_t  *input = slot->output != slot->input ? slot->input : NULL;
-		if (input != NULL && g_project->_->paint_objects != NULL && util_mesh_data_owner(input) == -1 && !nodes_mesh_holds(input)) {
-			util_mesh_delete_data_uncache(input);
+		if (input != NULL && g_project->_->paint_objects != NULL && ops_mesh_data_owner(input) == -1 && !nodes_mesh_holds(input)) {
+			ops_mesh_delete_data_uncache(input);
 		}
 	}
 }
@@ -1175,7 +1175,7 @@ void nodes_mesh_export_begin() {
 		if (g_project->mesh_groups == NULL) {
 			g_project->mesh_groups = any_array_create(0);
 		}
-		ui_node_canvas_t *c = util_clone_canvas(g_project->_->mesh_groups->buffer[i]->canvas);
+		ui_node_canvas_t *c = ops_clone_canvas(g_project->_->mesh_groups->buffer[i]->canvas);
 		for (i32 j = 0; j < c->nodes->length; ++j) {
 			export_arm_export_node(c->nodes->buffer[j], NULL);
 		}
@@ -1195,7 +1195,7 @@ void nodes_mesh_export_begin() {
 			g_project->mesh_nodes_objects = i32_array_create(0);
 		}
 		// Images are stored by name like in material nodes
-		ui_node_canvas_t *c = util_clone_canvas(slot->canvas);
+		ui_node_canvas_t *c = ops_clone_canvas(slot->canvas);
 		for (i32 j = 0; j < c->nodes->length; ++j) {
 			export_arm_export_node(c->nodes->buffer[j], NULL);
 		}
@@ -1222,7 +1222,7 @@ void nodes_mesh_export_end() {
 }
 
 static ui_node_canvas_t *nodes_mesh_import_canvas(ui_node_canvas_t *c) {
-	c = util_clone_canvas(c); // Project data is temporary
+	c = ops_clone_canvas(c); // Project data is temporary
 	import_arm_init_nodes(c->nodes);
 	for (i32 j = 0; j < c->nodes->length; ++j) {
 		ui_node_t *n = c->nodes->buffer[j];

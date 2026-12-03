@@ -4,7 +4,7 @@
 // Takes ownership of g
 mesh_geo_t *nodes_mesh_geo_mirror(mesh_geo_t *g, i32 axis) {
 	axis          = axis < 0 ? 0 : (axis > 2 ? 2 : axis);
-	mesh_geo_t *m = util_geo_create(g->vertex_count, g->index_count);
+	mesh_geo_t *m = ops_geo_create(g->vertex_count, g->index_count);
 	nodes_mesh_geo_copy_into(m, g, 0, 0);
 	for (i32 i = 0; i < m->vertex_count; ++i) {
 		m->pos[i * 3 + axis] = -m->pos[i * 3 + axis];

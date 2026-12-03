@@ -256,7 +256,7 @@ static mesh_geo_t *_path_tool_make_geo(vec4_t *points, i32 chains, f32 radius, b
 	for (i32 c = 0, start = 0; c < chains; start = _path_tool_chains[c++]) {
 		segments += _path_tool_chains[c] - start - 1;
 	}
-	mesh_geo_t *g  = util_geo_create(segments * (PATH_TOOL_SIDES + 1) * 4, segments * PATH_TOOL_SIDES * 12);
+	mesh_geo_t *g  = ops_geo_create(segments * (PATH_TOOL_SIDES + 1) * 4, segments * PATH_TOOL_SIDES * 12);
 	i32         vi = 0;
 	i32         ii = 0;
 	for (i32 c = 0, start = 0; c < chains; start = _path_tool_chains[c++]) {
@@ -324,7 +324,7 @@ static void _path_tool_rebuild() {
 		_path_tool_object = NULL;
 	}
 
-	_path_tool_radius = util_path_tool_radius;
+	_path_tool_radius = ops_path_tool_radius;
 	f32     radius    = math_max(_path_tool_radius, PATH_TOOL_MIN_RADIUS); // Typed values are not clamped
 	bool    curved    = _path_tool_curved();
 	i32     chains    = _path_tool_sample_chains(); // Reallocates the samples
@@ -340,27 +340,27 @@ static void _path_tool_rebuild() {
 	}
 	mesh_geo_t  *g  = _path_tool_make_geo(local, chains, radius, curved);
 	mesh_data_t *md = nodes_mesh_geo_to_data(g, curved ? "Curve" : "Path");
-	util_geo_free(g);
+	ops_geo_free(g);
 	free(local);
 
 	if (_path_tool_object == NULL) {
 		_path_tool_object                       = tab_meshes_append_data(md);
 		_path_tool_object->base->transform->loc = _path_tool_points[0];
 		transform_build_matrix(_path_tool_object->base->transform);
-		util_mesh_transform_changed();
+		ops_mesh_transform_changed();
 	}
 	else if (nodes_mesh_set_input(_path_tool_object, md)) {
 		// The mesh nodes of the object build on the path
 	}
 	else {
 		mesh_data_t *old = _path_tool_object->data;
-		if (!util_mesh_data_is_shared(old) && !nodes_mesh_holds(old)) {
-			sys_notify_on_next_frame(&util_mesh_delete_data_uncache, old);
+		if (!ops_mesh_data_is_shared(old) && !nodes_mesh_holds(old)) {
+			sys_notify_on_next_frame(&ops_mesh_delete_data_uncache, old);
 		}
 		mesh_object_set_data(_path_tool_object, md);
 		transform_build_matrix(_path_tool_object->base->transform);
 		sculpt_sync_objects();
-		util_mesh_merge(NULL);
+		ops_mesh_merge(NULL);
 		nodes_mesh_request_refresh();
 		render_path_raytrace_ready = false;
 	}
@@ -386,13 +386,13 @@ static void _path_tool_end() {
 }
 
 // Size of the point spheres, the selected one is drawn 1.5x bigger
-f32 util_path_tool_point_scale(vec4_t p) {
+f32 ops_path_tool_point_scale(vec4_t p) {
 	f32 dist = vec4_dist(scene_camera->base->transform->loc, p);
 	return dist / 8.0 * scene_camera->data->fov * 0.2;
 }
 
 // Points of the path being drawn or edited, drawn as spheres by render_pathsphere_tool
-vec4_t *util_path_tool_get_points(i32 *count, i32 *active) {
+vec4_t *ops_path_tool_get_points(i32 *count, i32 *active) {
 	bool tool = (g_context->tool == TOOL_TYPE_PATH || g_context->tool == TOOL_TYPE_CURVE) && !base_player;
 	*count    = tool && g_context->tool == _path_tool_tool ? _path_tool_count : 0;
 	*active   = _path_tool_active;
@@ -442,7 +442,7 @@ static void _path_tool_sync() {
 			_path_tool_active = -1;
 		}
 		_path_tool_radius         = data->buffer[1];
-		util_path_tool_radius     = _path_tool_radius;
+		ops_path_tool_radius     = _path_tool_radius;
 		ui_header_handle->redraws = 2;
 	}
 	if (_path_tool_active >= _path_tool_count) {
@@ -463,7 +463,7 @@ static i32 _path_tool_pick() {
 	for (i32 i = 0; i < _path_tool_count; ++i) {
 		vec4_t p      = _path_tool_points[i];
 		f32    dist   = vec4_dist(scene_camera->base->transform->loc, p);
-		f32    radius = util_path_tool_point_scale(p) * 1.5;
+		f32    radius = ops_path_tool_point_scale(p) * 1.5;
 		if (ray_intersects_sphere(ray, p, radius) && (closest < 0 || dist < min_dist)) {
 			min_dist = dist;
 			closest  = i;
@@ -480,7 +480,7 @@ static void _path_tool_drag() {
 	}
 	vec4_t from = _path_tool_points[_path_tool_dragging];
 	vec4_t p;
-	if (!util_tool_plane_point_at(from, &p) || vec4_dist(p, from) < PATH_TOOL_MIN_DIST) {
+	if (!ops_tool_plane_point_at(from, &p) || vec4_dist(p, from) < PATH_TOOL_MIN_DIST) {
 		return;
 	}
 	if (keyboard_down("control")) {
@@ -580,7 +580,7 @@ static void _path_tool_remove() {
 		// Nothing left to build, the path goes with its mesh
 		if (_path_tool_object == g_context->paint_object && g_project->_->paint_objects->length > 1) {
 			imap_delete(_path_tool_datas, _path_tool_object->base->uid);
-			util_mesh_delete();
+			ops_mesh_delete();
 			_path_tool_count  = 0;
 			_path_tool_object = NULL;
 			_path_tool_active = -1;
@@ -625,11 +625,11 @@ static void _path_tool_input() {
 		return;
 	}
 
-	if (_path_tool_has_mesh() && _path_tool_object != NULL && _path_tool_radius != util_path_tool_radius && !mouse_down("left")) {
+	if (_path_tool_has_mesh() && _path_tool_object != NULL && _path_tool_radius != ops_path_tool_radius && !mouse_down("left")) {
 		_path_tool_rebuild();
 	}
 
-	if (!util_tool_input_enabled() || !mouse_started("left")) {
+	if (!ops_tool_input_enabled() || !mouse_started("left")) {
 		return;
 	}
 	i32 picked = _path_tool_pick();
@@ -640,7 +640,7 @@ static void _path_tool_input() {
 		return;
 	}
 	vec4_t p;
-	if (!util_tool_plane_point(&p)) {
+	if (!ops_tool_plane_point(&p)) {
 		return;
 	}
 	if (_path_tool_active < 0) {
@@ -651,7 +651,7 @@ static void _path_tool_input() {
 	_path_tool_add(p);
 }
 
-void util_path_tool_update() {
+void ops_path_tool_update() {
 	bool active = (g_context->tool == TOOL_TYPE_PATH || g_context->tool == TOOL_TYPE_CURVE) && !base_player;
 	if (!active || g_context->tool != _path_tool_tool) {
 		_path_tool_end();
@@ -663,12 +663,12 @@ void util_path_tool_update() {
 	_path_tool_input();
 }
 
-void util_path_tool_reset() {
+void ops_path_tool_reset() {
 	_path_tool_datas = NULL;
 	_path_tool_end();
 }
 
-void util_path_tool_copy(mesh_object_t *from, mesh_object_t *to) {
+void ops_path_tool_copy(mesh_object_t *from, mesh_object_t *to) {
 	f32_array_t *data = _path_tool_data(from);
 	if (data != NULL) {
 		_path_tool_set_data(to, f32_array_create_from_array(data));
@@ -676,7 +676,7 @@ void util_path_tool_copy(mesh_object_t *from, mesh_object_t *to) {
 }
 
 // Fills project mesh_paths, one array for each mesh, empty when it is not a path
-void util_path_tool_export() {
+void ops_path_tool_export() {
 	g_project->mesh_paths      = NULL;
 	f32_array_t_array_t *paths = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
@@ -688,8 +688,8 @@ void util_path_tool_export() {
 	}
 }
 
-void util_path_tool_import() {
-	util_path_tool_reset();
+void ops_path_tool_import() {
+	ops_path_tool_reset();
 	f32_array_t_array_t *paths = g_project->mesh_paths;
 	if (paths == NULL) {
 		return;
@@ -703,7 +703,7 @@ void util_path_tool_import() {
 }
 
 // Line or curve from the last point to the mouse and the control lines, called while drawing the cursor
-void util_path_tool_render() {
+void ops_path_tool_render() {
 	if (g_context->tool != _path_tool_tool || _path_tool_count == 0) {
 		return;
 	}
@@ -714,25 +714,25 @@ void util_path_tool_render() {
 	i32    next   = _path_tool_count; // Index of the next point, an even one is an anchor ending a curve
 	i32    parent = _path_tool_next_parent();
 	vec4_t p;
-	if (_path_tool_active >= 0 && _path_tool_dragging < 0 && util_tool_input_enabled() && util_tool_plane_point(&p)) {
+	if (_path_tool_active >= 0 && _path_tool_dragging < 0 && ops_tool_input_enabled() && ops_tool_plane_point(&p)) {
 		if (curved && next % 2 == 0 && parent >= 0) {
 			vec4_t from = _path_tool_points[parent];
 			vec4_t a    = from;
 			for (i32 k = 1; k <= PATH_TOOL_CURVE_STEPS; ++k) {
 				vec4_t b = _path_tool_bezier(from, _path_tool_points[next - 1], p, k / (f32)PATH_TOOL_CURVE_STEPS);
-				util_tool_draw_line(a, b);
+				ops_tool_draw_line(a, b);
 				a = b;
 			}
 		}
 		else if (parent >= 0) {
-			util_tool_draw_line(_path_tool_points[parent], p);
+			ops_tool_draw_line(_path_tool_points[parent], p);
 		}
 	}
 	// The path stays visible no matter how thin the tube is
 	i32 chains = _path_tool_sample_chains();
 	for (i32 c = 0, start = 0; c < chains; start = _path_tool_chains[c++]) {
 		for (i32 i = start + 1; i < _path_tool_chains[c]; ++i) {
-			util_tool_draw_line(_path_tool_samples[i - 1], _path_tool_samples[i]);
+			ops_tool_draw_line(_path_tool_samples[i - 1], _path_tool_samples[i]);
 		}
 	}
 	if (curved) {
@@ -741,10 +741,10 @@ void util_path_tool_render() {
 			i32 anchor = i + 1 < _path_tool_count ? _path_tool_parent(i + 1) : -1;
 			i32 from   = anchor >= 0 ? anchor : _path_tool_parent(i);
 			if (from >= 0) {
-				util_tool_draw_line(_path_tool_points[from], _path_tool_points[i]);
+				ops_tool_draw_line(_path_tool_points[from], _path_tool_points[i]);
 			}
 			if (anchor >= 0) {
-				util_tool_draw_line(_path_tool_points[i], _path_tool_points[i + 1]);
+				ops_tool_draw_line(_path_tool_points[i], _path_tool_points[i + 1]);
 			}
 		}
 	}

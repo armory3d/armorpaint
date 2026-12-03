@@ -113,7 +113,7 @@ static char *agent_project_json(bool scripts) {
 	string_array_t         *datas    = g_project->script_datas;
 	g_project->swatches              = NULL;
 	g_project->script_datas          = scripts ? datas : NULL;
-	buffer_t *encoded                = util_encode_project(g_project);
+	buffer_t *encoded                = ops_encode_project(g_project);
 	g_project->swatches              = swatches;
 	g_project->script_datas          = datas;
 	char *json                       = armpack_decode_to_json_omit_large_arrays(encoded);

@@ -59,7 +59,7 @@ static void nodes_mesh_shape_plane(f32 u, f32 v, f32 *pos, f32 *nor) {
 }
 
 static mesh_geo_t *nodes_mesh_shape_grid(i32 nu, i32 nv, void (*f)(f32, f32, f32 *, f32 *)) {
-	mesh_geo_t *g = util_geo_create((nu + 1) * (nv + 1), nu * nv * 6);
+	mesh_geo_t *g = ops_geo_create((nu + 1) * (nv + 1), nu * nv * 6);
 	for (i32 j = 0; j <= nv; ++j) {
 		for (i32 i = 0; i <= nu; ++i) {
 			i32 vi = j * (nu + 1) + i;
@@ -89,7 +89,7 @@ static mesh_geo_t *nodes_mesh_shape_grid(i32 nu, i32 nv, void (*f)(f32, f32, f32
 }
 
 static mesh_geo_t *nodes_mesh_shape_cap(i32 segments, f32 z) {
-	mesh_geo_t *g = util_geo_create(segments + 2, segments * 3);
+	mesh_geo_t *g = ops_geo_create(segments + 2, segments * 3);
 	for (i32 i = 0; i <= segments + 1; ++i) {
 		// Last vertex is the center
 		f32 theta         = i / (f32)segments * 2.0 * math_pi();
@@ -110,7 +110,7 @@ static mesh_geo_t *nodes_mesh_shape_cap(i32 segments, f32 z) {
 }
 
 static mesh_geo_t *nodes_mesh_shape_box() {
-	mesh_geo_t *g = util_geo_create(24, 36);
+	mesh_geo_t *g = ops_geo_create(24, 36);
 	for (i32 face = 0; face < 6; ++face) {
 		i32 axis  = face / 2;
 		f32 sign  = face % 2 == 0 ? 1.0 : -1.0;

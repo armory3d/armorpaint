@@ -17,22 +17,22 @@ static vec4_t             _shape_tool_p1;
 static f32                _shape_tool_height;
 static f32                _shape_tool_height_my; // Mouse position the height drag started at
 static i32                _shape_tool_type = -1; // Tool the placement was started with
-// From TOOL_TYPE_EMPTY to TOOL_TYPE_TORUS, see util_shape_make_data
+// From TOOL_TYPE_EMPTY to TOOL_TYPE_TORUS, see ops_shape_make_data
 static char *_shape_tool_names[] = {"empty", "plane", "cube", "sphere", "cone", "cylinder", "capsule", "torus"};
-// Meshes - New and the project templates do not follow the header, same as the initial util_shape_tool_segments
+// Meshes - New and the project templates do not follow the header, same as the initial ops_shape_tool_segments
 static i32 _shape_tool_default_segments[] = {0, 1, 0, 128, 64, 64, 32, 64};
 
-bool util_tool_is_object_tool(i32 tool) {
+bool ops_tool_is_object_tool(i32 tool) {
 	return tool >= TOOL_TYPE_EMPTY && tool <= TOOL_TYPE_CURVE;
 }
 
-bool util_shape_tool_has_segments(i32 tool) {
+bool ops_shape_tool_has_segments(i32 tool) {
 	return tool >= TOOL_TYPE_PLANE && tool <= TOOL_TYPE_TORUS && tool != TOOL_TYPE_CUBE;
 }
 
 // Resolution set in the header
 static i32 _shape_tool_segments(i32 tool) {
-	i32 segments = math_floor(util_shape_tool_segments[tool - TOOL_TYPE_EMPTY]);
+	i32 segments = math_floor(ops_shape_tool_segments[tool - TOOL_TYPE_EMPTY]);
 	i32 min      = tool == TOOL_TYPE_PLANE ? 1 : 3;
 	return segments < min ? min : segments > SHAPE_TOOL_MAX_SEGMENTS ? SHAPE_TOOL_MAX_SEGMENTS : segments;
 }
@@ -53,7 +53,7 @@ static bool _shape_tool_mouse_ray(vec4_t *origin, vec4_t *dir) {
 }
 
 // Mouse position on the ground plane
-bool util_tool_ground_point(vec4_t *p) {
+bool ops_tool_ground_point(vec4_t *p) {
 	vec4_t origin;
 	vec4_t dir;
 	if (!_shape_tool_mouse_ray(&origin, &dir) || math_abs(dir.z) < 0.000001) {
@@ -68,10 +68,10 @@ bool util_tool_ground_point(vec4_t *p) {
 }
 
 // Mouse position on the ground plane, or on the upright plane through the camera pivot when the ground is seen from the side
-bool util_tool_plane_point(vec4_t *p) {
+bool ops_tool_plane_point(vec4_t *p) {
 	vec4_t look = camera_object_look_world(scene_camera);
 	if (math_abs(look.z) >= TOOL_GROUND_MIN_LOOK_Z) {
-		return util_tool_ground_point(p);
+		return ops_tool_ground_point(p);
 	}
 	vec4_t origin;
 	vec4_t dir;
@@ -92,7 +92,7 @@ bool util_tool_plane_point(vec4_t *p) {
 }
 
 // Mouse position on the level or upright plane going through a point, for dragging it
-bool util_tool_plane_point_at(vec4_t through, vec4_t *p) {
+bool ops_tool_plane_point_at(vec4_t through, vec4_t *p) {
 	vec4_t origin;
 	vec4_t dir;
 	if (!_shape_tool_mouse_ray(&origin, &dir)) {
@@ -132,7 +132,7 @@ static f32 _shape_tool_height_at_mouse() {
 	return (b * vec4_dot(dir, w0) - w0.z) / denom;
 }
 
-bool util_tool_input_enabled() {
+bool ops_tool_input_enabled() {
 	if (!base_ui_enabled || base_player || g_context->paint2d || !context_in_3d_view()) {
 		return false;
 	}
@@ -172,7 +172,7 @@ static mesh_geo_t *_shape_tool_make_capsule(f32 size_x, f32 size_y, f32 size_z, 
 	f32         cap   = math_min(math_min(rx, ry), size_z / 2.0);
 	f32         mid   = size_z / 2.0 - cap; // Half height of the straight part
 	f32         arc   = cap * math_pi() / 2.0;
-	mesh_geo_t *g     = util_geo_create(rows * (sides + 1), (rows - 1) * sides * 6);
+	mesh_geo_t *g     = ops_geo_create(rows * (sides + 1), (rows - 1) * sides * 6);
 	i32         vi    = 0;
 	i32         ii    = 0;
 	for (i32 r = 0; r < rows; ++r) {
@@ -210,7 +210,7 @@ static mesh_geo_t *_shape_tool_make_capsule(f32 size_x, f32 size_y, f32 size_z, 
 
 static mesh_data_t *_shape_tool_geo_data(mesh_geo_t *g, char *name) {
 	mesh_data_t *md = nodes_mesh_geo_to_data(g, name);
-	util_geo_free(g);
+	ops_geo_free(g);
 	return md;
 }
 
@@ -241,7 +241,7 @@ static mesh_data_t *_shape_tool_make_data(i32 tool, i32 segments) {
 }
 
 // Procedural shapes of the object tools, Meshes - New and the project templates, NULL when the name is not one of them
-mesh_data_t *util_shape_make_data(char *name) {
+mesh_data_t *ops_shape_make_data(char *name) {
 	if (string_equals(name, "empty")) {
 		// No geometry, the object only carries a transform
 		raw_mesh_t *mesh   = calloc(1, sizeof(raw_mesh_t));
@@ -313,7 +313,7 @@ static void _shape_tool_commit() {
 		                      _shape_tool_height / 2.0 - (aabb_min.z + aabb_max.z) / 2.0 * t->scale.z, 1.0};
 	}
 	transform_build_matrix(t);
-	util_mesh_transform_changed();
+	ops_mesh_transform_changed();
 	tab_meshes_reset_preview_map();
 
 	ui_dock_redraw(TAB_AREA_SIDEBAR0);
@@ -322,18 +322,18 @@ static void _shape_tool_commit() {
 	g_context->ddirty         = 2;
 }
 
-bool util_shape_tool_takes_press() {
-	if (!_shape_tool_active() || !util_tool_input_enabled()) {
+bool ops_shape_tool_takes_press() {
+	if (!_shape_tool_active() || !ops_tool_input_enabled()) {
 		return false;
 	}
 	if (_shape_tool_state != SHAPE_TOOL_STATE_IDLE && g_context->tool == _shape_tool_type) {
 		return true;
 	}
 	vec4_t p;
-	return util_tool_ground_point(&p);
+	return ops_tool_ground_point(&p);
 }
 
-void util_shape_tool_update() {
+void ops_shape_tool_update() {
 	if (!_shape_tool_active() || g_context->tool != _shape_tool_type || keyboard_started("escape")) {
 		_shape_tool_state = SHAPE_TOOL_STATE_IDLE;
 		_shape_tool_type  = g_context->tool;
@@ -342,11 +342,11 @@ void util_shape_tool_update() {
 		}
 	}
 
-	bool enabled = util_tool_input_enabled();
+	bool enabled = ops_tool_input_enabled();
 	bool clicked = enabled && mouse_started("left");
 
 	if (_shape_tool_state == SHAPE_TOOL_STATE_IDLE) {
-		if (clicked && util_tool_ground_point(&_shape_tool_p0)) {
+		if (clicked && ops_tool_ground_point(&_shape_tool_p0)) {
 			_shape_tool_p1     = _shape_tool_p0;
 			_shape_tool_height = 0.0;
 			if (g_context->tool == TOOL_TYPE_EMPTY) {
@@ -359,7 +359,7 @@ void util_shape_tool_update() {
 	}
 	else if (_shape_tool_state == SHAPE_TOOL_STATE_BASE) {
 		if (enabled) {
-			util_tool_ground_point(&_shape_tool_p1);
+			ops_tool_ground_point(&_shape_tool_p1);
 		}
 		if (clicked && math_abs(_shape_tool_p1.x - _shape_tool_p0.x) > SHAPE_TOOL_MIN_SIZE &&
 		    math_abs(_shape_tool_p1.y - _shape_tool_p0.y) > SHAPE_TOOL_MIN_SIZE) {
@@ -384,7 +384,7 @@ void util_shape_tool_update() {
 }
 
 // Line over the viewport, a and b are in world space
-void util_tool_draw_line(vec4_t a, vec4_t b) {
+void ops_tool_draw_line(vec4_t a, vec4_t b) {
 	camera_object_t *cam = scene_camera;
 	if (cam->p.m[15] == 0.0) {
 		// Keep both ends in front of the perspective camera
@@ -415,7 +415,7 @@ void util_tool_draw_line(vec4_t a, vec4_t b) {
 }
 
 // Dot of a constant size over the viewport, p is in world space
-void util_tool_draw_point(vec4_t p) {
+void ops_tool_draw_point(vec4_t p) {
 	camera_object_t *cam = scene_camera;
 	if (cam->p.m[15] == 0.0) {
 		vec4_t eye = mat4_get_loc(cam->base->transform->world);
@@ -429,7 +429,7 @@ void util_tool_draw_point(vec4_t p) {
 }
 
 // Wireframe of the box the shape is placed into, called while drawing the cursor
-void util_shape_tool_render() {
+void ops_shape_tool_render() {
 	if (g_context->tool != _shape_tool_type || _shape_tool_state == SHAPE_TOOL_STATE_IDLE) {
 		return;
 	}
@@ -451,10 +451,10 @@ void util_shape_tool_render() {
 	draw_scissor(base_x(), base_y(), base_w(), base_h());
 	draw_set_color(0xffffffff);
 	for (i32 i = 0; i < 4; ++i) {
-		util_tool_draw_line(c[i], c[(i + 1) % 4]);
+		ops_tool_draw_line(c[i], c[(i + 1) % 4]);
 		if (_shape_tool_state == SHAPE_TOOL_STATE_HEIGHT) {
-			util_tool_draw_line(c[4 + i], c[4 + (i + 1) % 4]);
-			util_tool_draw_line(c[i], c[4 + i]);
+			ops_tool_draw_line(c[4 + i], c[4 + (i + 1) % 4]);
+			ops_tool_draw_line(c[i], c[4 + i]);
 		}
 	}
 	draw_flush();

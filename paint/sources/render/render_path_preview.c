@@ -20,9 +20,9 @@ void render_path_preview_init() {
 		render_path_create_render_target(t);
 	}
 
-	i32 size = math_floor(util_render_material_preview_size * 2.0);
-	if (size < util_render_decal_preview_size) {
-		size = util_render_decal_preview_size;
+	i32 size = math_floor(ops_render_material_preview_size * 2.0);
+	if (size < ops_render_decal_preview_size) {
+		size = ops_render_decal_preview_size;
 	}
 
 	{

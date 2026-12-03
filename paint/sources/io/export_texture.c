@@ -264,10 +264,10 @@ static void export_texture_run_layers(char *path, slot_layer_t_array_t *layers, 
 
 	// Export a single udim tile when the target is one
 	i32 udim_slot = -1;
-	if (util_mesh_udim_active()) {
-		i32 udim_tile = util_mesh_udim_tile(object_name);
+	if (ops_mesh_udim_active()) {
+		i32 udim_tile = ops_mesh_udim_tile(object_name);
 		if (udim_tile >= 0) {
-			udim_slot = util_mesh_udim_slot(udim_tile);
+			udim_slot = ops_mesh_udim_slot(udim_tile);
 		}
 		else if (export_selected) {
 			udim_slot = layers_udim_tile_slot(layers->buffer[0]);
@@ -320,7 +320,7 @@ static void export_texture_run_layers(char *path, slot_layer_t_array_t *layers, 
 		}
 
 		// Shared layers of udim tiles are cropped out of the atlas, tile layers go into the atlas when exporting it whole
-		if (!bake_material && udim_slot >= 0 && util_mesh_udim_layer(l1)) {
+		if (!bake_material && udim_slot >= 0 && ops_mesh_udim_layer(l1)) {
 			l1 = layers_udim_remap(l1, l1masks != NULL ? &mask : NULL, udim_slot, true);
 		}
 		else if (!bake_material && udim_slot < 0 && layers_udim_tile_slot(l1) >= 0) {
@@ -641,7 +641,7 @@ static void export_texture_create_baked_material(slot_material_t *source) {
 	}
 
 	make_material_parse_paint_material(true);
-	util_render_make_material_preview();
+	ops_render_make_material_preview();
 	ui_dock_redraw(TAB_AREA_SIDEBAR1);
 	history_new_material();
 }
@@ -716,7 +716,7 @@ void export_texture_run(char *path, bool bake_material) {
 		string_array_t *udim_tiles = any_array_create_from_raw((void *[]){}, 0);
 		for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 			char *name = g_project->_->paint_objects->buffer[i]->base->name;
-			if (util_mesh_udim_tile(name) < 0) { // tile.1001
+			if (ops_mesh_udim_tile(name) < 0) { // tile.1001
 				continue;
 			}
 			char *udim_tile = substring(name, string_length(name) - 5, string_length(name));

@@ -272,7 +272,7 @@ typedef enum {
 	TOOL_TYPE_MATERIAL  = 10,
 	TOOL_TYPE_CURSOR    = 11,
 	TOOL_TYPE_SELECT    = 12,
-	TOOL_TYPE_EMPTY     = 13, // Object tools only, see util_tool_is_object_tool
+	TOOL_TYPE_EMPTY     = 13, // Object tools only, see ops_tool_is_object_tool
 	TOOL_TYPE_PLANE     = 14,
 	TOOL_TYPE_CUBE      = 15,
 	TOOL_TYPE_SPHERE    = 16,

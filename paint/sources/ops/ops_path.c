@@ -7,7 +7,7 @@ static i32           path_point_sphere_count = 0;
 i32                  path_point_dragging     = -1;
 i32                  path_layer_last_active  = -1;
 
-bool util_layer_is_path_point_dragging() {
+bool ops_layer_is_path_point_dragging() {
 	return path_point_dragging >= 0;
 }
 
@@ -89,15 +89,15 @@ static vec4_t path_segment_a;
 static vec4_t path_segment_b;
 static f32    path_segment_length;
 
-vec4_t util_layer_path_segment_a() {
+vec4_t ops_layer_path_segment_a() {
 	return path_segment_active ? path_segment_a : (vec4_t){0.0f, 0.0f, -1.0f, 0.0f}; // Previews get a vertical line through the origin
 }
 
-vec4_t util_layer_path_segment_b() {
+vec4_t ops_layer_path_segment_b() {
 	return path_segment_active ? path_segment_b : (vec4_t){0.0f, 0.0f, 1.0f, 2.0f};
 }
 
-f32 util_layer_path_length() {
+f32 ops_layer_path_length() {
 	return path_segment_active ? path_segment_length : 2.0f;
 }
 
@@ -140,12 +140,12 @@ static f32 *path_arc_lengths(f32_array_t *points_world, i32_array_t *points_pare
 	return sl;
 }
 
-f32 util_layer_brush_screen_radius() {
+f32 ops_layer_brush_screen_radius() {
 	// Prevent cursor jumping constantly if randomness is used in brush nodes
 	f32 brush_nodes_radius = g_context->brush_nodes_uses_random ? 1.0f : g_context->brush_nodes_radius;
 
 	f32  r_world = g_context->brush_radius * brush_nodes_radius / 15.0f * 2.0f;
-	bool on_mesh = util_render_picked_on_mesh();
+	bool on_mesh = ops_render_picked_on_mesh();
 	if (!on_mesh) {
 		return r_world;
 	}
@@ -474,7 +474,7 @@ static void path_paint_straight(f32_array_t *points, f32_array_t *points_world, 
 
 static void path_text_stamp(char *letter, f32 px, f32 py, f32 angle, f32 *prev_px, f32 *prev_py) {
 	g_context->text_tool_text = string_copy(letter);
-	util_render_make_text_preview();
+	ops_render_make_text_preview();
 	g_context->brush_angle      = angle;
 	g_context->prev_paint_vec_x = px;
 	g_context->prev_paint_vec_y = py;
@@ -724,7 +724,7 @@ static void path_repaint(slot_layer_t *l) {
 	make_material_restore_paint_material();
 }
 
-void util_layer_clear_path_points(slot_layer_t *l) {
+void ops_layer_clear_path_points(slot_layer_t *l) {
 	if (l->path_points == NULL) {
 		return;
 	}
@@ -766,7 +766,7 @@ static void path_array_remove_i32(i32_array_t *ar, i32 start, i32 count) {
 	ar->length -= count;
 }
 
-void util_layer_remove_path_point(slot_layer_t *l) {
+void ops_layer_remove_path_point(slot_layer_t *l) {
 	if (!slot_layer_is_path(l)) {
 		return;
 	}
@@ -827,17 +827,17 @@ void util_layer_remove_path_point(slot_layer_t *l) {
 	path_layer_last_active = left > 0 ? (new_parent >= 0 ? new_parent : left - 1) : -1;
 	path_point_dragging    = -1;
 
-	util_layer_repaint_path(l);
+	ops_layer_repaint_path(l);
 
 	if (left == 0) {
-		util_layer_clear_path_points(l);
+		ops_layer_clear_path_points(l);
 	}
 
 	g_context->layer_preview_dirty  = true;
 	g_context->layers_preview_dirty = true;
 }
 
-void util_layer_add_path_point(slot_layer_t *l, f32 screen_x, f32 screen_y) {
+void ops_layer_add_path_point(slot_layer_t *l, f32 screen_x, f32 screen_y) {
 	if (l->path_tool == -1) {
 		l->path_tool = g_context->tool;
 	}
@@ -869,7 +869,7 @@ void util_layer_add_path_point(slot_layer_t *l, f32 screen_x, f32 screen_y) {
 	f32 saved_pvy          = g_context->paint_vec.y;
 	g_context->paint_vec.x = screen_x;
 	g_context->paint_vec.y = screen_y;
-	util_render_pick_pos_nor_tex();
+	ops_render_pick_pos_nor_tex();
 	g_context->paint_vec.x = saved_pvx;
 	g_context->paint_vec.y = saved_pvy;
 	f32_array_push(points_world, g_context->posx_picked);
@@ -909,7 +909,7 @@ void util_layer_add_path_point(slot_layer_t *l, f32 screen_x, f32 screen_y) {
 	}
 }
 
-void util_layer_repaint_path(slot_layer_t *l) {
+void ops_layer_repaint_path(slot_layer_t *l) {
 	for (i32 j = 0; j < path_point_sphere_count; j++) {
 		path_point_spheres[j]->visible = false;
 	}
@@ -933,11 +933,11 @@ static void path_point_move(slot_layer_t *l, i32 idx, f32 new_x, f32 new_y) {
 	f32 saved_pvy          = g_context->paint_vec.y;
 	g_context->paint_vec.x = new_x;
 	g_context->paint_vec.y = new_y;
-	util_render_pick_pos_nor_tex();
+	ops_render_pick_pos_nor_tex();
 	g_context->paint_vec.x = saved_pvx;
 	g_context->paint_vec.y = saved_pvy;
 
-	if (util_render_picked_on_mesh()) {
+	if (ops_render_picked_on_mesh()) {
 		points_world->buffer[idx * 3]     = g_context->posx_picked;
 		points_world->buffer[idx * 3 + 1] = g_context->posy_picked;
 		points_world->buffer[idx * 3 + 2] = g_context->posz_picked;
@@ -957,7 +957,7 @@ static void path_point_move(slot_layer_t *l, i32 idx, f32 new_x, f32 new_y) {
 	}
 }
 
-void util_layer_check_path_grab() {
+void ops_layer_check_path_grab() {
 	// Check if mouse ray hits any point sphere
 	if (base_player || g_context->paint2d) {
 		return;
@@ -1001,7 +1001,7 @@ void util_layer_check_path_grab() {
 	}
 }
 
-void util_layer_update_path() {
+void ops_layer_update_path() {
 	if (base_player || g_context->paint2d) {
 		return;
 	}
@@ -1028,7 +1028,7 @@ void util_layer_update_path() {
 
 	bool object_tool = g_context->tool == TOOL_TYPE_PATH || g_context->tool == TOOL_TYPE_CURVE; // Removes its own points
 	if (keyboard_started("delete") && !g_ui->is_typing && context_in_3d_view() && !object_tool) {
-		util_layer_remove_path_point(l);
+		ops_layer_remove_path_point(l);
 	}
 
 	f32_array_t *points       = l->path_points;
@@ -1105,7 +1105,7 @@ void util_layer_update_path() {
 				path_point_move(l, path_point_dragging, new_x, new_y);
 			}
 
-			util_layer_repaint_path(l);
+			ops_layer_repaint_path(l);
 			for (i32 j = 0; j < path_point_sphere_count; j++) {
 				path_point_spheres[j]->visible = false;
 			}

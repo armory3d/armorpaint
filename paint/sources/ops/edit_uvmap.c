@@ -19,7 +19,7 @@ static bool _is_selected(i32 idx) {
 }
 
 static void _get_tex_transform(f32 *out_tx, f32 *out_ty, f32 *out_tw, f32 *out_th) {
-	f32 aspect = util_uv_uvmap != NULL ? util_uv_uvmap->height / (f32)util_uv_uvmap->width : 1.0f;
+	f32 aspect = ops_uv_uvmap != NULL ? ops_uv_uvmap->height / (f32)ops_uv_uvmap->width : 1.0f;
 	ui_view2d_tex_rect(aspect, out_tx, out_ty, out_tw, out_th);
 }
 
@@ -106,12 +106,12 @@ void edit_uvmap_update() {
 			mesh_data_build_vertices(o->data->_->vertex_buffer, o->data->vertex_arrays);
 
 			if (g_context->merged_object != NULL) {
-				util_mesh_merge(util_mesh_get_visible());
+				ops_mesh_merge(ops_mesh_get_visible());
 			}
-			util_uv_uvmap_cached       = false;
-			util_uv_trianglemap_cached = false;
-			util_uv_seammap_cached     = false;
-			util_uv_dilatemap_cached   = false;
+			ops_uv_uvmap_cached       = false;
+			ops_uv_trianglemap_cached = false;
+			ops_uv_seammap_cached     = false;
+			ops_uv_dilatemap_cached   = false;
 			ui_view2d_hwnd->redraws    = 2;
 		}
 		if (_is_box_sel) {

@@ -899,7 +899,7 @@ node_shader_context_t *sculpt_make_sculpt_run(material_t *data) {
 		node_shader_write_frag(kong, "float2 select_sp = select_sp4.xy / select_sp4.w;");
 		node_shader_write_frag(kong, "select_sp.x = select_sp.x * 0.5 + 0.5;");
 		node_shader_write_frag(kong, "select_sp.y = 1.0 - (select_sp.y * 0.5 + 0.5);");
-		util_select_shader_mask(kong, "select_sp");
+		ops_select_shader_mask(kong, "select_sp");
 	}
 
 	if (g_context->brush_stencil_image != NULL && has_wposition) {
@@ -1506,7 +1506,7 @@ void sculpt_init() {
 	sculpt_pack_base();
 
 	if (g_context->merged_object != NULL) {
-		util_mesh_merge(NULL);
+		ops_mesh_merge(NULL);
 	}
 
 	make_material_parse_paint_material(true);
@@ -1688,7 +1688,7 @@ void sculpt_bake_to_mesh() {
 		return;
 	}
 
-	util_mesh_merge_all();
+	ops_mesh_merge_all();
 	if (g_context->merged_object == NULL) {
 		array_delete(sculpt_layers);
 		return;
@@ -2008,7 +2008,7 @@ void slot_layer_apply_sculpt(slot_layer_t *raw) {
 		offset += nv;
 	}
 
-	util_mesh_calc_normals(NULL, true);
+	ops_mesh_calc_normals(NULL, true);
 	render_path_raytrace_ready = false;
 
 	slot_layer_delete(raw);

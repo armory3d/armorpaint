@@ -1,27 +1,27 @@
 
 #include "../global.h"
 
-static f64 util_shortcut_undo_tap_time = 0.0;
-static f64 util_shortcut_redo_tap_time = 0.0;
+static f64 ops_shortcut_undo_tap_time = 0.0;
+static f64 ops_shortcut_redo_tap_time = 0.0;
 
-void util_shortcut_undo_redo() {
+void ops_shortcut_undo_redo() {
 	bool undo_pressed = keymap_shortcut(any_map_get(g_keymap, "edit_undo"), SHORTCUT_TYPE_STARTED);
 	bool redo_pressed = keymap_shortcut(any_map_get(g_keymap, "edit_redo"), SHORTCUT_TYPE_STARTED) || (keyboard_down("control") && keyboard_started("y"));
 
 	// Two-finger tap to undo, three-finger tap to redo
 	if (context_in_3d_view() && g_config->touch_ui) {
 		if (mouse_started("middle")) {
-			util_shortcut_redo_tap_time = sys_time();
+			ops_shortcut_redo_tap_time = sys_time();
 		}
 		else if (mouse_started("right")) {
-			util_shortcut_undo_tap_time = sys_time();
+			ops_shortcut_undo_tap_time = sys_time();
 		}
-		else if (mouse_released("middle") && sys_time() - util_shortcut_redo_tap_time < 0.1) {
-			util_shortcut_redo_tap_time = util_shortcut_undo_tap_time = 0;
+		else if (mouse_released("middle") && sys_time() - ops_shortcut_redo_tap_time < 0.1) {
+			ops_shortcut_redo_tap_time = ops_shortcut_undo_tap_time = 0;
 			redo_pressed                                              = true;
 		}
-		else if (mouse_released("right") && sys_time() - util_shortcut_undo_tap_time < 0.1) {
-			util_shortcut_redo_tap_time = util_shortcut_undo_tap_time = 0;
+		else if (mouse_released("right") && sys_time() - ops_shortcut_undo_tap_time < 0.1) {
+			ops_shortcut_redo_tap_time = ops_shortcut_undo_tap_time = 0;
 			undo_pressed                                              = true;
 		}
 	}
@@ -34,7 +34,7 @@ void util_shortcut_undo_redo() {
 	}
 }
 
-void util_shortcut_global() {
+void ops_shortcut_global() {
 	if (!g_ui->is_typing) {
 		if (keymap_shortcut(any_map_get(g_keymap, "toggle_node_editor"), SHORTCUT_TYPE_STARTED)) {
 			if (ui_nodes_canvas_type == CANVAS_TYPE_MATERIAL) {
@@ -117,7 +117,7 @@ void util_shortcut_global() {
 #endif
 }
 
-void util_shortcut_brush() {
+void ops_shortcut_brush() {
 	if (!g_context->brush_locked) {
 		return;
 	}
@@ -169,7 +169,7 @@ void util_shortcut_brush() {
 	ui_header_handle->redraws = 2;
 }
 
-void util_shortcut_viewport() {
+void ops_shortcut_viewport() {
 	bool decal_mask = context_is_decal_mask();
 
 	bool is_typing = g_ui->is_typing;

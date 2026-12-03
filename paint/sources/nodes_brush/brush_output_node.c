@@ -168,7 +168,7 @@ void brush_output_node_run() {
 	}
 
 	// Path layer - dragging existing path point
-	if (!picking_object && slot_layer_is_path(g_context->layer) && util_layer_is_path_point_dragging()) {
+	if (!picking_object && slot_layer_is_path(g_context->layer) && ops_layer_is_path_point_dragging()) {
 		return;
 	}
 
@@ -194,7 +194,7 @@ void brush_output_node_run() {
 
 	// Path layer - add point and repaint
 	if (!picking_object && slot_layer_is_path(g_context->layer)) {
-		util_layer_add_path_point(g_context->layer, g_context->paint_vec.x, g_context->paint_vec.y);
+		ops_layer_add_path_point(g_context->layer, g_context->paint_vec.x, g_context->paint_vec.y);
 		return;
 	}
 

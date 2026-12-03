@@ -743,7 +743,7 @@ scene_t *startup_get_scene(void) {
 		wd->name                      = "World";
 		wd->color                     = -15987700;
 		wd->strength                  = 1.0f;
-		wd->irradiance                = NULL; // Generated in util_render_make_default_world()
+		wd->irradiance                = NULL; // Generated in ops_render_make_default_world()
 		wd->radiance                  = NULL;
 		wd->radiance_mipmaps          = 0;
 		wd->envmap                    = NULL;

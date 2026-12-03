@@ -176,7 +176,7 @@ void terrain_node_bake(ui_node_t *node, ui_node_canvas_t *group, ui_node_t_array
 	gpu_texture_t *b   = make_material_node_preview_target(string_tmp("%s_b", id), res, res, GPU_TEXTURE_FORMAT_RGBA128);
 
 	parser_material_terrain_passthrough = true;
-	util_render_make_node_preview(canvas, node, src, group, parents);
+	ops_render_make_node_preview(canvas, node, src, group, parents);
 	parser_material_terrain_passthrough = false;
 
 	if (!terrain_node_loaded) {

@@ -2,37 +2,37 @@
 
 // Skinned mesh blob: rest mesh, 4 bone weights per vertex and the skinning matrix of every bone for every frame
 // Layout, 4-byte aligned:
-//   util_skin_header_t, name (name_len bytes padded to 4),
+//   ops_skin_header_t, name (name_len bytes padded to 4),
 //   f32 pos[vc * 3], f32 nor[vc * 3], f32 tex[vc * 2], u32 ind[ic], u16 joints[vc * 4], f32 weights[vc * 4],
 //   f32 mats[frames * joints * 12] (3 rows of 4 per bone)
 // Trailing bone section:
 //   u32 magic, i32 parents[joints], f32 heads[joints * 3], f32 tails[joints * 3] (rest pose, object space)
 
-#define UTIL_SKIN_MAGIC   0x4e494b53 // "SKIN"
-#define UTIL_SKIN_VERSION 1
-#define UTIL_SKIN_BONES   0x454e4f42 // "BONE"
+#define OPS_SKIN_MAGIC   0x4e494b53 // "SKIN"
+#define OPS_SKIN_VERSION 1
+#define OPS_SKIN_BONES   0x454e4f42 // "BONE"
 
-static u32 util_skin_pad4(u32 n) {
+static u32 ops_skin_pad4(u32 n) {
 	return (n + 3) & ~3u;
 }
 
-u32 util_skin_size(u32 vc, u32 ic, u32 jc, u32 fc, u32 name_len) {
-	return sizeof(util_skin_header_t) + util_skin_pad4(name_len) + vc * (3 + 3 + 2) * 4 + ic * 4 + vc * 4 * 2 + vc * 4 * 4 + fc * jc * 12 * 4;
+u32 ops_skin_size(u32 vc, u32 ic, u32 jc, u32 fc, u32 name_len) {
+	return sizeof(ops_skin_header_t) + ops_skin_pad4(name_len) + vc * (3 + 3 + 2) * 4 + ic * 4 + vc * 4 * 2 + vc * 4 * 4 + fc * jc * 12 * 4;
 }
 
-bool util_skin_view(buffer_t *blob, util_skin_view_t *v) {
-	if (blob == NULL || blob->length < sizeof(util_skin_header_t)) {
+bool ops_skin_view(buffer_t *blob, ops_skin_view_t *v) {
+	if (blob == NULL || blob->length < sizeof(ops_skin_header_t)) {
 		return false;
 	}
-	util_skin_header_t *h = (util_skin_header_t *)blob->buffer;
-	if (h->magic != UTIL_SKIN_MAGIC || h->version != UTIL_SKIN_VERSION ||
-	    blob->length < util_skin_size(h->vertex_count, h->index_count, h->joint_count, h->frame_count, h->name_len)) {
+	ops_skin_header_t *h = (ops_skin_header_t *)blob->buffer;
+	if (h->magic != OPS_SKIN_MAGIC || h->version != OPS_SKIN_VERSION ||
+	    blob->length < ops_skin_size(h->vertex_count, h->index_count, h->joint_count, h->frame_count, h->name_len)) {
 		return false;
 	}
-	u8 *p   = blob->buffer + sizeof(util_skin_header_t);
+	u8 *p   = blob->buffer + sizeof(ops_skin_header_t);
 	v->h    = h;
 	v->name = (char *)p;
-	p += util_skin_pad4(h->name_len);
+	p += ops_skin_pad4(h->name_len);
 	v->pos = (f32 *)p;
 	p += h->vertex_count * 3 * 4;
 	v->nor = (f32 *)p;
@@ -49,8 +49,8 @@ bool util_skin_view(buffer_t *blob, util_skin_view_t *v) {
 	v->parents = NULL;
 	v->heads   = NULL;
 	v->tails   = NULL;
-	u32 size   = util_skin_size(h->vertex_count, h->index_count, h->joint_count, h->frame_count, h->name_len);
-	if (blob->length >= size + 4 + h->joint_count * 7 * 4 && *(u32 *)(blob->buffer + size) == UTIL_SKIN_BONES) {
+	u32 size   = ops_skin_size(h->vertex_count, h->index_count, h->joint_count, h->frame_count, h->name_len);
+	if (blob->length >= size + 4 + h->joint_count * 7 * 4 && *(u32 *)(blob->buffer + size) == OPS_SKIN_BONES) {
 		p          = blob->buffer + size + 4;
 		v->parents = (i32 *)p;
 		v->heads   = (f32 *)(p + h->joint_count * 4);
@@ -59,12 +59,12 @@ bool util_skin_view(buffer_t *blob, util_skin_view_t *v) {
 	return true;
 }
 
-i32 util_skin_frame_count(buffer_t *blob) {
-	util_skin_view_t v;
-	return util_skin_view(blob, &v) ? (i32)v.h->frame_count : 0;
+i32 ops_skin_frame_count(buffer_t *blob) {
+	ops_skin_view_t v;
+	return ops_skin_view(blob, &v) ? (i32)v.h->frame_count : 0;
 }
 
-static void util_skin_vertex(util_skin_view_t *v, i32 frame, i32 i, f32 *op, f32 *on) {
+static void ops_skin_vertex(ops_skin_view_t *v, i32 frame, i32 i, f32 *op, f32 *on) {
 	f32 *p   = &v->pos[i * 3];
 	f32 *n   = &v->nor[i * 3];
 	f32 *fm  = &v->mats[(size_t)frame * v->h->joint_count * 12];
@@ -97,20 +97,20 @@ static void util_skin_vertex(util_skin_view_t *v, i32 frame, i32 i, f32 *op, f32
 	}
 }
 
-static f32 *util_skin_tmp     = NULL;
-static u32  util_skin_tmp_cap = 0;
+static f32 *ops_skin_tmp     = NULL;
+static u32  ops_skin_tmp_cap = 0;
 
-static void util_skin_pack(util_skin_view_t *v, i32 frame, i16 *posa, i16 *nora) {
+static void ops_skin_pack(ops_skin_view_t *v, i32 frame, i16 *posa, i16 *nora) {
 	u32 vc = v->h->vertex_count;
-	if (util_skin_tmp_cap < vc) {
-		free(util_skin_tmp);
-		util_skin_tmp     = malloc(sizeof(f32) * 6 * vc);
-		util_skin_tmp_cap = vc;
+	if (ops_skin_tmp_cap < vc) {
+		free(ops_skin_tmp);
+		ops_skin_tmp     = malloc(sizeof(f32) * 6 * vc);
+		ops_skin_tmp_cap = vc;
 	}
 	f32 mx = 0.0f;
 	for (u32 i = 0; i < vc; ++i) {
-		f32 *p = &util_skin_tmp[i * 6];
-		util_skin_vertex(v, frame, i, p, p + 3);
+		f32 *p = &ops_skin_tmp[i * 6];
+		ops_skin_vertex(v, frame, i, p, p + 3);
 		mx = fmaxf(mx, fmaxf(fabsf(p[0]), fmaxf(fabsf(p[1]), fabsf(p[2]))));
 	}
 	// Posed out of the packed range (rig poses are not known ahead), grow it
@@ -119,7 +119,7 @@ static void util_skin_pack(util_skin_view_t *v, i32 frame, i16 *posa, i16 *nora)
 	}
 	f32 inv = 32767.0f / v->h->scale_pos;
 	for (u32 i = 0; i < vc; ++i) {
-		f32 *p          = &util_skin_tmp[i * 6];
+		f32 *p          = &ops_skin_tmp[i * 6];
 		f32 *n          = p + 3;
 		posa[i * 4]     = (i16)(p[0] * inv);
 		posa[i * 4 + 1] = (i16)(p[1] * inv);
@@ -130,35 +130,35 @@ static void util_skin_pack(util_skin_view_t *v, i32 frame, i16 *posa, i16 *nora)
 	}
 }
 
-bool util_skin_apply(buffer_t *blob, i32 frame, i16_array_t *posa, i16_array_t *nora, f32 *scale_pos) {
-	util_skin_view_t v;
-	if (!util_skin_view(blob, &v) || v.h->frame_count == 0 || posa->length != v.h->vertex_count * 4 || nora->length != v.h->vertex_count * 2) {
+bool ops_skin_apply(buffer_t *blob, i32 frame, i16_array_t *posa, i16_array_t *nora, f32 *scale_pos) {
+	ops_skin_view_t v;
+	if (!ops_skin_view(blob, &v) || v.h->frame_count == 0 || posa->length != v.h->vertex_count * 4 || nora->length != v.h->vertex_count * 2) {
 		return false;
 	}
-	util_skin_pack(&v, frame % v.h->frame_count, posa->buffer, nora->buffer);
+	ops_skin_pack(&v, frame % v.h->frame_count, posa->buffer, nora->buffer);
 	*scale_pos = v.h->scale_pos;
 	return true;
 }
 
 // parents, heads and tails can be NULL to leave out the bone section
-buffer_t *util_skin_blob_create(char *name, i32 vc, f32 *pos, f32 *nor, f32 *tex, i32 ic, u32 *ind, u16 *joints, f32 *weights, i32 jc, i32 fc, f32 *mats,
+buffer_t *ops_skin_blob_create(char *name, i32 vc, f32 *pos, f32 *nor, f32 *tex, i32 ic, u32 *ind, u16 *joints, f32 *weights, i32 jc, i32 fc, f32 *mats,
                                 i32 *parents, f32 *heads, f32 *tails) {
 	u32       name_len = name != NULL ? (u32)strlen(name) : 0;
-	u32       size     = util_skin_size(vc, ic, jc, fc, name_len);
+	u32       size     = ops_skin_size(vc, ic, jc, fc, name_len);
 	bool      bones    = parents != NULL && heads != NULL && tails != NULL;
 	buffer_t *blob     = buffer_create(size + (bones ? 4 + jc * 7 * 4 : 0));
 	memset(blob->buffer, 0, blob->length);
-	util_skin_header_t *h = (util_skin_header_t *)blob->buffer;
-	h->magic              = UTIL_SKIN_MAGIC;
-	h->version            = UTIL_SKIN_VERSION;
+	ops_skin_header_t *h = (ops_skin_header_t *)blob->buffer;
+	h->magic              = OPS_SKIN_MAGIC;
+	h->version            = OPS_SKIN_VERSION;
 	h->vertex_count       = vc;
 	h->index_count        = ic;
 	h->joint_count        = jc;
 	h->frame_count        = fc;
 	h->scale_pos          = 1.0f;
 	h->name_len           = name_len;
-	util_skin_view_t v;
-	util_skin_view(blob, &v);
+	ops_skin_view_t v;
+	ops_skin_view(blob, &v);
 	memcpy(v.name, name, name_len);
 	memcpy(v.pos, pos, sizeof(f32) * vc * 3);
 	memcpy(v.nor, nor, sizeof(f32) * vc * 3);
@@ -168,8 +168,8 @@ buffer_t *util_skin_blob_create(char *name, i32 vc, f32 *pos, f32 *nor, f32 *tex
 	memcpy(v.weights, weights, sizeof(f32) * vc * 4);
 	memcpy(v.mats, mats, sizeof(f32) * fc * jc * 12);
 	if (bones) {
-		*(u32 *)(blob->buffer + size) = UTIL_SKIN_BONES;
-		util_skin_view(blob, &v);
+		*(u32 *)(blob->buffer + size) = OPS_SKIN_BONES;
+		ops_skin_view(blob, &v);
 		memcpy(v.parents, parents, sizeof(i32) * jc);
 		memcpy(v.heads, heads, sizeof(f32) * jc * 3);
 		memcpy(v.tails, tails, sizeof(f32) * jc * 3);
@@ -179,7 +179,7 @@ buffer_t *util_skin_blob_create(char *name, i32 vc, f32 *pos, f32 *nor, f32 *tex
 	for (i32 f = 0; f < fc; ++f) {
 		for (i32 i = 0; i < vc; ++i) {
 			f32 p[3], n[3];
-			util_skin_vertex(&v, f, i, p, n);
+			ops_skin_vertex(&v, f, i, p, n);
 			scale = fmaxf(scale, fmaxf(fabsf(p[0]), fmaxf(fabsf(p[1]), fabsf(p[2]))));
 		}
 	}
@@ -187,17 +187,17 @@ buffer_t *util_skin_blob_create(char *name, i32 vc, f32 *pos, f32 *nor, f32 *tex
 	return blob;
 }
 
-static void util_skin_transform(f32 *m, f32 *p, f32 *out) {
+static void ops_skin_transform(f32 *m, f32 *p, f32 *out) {
 	for (i32 r = 0; r < 3; ++r) {
 		out[r] = m[r * 4] * p[0] + m[r * 4 + 1] * p[1] + m[r * 4 + 2] * p[2] + m[r * 4 + 3];
 	}
 }
 
 // Bones posed at a frame as segments of 7 floats: head xyz, tail xyz, relation line flag
-f32 *util_skin_bones(buffer_t *blob, i32 frame, i32 *count) {
+f32 *ops_skin_bones(buffer_t *blob, i32 frame, i32 *count) {
 	*count = 0;
-	util_skin_view_t v;
-	if (!util_skin_view(blob, &v) || v.parents == NULL || v.h->frame_count == 0 || v.h->joint_count == 0) {
+	ops_skin_view_t v;
+	if (!ops_skin_view(blob, &v) || v.parents == NULL || v.h->frame_count == 0 || v.h->joint_count == 0) {
 		return NULL;
 	}
 	i32  jc  = v.h->joint_count;
@@ -206,8 +206,8 @@ f32 *util_skin_bones(buffer_t *blob, i32 frame, i32 *count) {
 	i32  n   = 0;
 	for (i32 j = 0; j < jc; ++j) {
 		f32 *o = &out[n++ * 7];
-		util_skin_transform(&fm[j * 12], &v.heads[j * 3], &o[0]);
-		util_skin_transform(&fm[j * 12], &v.tails[j * 3], &o[3]);
+		ops_skin_transform(&fm[j * 12], &v.heads[j * 3], &o[0]);
+		ops_skin_transform(&fm[j * 12], &v.tails[j * 3], &o[3]);
 		o[6]  = 0.0f;
 		i32 p = v.parents[j];
 		if (p >= 0 && p < jc) {
@@ -216,8 +216,8 @@ f32 *util_skin_bones(buffer_t *blob, i32 frame, i32 *count) {
 			f32  dx = t[0] - h[0], dy = t[1] - h[1], dz = t[2] - h[2];
 			if (dx * dx + dy * dy + dz * dz > 1e-8f) {
 				o = &out[n++ * 7];
-				util_skin_transform(&fm[p * 12], t, &o[0]);
-				util_skin_transform(&fm[j * 12], h, &o[3]);
+				ops_skin_transform(&fm[p * 12], t, &o[0]);
+				ops_skin_transform(&fm[j * 12], h, &o[3]);
 				o[6] = 1.0f;
 			}
 		}
@@ -232,9 +232,9 @@ f32 *util_skin_bones(buffer_t *blob, i32 frame, i32 *count) {
 	return out;
 }
 
-raw_mesh_t *util_skin_raw_mesh(buffer_t *blob) {
-	util_skin_view_t v;
-	if (!util_skin_view(blob, &v)) {
+raw_mesh_t *ops_skin_raw_mesh(buffer_t *blob) {
+	ops_skin_view_t v;
+	if (!ops_skin_view(blob, &v)) {
 		return NULL;
 	}
 	i32         vc  = v.h->vertex_count;
@@ -246,7 +246,7 @@ raw_mesh_t *util_skin_raw_mesh(buffer_t *blob) {
 	raw->texa = i16_array_create(vc * 2);
 	raw->inda = u32_array_create(v.h->index_count);
 	if (v.h->frame_count > 0) {
-		util_skin_pack(&v, 0, raw->posa->buffer, raw->nora->buffer);
+		ops_skin_pack(&v, 0, raw->posa->buffer, raw->nora->buffer);
 	}
 	for (i32 i = 0; i < vc * 2; ++i) {
 		raw->texa->buffer[i] = (i16)(v.tex[i] * 32767.0f);
@@ -260,12 +260,12 @@ raw_mesh_t *util_skin_raw_mesh(buffer_t *blob) {
 	return raw;
 }
 
-static void *util_skin_import(char *path) {
+static void *ops_skin_import(char *path) {
 	buffer_t *b    = data_get_blob(path);
 	buffer_t *blob = buffer_create(b->length);
 	memcpy(blob->buffer, b->buffer, b->length);
 	data_delete_blob(path); // Regenerated files are picked up again on the next import
-	raw_mesh_t *raw = util_skin_raw_mesh(blob);
+	raw_mesh_t *raw = ops_skin_raw_mesh(blob);
 	if (raw == NULL) {
 		console_error(strings_failed_to_read_mesh_data());
 	}
@@ -274,8 +274,8 @@ static void *util_skin_import(char *path) {
 
 extern string_array_t *_path_mesh_formats;
 
-void util_skin_init() {
+void ops_skin_init() {
 	path_mesh_formats(); // Init array
-	any_map_set(import_mesh_importers, "skin", util_skin_import);
+	any_map_set(import_mesh_importers, "skin", ops_skin_import);
 	any_array_push(_path_mesh_formats, "skin");
 }

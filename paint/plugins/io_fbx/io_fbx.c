@@ -15,9 +15,9 @@
 #define FBX_DEG2RAD    0.017453292519943295769
 
 extern int plugins_split_by;
-buffer_t *util_skin_blob_create(char *name, int vc, float *pos, float *nor, float *tex, int ic, uint32_t *ind, uint16_t *joints, float *weights, int jc, int fc,
+buffer_t *ops_skin_blob_create(char *name, int vc, float *pos, float *nor, float *tex, int ic, uint32_t *ind, uint16_t *joints, float *weights, int jc, int fc,
                                 float *mats, int *parents, float *heads, float *tails);
-raw_mesh_t *util_skin_raw_mesh(buffer_t *blob);
+raw_mesh_t *ops_skin_raw_mesh(buffer_t *blob);
 
 enum {
 	MAP_NONE = 0,
@@ -2725,8 +2725,8 @@ void *io_fbx_parse_skinned(char *buf, size_t size) {
 			}
 			fbx_skin_mat(mn->geo_to_world, &mats[((size_t)f * (size_t)jc + (size_t)clusters) * 12]);
 		}
-		buffer_t *blob = util_skin_blob_create(mn->name, o, pos, nor, tex, o, ind, joints, weights, jc, fc, mats, NULL, NULL, NULL);
-		raw            = util_skin_raw_mesh(blob);
+		buffer_t *blob = ops_skin_blob_create(mn->name, o, pos, nor, tex, o, ind, joints, weights, jc, fc, mats, NULL, NULL, NULL);
+		raw            = ops_skin_raw_mesh(blob);
 		free(pos);
 		free(nor);
 		free(tex);

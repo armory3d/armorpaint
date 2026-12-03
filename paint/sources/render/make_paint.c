@@ -243,7 +243,7 @@ node_shader_context_t *make_paint_run_context(material_t *data, char *context_id
 	char *tex_pack_link = accum ? "_texpaint_pack_ref" : "_texpaint_pack_undo";
 
 	char *tuv  = g_context->layer->uv_map == 1 ? "input.tex1" : "input.tex";
-	bool  udim = !is_atlas && util_mesh_udim_layer(g_context->layer);
+	bool  udim = !is_atlas && ops_mesh_udim_layer(g_context->layer);
 	if (is_atlas || udim) {
 		node_shader_add_constant(kong, "float3 atlas_transform", "_atlas_transform");
 		node_shader_write_vert(kong, string_tmp("float2 atlas_uv = %s * constants.atlas_transform.z + constants.atlas_transform.xy;", tuv));
@@ -299,10 +299,10 @@ node_shader_context_t *make_paint_run_context(material_t *data, char *context_id
 
 	// Select tool mask
 	if (g_context->select_active && g_context->select_2d) {
-		util_select_shader_mask(kong, "input.select_uv");
+		ops_select_shader_mask(kong, "input.select_uv");
 	}
 	else if (g_context->select_active) {
-		util_select_shader_mask(kong, "sp.xy");
+		ops_select_shader_mask(kong, "sp.xy");
 	}
 
 	node_shader_add_texture(kong, "gbufferD", NULL);
@@ -382,7 +382,7 @@ node_shader_context_t *make_paint_run_context(material_t *data, char *context_id
 	make_texcoord_run(kong, is_atlas);
 
 	// Cpu baked maps keep every udim tile in its own atlas slot
-	bool atlas_uv = !is_atlas && util_mesh_udim_active();
+	bool atlas_uv = !is_atlas && ops_mesh_udim_active();
 	if (atlas_uv) {
 		if (!udim) {
 			node_shader_add_constant(kong, "float3 atlas_transform", "_atlas_transform");

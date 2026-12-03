@@ -1,13 +1,13 @@
 
 #include "../global.h"
 
-i16_array_t *util_mesh_va0;
+i16_array_t *ops_mesh_va0;
 
-static mesh_object_t_array_t *util_mesh_merged_objects = NULL;
+static mesh_object_t_array_t *ops_mesh_merged_objects = NULL;
 
-void util_mesh_remove_merged() {
-	if (util_mesh_merged_objects != NULL) {
-		util_mesh_merged_objects->length = 0;
+void ops_mesh_remove_merged() {
+	if (ops_mesh_merged_objects != NULL) {
+		ops_mesh_merged_objects->length = 0;
 	}
 	if (g_context->paint_body != NULL) { // Collider of the merged mesh for particle painting
 		physics_body_remove(g_context->paint_body);
@@ -20,7 +20,7 @@ void util_mesh_remove_merged() {
 	}
 }
 
-mesh_object_t_array_t *util_mesh_get_visible() {
+mesh_object_t_array_t *ops_mesh_get_visible() {
 	mesh_object_t_array_t *ar = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 		mesh_object_t *p = g_project->_->paint_objects->buffer[i];
@@ -31,7 +31,7 @@ mesh_object_t_array_t *util_mesh_get_visible() {
 	return ar;
 }
 
-mesh_object_t_array_t *util_mesh_dedup_data(mesh_object_t_array_t *objects) {
+mesh_object_t_array_t *ops_mesh_dedup_data(mesh_object_t_array_t *objects) {
 	mesh_object_t_array_t *ar = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < objects->length; ++i) {
 		mesh_object_t *p    = objects->buffer[i];
@@ -46,11 +46,11 @@ mesh_object_t_array_t *util_mesh_dedup_data(mesh_object_t_array_t *objects) {
 	return ar;
 }
 
-mesh_object_t_array_t *util_mesh_get_unique_data() {
-	return util_mesh_dedup_data(g_project->_->paint_objects);
+mesh_object_t_array_t *ops_mesh_get_unique_data() {
+	return ops_mesh_dedup_data(g_project->_->paint_objects);
 }
 
-mesh_object_t_array_t *util_mesh_get_hierarchy(mesh_object_t *o) {
+mesh_object_t_array_t *ops_mesh_get_hierarchy(mesh_object_t *o) {
 	// The object and all its descendants, one object per mesh data
 	mesh_object_t_array_t *ar = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
@@ -70,7 +70,7 @@ mesh_object_t_array_t *util_mesh_get_hierarchy(mesh_object_t *o) {
 	return ar;
 }
 
-i32 util_mesh_data_owner(mesh_data_t *data) {
+i32 ops_mesh_data_owner(mesh_data_t *data) {
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 		if (g_project->_->paint_objects->buffer[i]->data == data) {
 			return i;
@@ -79,7 +79,7 @@ i32 util_mesh_data_owner(mesh_data_t *data) {
 	return -1;
 }
 
-bool util_mesh_data_is_shared(mesh_data_t *data) {
+bool ops_mesh_data_is_shared(mesh_data_t *data) {
 	i32 users = 0;
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 		if (g_project->_->paint_objects->buffer[i]->data == data) {
@@ -92,7 +92,7 @@ bool util_mesh_data_is_shared(mesh_data_t *data) {
 	return users > 1;
 }
 
-void util_mesh_sync_scale_world(mesh_data_t *data) {
+void ops_mesh_sync_scale_world(mesh_data_t *data) {
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 		mesh_object_t *p = g_project->_->paint_objects->buffer[i];
 		if (p->data == data && p->base->transform->scale_world != data->scale_pos) {
@@ -102,19 +102,19 @@ void util_mesh_sync_scale_world(mesh_data_t *data) {
 	}
 }
 
-void util_mesh_unshare_data(mesh_object_t *o) {
-	if (!util_mesh_data_is_shared(o->data)) {
+void ops_mesh_unshare_data(mesh_object_t *o) {
+	if (!ops_mesh_data_is_shared(o->data)) {
 		return;
 	}
-	mesh_object_set_data(o, util_mesh_data_duplicate(o->data));
+	mesh_object_set_data(o, ops_mesh_data_duplicate(o->data));
 	o->data->name = string_copy(o->base->name);
 }
 
-char *util_mesh_link_name(i32 source_index, char *object_name) {
+char *ops_mesh_link_name(i32 source_index, char *object_name) {
 	return string("%s@%d", object_name, source_index);
 }
 
-bool util_mesh_link_parse(char *name, i32 *source_index, char **object_name) {
+bool ops_mesh_link_parse(char *name, i32 *source_index, char **object_name) {
 	if (name == NULL) {
 		return false;
 	}
@@ -139,7 +139,7 @@ bool util_mesh_link_parse(char *name, i32 *source_index, char **object_name) {
 #define ATLAS_MAX_STRIDE 8
 #define ATLAS_MAX_SLOTS  (ATLAS_MAX_STRIDE * ATLAS_MAX_STRIDE)
 
-static i32 _util_mesh_atlas_stride_for(i32 count) {
+static i32 _ops_mesh_atlas_stride_for(i32 count) {
 	i32 stride = 1;
 	while (stride * stride < count && stride < ATLAS_MAX_STRIDE) {
 		stride++;
@@ -147,13 +147,13 @@ static i32 _util_mesh_atlas_stride_for(i32 count) {
 	return stride;
 }
 
-static i32  util_mesh_atlas_stride_merged = 1;
-static i32  util_mesh_udim_tiles[ATLAS_MAX_SLOTS]; // Sorted tile ids, one atlas slot per tile
-static i32  util_mesh_udim_tile_count  = 0;
-static bool util_mesh_udim_tiles_spent = false;
+static i32  ops_mesh_atlas_stride_merged = 1;
+static i32  ops_mesh_udim_tiles[ATLAS_MAX_SLOTS]; // Sorted tile ids, one atlas slot per tile
+static i32  ops_mesh_udim_tile_count  = 0;
+static bool ops_mesh_udim_tiles_spent = false;
 
 // Tile id from the ".1001" name suffix given by udim import, -1 if none
-i32 util_mesh_udim_tile(char *name) {
+i32 ops_mesh_udim_tile(char *name) {
 	if (name == NULL) {
 		return -1;
 	}
@@ -171,83 +171,83 @@ i32 util_mesh_udim_tile(char *name) {
 	return id > 1000 ? id : -1;
 }
 
-static void _util_mesh_udim_build_tiles() {
+static void _ops_mesh_udim_build_tiles() {
 	mesh_object_t_array_t *paint_objects = g_project->_->paint_objects;
-	util_mesh_udim_tile_count            = 0;
-	util_mesh_udim_tiles_spent           = false;
+	ops_mesh_udim_tile_count            = 0;
+	ops_mesh_udim_tiles_spent           = false;
 	for (i32 i = 0; i < paint_objects->length; ++i) {
-		i32 id = util_mesh_udim_tile(paint_objects->buffer[i]->base->name);
+		i32 id = ops_mesh_udim_tile(paint_objects->buffer[i]->base->name);
 		if (id < 0) {
 			continue;
 		}
 		i32 pos = 0;
-		while (pos < util_mesh_udim_tile_count && util_mesh_udim_tiles[pos] < id) {
+		while (pos < ops_mesh_udim_tile_count && ops_mesh_udim_tiles[pos] < id) {
 			pos++;
 		}
-		if (pos < util_mesh_udim_tile_count && util_mesh_udim_tiles[pos] == id) {
+		if (pos < ops_mesh_udim_tile_count && ops_mesh_udim_tiles[pos] == id) {
 			continue;
 		}
-		if (util_mesh_udim_tile_count == ATLAS_MAX_SLOTS) {
-			util_mesh_udim_tiles_spent = true;
+		if (ops_mesh_udim_tile_count == ATLAS_MAX_SLOTS) {
+			ops_mesh_udim_tiles_spent = true;
 			continue;
 		}
-		for (i32 j = util_mesh_udim_tile_count; j > pos; --j) {
-			util_mesh_udim_tiles[j] = util_mesh_udim_tiles[j - 1];
+		for (i32 j = ops_mesh_udim_tile_count; j > pos; --j) {
+			ops_mesh_udim_tiles[j] = ops_mesh_udim_tiles[j - 1];
 		}
-		util_mesh_udim_tiles[pos] = id;
-		util_mesh_udim_tile_count++;
+		ops_mesh_udim_tiles[pos] = id;
+		ops_mesh_udim_tile_count++;
 	}
 }
 
 // Shared layers of a mesh split by udim tile keep every tile in its own atlas slot
-bool util_mesh_udim_active() {
-	return util_mesh_udim_tile_count > 1;
+bool ops_mesh_udim_active() {
+	return ops_mesh_udim_tile_count > 1;
 }
 
-i32 util_mesh_udim_slot(i32 tile) {
-	for (i32 i = 0; i < util_mesh_udim_tile_count; ++i) {
-		if (util_mesh_udim_tiles[i] == tile) {
+i32 ops_mesh_udim_slot(i32 tile) {
+	for (i32 i = 0; i < ops_mesh_udim_tile_count; ++i) {
+		if (ops_mesh_udim_tiles[i] == tile) {
 			return i;
 		}
 	}
-	return util_mesh_udim_tiles_spent ? ATLAS_MAX_SLOTS - 1 : 0;
+	return ops_mesh_udim_tiles_spent ? ATLAS_MAX_SLOTS - 1 : 0;
 }
 
-bool util_mesh_udim_layer(slot_layer_t *l) {
-	if (!util_mesh_udim_active() || l == NULL || l->uv_map == 1) {
+bool ops_mesh_udim_layer(slot_layer_t *l) {
+	if (!ops_mesh_udim_active() || l == NULL || l->uv_map == 1) {
 		return false;
 	}
 	i32 mask = slot_layer_get_object_mask(l);
 	return mask == 0 || mask > g_project->_->paint_objects->length;
 }
 
-static i32 _util_mesh_atlas_slot_for_object(mesh_object_t *o) {
-	if (util_mesh_udim_active()) {
-		return util_mesh_udim_slot(util_mesh_udim_tile(o->base->name));
+static i32 _ops_mesh_atlas_slot_for_object(mesh_object_t *o) {
+	if (ops_mesh_udim_active()) {
+		return ops_mesh_udim_slot(ops_mesh_udim_tile(o->base->name));
 	}
 	return 0;
 }
 
-static void _util_mesh_atlas_build_slots() {
-	_util_mesh_udim_build_tiles();
-	util_mesh_atlas_stride_merged = util_mesh_udim_active() ? _util_mesh_atlas_stride_for(util_mesh_udim_tile_count) : 1;
+static void _ops_mesh_atlas_build_slots() {
+	_ops_mesh_udim_build_tiles();
+	ops_mesh_atlas_stride_merged = ops_mesh_udim_active() ? _ops_mesh_atlas_stride_for(ops_mesh_udim_tile_count) : 1;
 }
 
-i32 util_mesh_atlas_stride() {
-	return util_mesh_atlas_stride_merged;
+i32 ops_mesh_atlas_stride() {
+	return ops_mesh_atlas_stride_merged;
 }
 
-i32 util_mesh_atlas_slot(object_t *object) {
+i32 ops_mesh_atlas_slot(object_t *object) {
 	mesh_object_t_array_t *paint_objects = g_project->_->paint_objects;
 	for (i32 i = 0; i < paint_objects->length; ++i) {
 		if (paint_objects->buffer[i]->base == object) {
-			return _util_mesh_atlas_slot_for_object(paint_objects->buffer[i]);
+			return _ops_mesh_atlas_slot_for_object(paint_objects->buffer[i]);
 		}
 	}
 	return -1; // Merged object or 2d plane, uvs already in atlas space
 }
 
-void util_mesh_delete_data_uncache(void *data) {
+void ops_mesh_delete_data_uncache(void *data) {
 	mesh_data_t *md = (mesh_data_t *)data;
 	if (md->_->handle != NULL) {
 		mesh_data_t *cached = any_map_get(data_cached_meshes, md->_->handle);
@@ -258,7 +258,7 @@ void util_mesh_delete_data_uncache(void *data) {
 	mesh_data_delete(md);
 }
 
-void util_mesh_remove_objects(mesh_object_t_array_t *objects, mesh_object_t *keep) {
+void ops_mesh_remove_objects(mesh_object_t_array_t *objects, mesh_object_t *keep) {
 	any_array_t *datas = any_array_create(0);
 	for (i32 i = 0; i < objects->length; ++i) {
 		mesh_object_t *p = objects->buffer[i];
@@ -271,13 +271,13 @@ void util_mesh_remove_objects(mesh_object_t_array_t *objects, mesh_object_t *kee
 		mesh_object_remove(p);
 	}
 	for (i32 i = 0; i < datas->length; ++i) {
-		util_mesh_delete_data_uncache(datas->buffer[i]);
+		ops_mesh_delete_data_uncache(datas->buffer[i]);
 	}
 	array_free(datas);
 	free(datas);
 }
 
-mesh_data_t *util_mesh_data_duplicate(mesh_data_t *source) {
+mesh_data_t *ops_mesh_data_duplicate(mesh_data_t *source) {
 	mesh_data_t *raw = calloc(1, sizeof(mesh_data_t));
 	raw->name        = string_copy(source->name);
 	raw->scale_pos   = source->scale_pos;
@@ -299,12 +299,12 @@ mesh_data_t *util_mesh_data_duplicate(mesh_data_t *source) {
 	return md;
 }
 
-static inline i16 util_mesh_floor_i16(f32 v) {
+static inline i16 ops_mesh_floor_i16(f32 v) {
 	i32 i = (i32)v;
 	return (i16)(i - (v < (f32)i));
 }
 
-static bool util_mesh_rel_identity(object_t *o, object_t *parent) {
+static bool ops_mesh_rel_identity(object_t *o, object_t *parent) {
 	if (parent == NULL || o == parent) {
 		return true;
 	}
@@ -316,14 +316,14 @@ static bool util_mesh_rel_identity(object_t *o, object_t *parent) {
 	       t->rot.y == 0.0f && t->rot.z == 0.0f && fabsf(t->rot.w) == 1.0f;
 }
 
-static f32 util_mesh_pack_merged_positions(mesh_object_t_array_t *paint_objects, object_t *parent, i16_array_t *va0, i16_array_t *va1) {
+static f32 ops_mesh_pack_merged_positions(mesh_object_t_array_t *paint_objects, object_t *parent, i16_array_t *va0, i16_array_t *va1) {
 	bool   bake       = parent != NULL;
 	mat4_t inv_parent = bake ? mat4_inv(parent->transform->world) : mat4_identity();
 	f32    max_scale  = 0.0;
 
 	for (i32 i = 0; i < paint_objects->length; ++i) {
 		mesh_object_t *o = paint_objects->buffer[i];
-		if (!bake || util_mesh_rel_identity(o->base, parent)) {
+		if (!bake || ops_mesh_rel_identity(o->base, parent)) {
 			max_scale = math_max(max_scale, o->data->scale_pos);
 			continue;
 		}
@@ -347,7 +347,7 @@ static f32 util_mesh_pack_merged_positions(mesh_object_t_array_t *paint_objects,
 		i16_array_t   *nor   = o->data->vertex_arrays->buffer[1]->values;
 		i32            count = pos->length / 4;
 
-		if (bake && !util_mesh_rel_identity(o->base, parent)) {
+		if (bake && !ops_mesh_rel_identity(o->base, parent)) {
 			mat4_t m  = mat4_mult_mat(o->base->transform->world_unpack, inv_parent);
 			mat4_t nm = mat4_transpose3(mat4_inv(m));
 			for (i32 j = 0; j < count; ++j) {
@@ -375,9 +375,9 @@ static f32 util_mesh_pack_merged_positions(mesh_object_t_array_t *paint_objects,
 				i16       *dst   = va0->buffer + (size_t)voff * 4;
 				const i16 *src   = pos->buffer;
 				for (i32 j = 0; j < count; ++j) {
-					dst[j * 4]     = util_mesh_floor_i16(src[j * 4] * ratio);
-					dst[j * 4 + 1] = util_mesh_floor_i16(src[j * 4 + 1] * ratio);
-					dst[j * 4 + 2] = util_mesh_floor_i16(src[j * 4 + 2] * ratio);
+					dst[j * 4]     = ops_mesh_floor_i16(src[j * 4] * ratio);
+					dst[j * 4 + 1] = ops_mesh_floor_i16(src[j * 4 + 1] * ratio);
+					dst[j * 4 + 2] = ops_mesh_floor_i16(src[j * 4 + 2] * ratio);
 					dst[j * 4 + 3] = src[j * 4 + 3];
 				}
 			}
@@ -389,7 +389,7 @@ static f32 util_mesh_pack_merged_positions(mesh_object_t_array_t *paint_objects,
 	return max_scale;
 }
 
-#define UTIL_MESH_MERGE_MAX_THREADS 8
+#define OPS_MESH_MERGE_MAX_THREADS 8
 
 typedef struct {
 	mesh_object_t_array_t *paint_objects;
@@ -407,10 +407,10 @@ typedef struct {
 	size_t                 vend;
 	size_t                 istart;
 	size_t                 iend;
-} util_mesh_merge_job_t;
+} ops_mesh_merge_job_t;
 
-static void util_mesh_merge_worker(void *param) {
-	util_mesh_merge_job_t *job      = param;
+static void ops_mesh_merge_worker(void *param) {
+	ops_mesh_merge_job_t *job      = param;
 	mesh_object_t_array_t *pos_objs = job->paint_objects;
 	size_t                 voff = 0, ioff = 0;
 	for (i32 i = 0; i < pos_objs->length; ++i) {
@@ -433,9 +433,9 @@ static void util_mesh_merge_worker(void *param) {
 				f32  ratio = o->data->scale_pos / job->max_scale;
 				i16 *dst   = job->va0 + voff * 4;
 				for (size_t j = lo; j < hi; ++j) {
-					dst[j * 4]     = util_mesh_floor_i16(pos[j * 4] * ratio);
-					dst[j * 4 + 1] = util_mesh_floor_i16(pos[j * 4 + 1] * ratio);
-					dst[j * 4 + 2] = util_mesh_floor_i16(pos[j * 4 + 2] * ratio);
+					dst[j * 4]     = ops_mesh_floor_i16(pos[j * 4] * ratio);
+					dst[j * 4 + 1] = ops_mesh_floor_i16(pos[j * 4 + 1] * ratio);
+					dst[j * 4 + 2] = ops_mesh_floor_i16(pos[j * 4 + 2] * ratio);
 					dst[j * 4 + 3] = pos[j * 4 + 3];
 				}
 			}
@@ -444,7 +444,7 @@ static void util_mesh_merge_worker(void *param) {
 				memcpy(job->va2 + (voff + lo) * 2, tex + lo * 2, (hi - lo) * 2 * sizeof(i16));
 			}
 			else {
-				i32  slot      = _util_mesh_atlas_slot_for_object(o);
+				i32  slot      = _ops_mesh_atlas_slot_for_object(o);
 				f32  tile_step = 32767.0f / job->atlas_stride;
 				f32  tile_x    = (slot % job->atlas_stride) * tile_step;
 				f32  tile_y    = (slot / job->atlas_stride) * tile_step;
@@ -484,7 +484,7 @@ static void util_mesh_merge_worker(void *param) {
 	}
 }
 
-static mesh_data_t *util_mesh_build_merged_data(mesh_object_t_array_t *paint_objects, char *name, object_t *parent) {
+static mesh_data_t *ops_mesh_build_merged_data(mesh_object_t_array_t *paint_objects, char *name, object_t *parent) {
 	size_t vlen      = 0;
 	size_t ilen      = 0;
 	bool   all_ident = true;
@@ -493,7 +493,7 @@ static mesh_data_t *util_mesh_build_merged_data(mesh_object_t_array_t *paint_obj
 		mesh_object_t *o = paint_objects->buffer[i];
 		vlen += o->data->vertex_arrays->buffer[0]->values->length / 4;
 		ilen += o->data->index_array->length;
-		if (all_ident && util_mesh_rel_identity(o->base, parent)) {
+		if (all_ident && ops_mesh_rel_identity(o->base, parent)) {
 			max_scale = math_max(max_scale, o->data->scale_pos);
 		}
 		else {
@@ -509,21 +509,21 @@ static mesh_data_t *util_mesh_build_merged_data(mesh_object_t_array_t *paint_obj
 	i32          coli   = vatex1 != NULL ? 4 : 3;
 	u32_array_t *ia     = u32_array_create(ilen);
 
-	_util_mesh_atlas_build_slots();
-	i32 atlas_stride = util_mesh_atlas_stride_merged;
+	_ops_mesh_atlas_build_slots();
+	i32 atlas_stride = ops_mesh_atlas_stride_merged;
 
 	if (all_ident) {
 		if (max_scale <= 0.0f) {
 			max_scale = 1.0f;
 		}
 		int threads = vlen >= 262144 ? iron_hardware_threads() : 1;
-		if (threads > UTIL_MESH_MERGE_MAX_THREADS) {
-			threads = UTIL_MESH_MERGE_MAX_THREADS;
+		if (threads > OPS_MESH_MERGE_MAX_THREADS) {
+			threads = OPS_MESH_MERGE_MAX_THREADS;
 		}
-		util_mesh_merge_job_t jobs[UTIL_MESH_MERGE_MAX_THREADS];
-		iron_thread_t         workers[UTIL_MESH_MERGE_MAX_THREADS];
+		ops_mesh_merge_job_t jobs[OPS_MESH_MERGE_MAX_THREADS];
+		iron_thread_t         workers[OPS_MESH_MERGE_MAX_THREADS];
 		for (int ti = 0; ti < threads; ++ti) {
-			jobs[ti] = (util_mesh_merge_job_t){
+			jobs[ti] = (ops_mesh_merge_job_t){
 			    paint_objects,
 			    va0->buffer,
 			    va1->buffer,
@@ -541,17 +541,17 @@ static mesh_data_t *util_mesh_build_merged_data(mesh_object_t_array_t *paint_obj
 			    (size_t)ilen * (ti + 1) / threads,
 			};
 			if (ti > 0) {
-				iron_thread_init(&workers[ti], util_mesh_merge_worker, &jobs[ti]);
+				iron_thread_init(&workers[ti], ops_mesh_merge_worker, &jobs[ti]);
 			}
 		}
-		util_mesh_merge_worker(&jobs[0]);
+		ops_mesh_merge_worker(&jobs[0]);
 		for (int ti = 1; ti < threads; ++ti) {
 			iron_thread_wait_and_destroy(&workers[ti]);
 		}
 	}
 	else {
 		// Pos, nor
-		max_scale = util_mesh_pack_merged_positions(paint_objects, parent, va0, va1);
+		max_scale = ops_mesh_pack_merged_positions(paint_objects, parent, va0, va1);
 
 		i32 voff = 0;
 		i32 ioff = 0;
@@ -564,7 +564,7 @@ static mesh_data_t *util_mesh_build_merged_data(mesh_object_t_array_t *paint_obj
 				memcpy(va2->buffer + (size_t)voff * 2, vas->buffer[2]->values->buffer, (size_t)vas->buffer[2]->values->length * sizeof(i16));
 			}
 			else {
-				i32 slot      = _util_mesh_atlas_slot_for_object(paint_objects->buffer[i]);
+				i32 slot      = _ops_mesh_atlas_slot_for_object(paint_objects->buffer[i]);
 				f32 tile_step = 32767.0f / atlas_stride;
 				f32 tile_x    = (slot % atlas_stride) * tile_step;
 				f32 tile_y    = (slot / atlas_stride) * tile_step;
@@ -622,7 +622,7 @@ static mesh_data_t *util_mesh_build_merged_data(mesh_object_t_array_t *paint_obj
 	return raw;
 }
 
-static mesh_object_t_array_t *util_mesh_paintable(mesh_object_t_array_t *objects) {
+static mesh_object_t_array_t *ops_mesh_paintable(mesh_object_t_array_t *objects) {
 	mesh_object_t_array_t *ar = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < objects->length; ++i) {
 		if (tab_meshes_get_linked_override(objects->buffer[i]) < 0) {
@@ -632,14 +632,14 @@ static mesh_object_t_array_t *util_mesh_paintable(mesh_object_t_array_t *objects
 	return ar;
 }
 
-static void util_mesh_merged_toggled() {
+static void ops_mesh_merged_toggled() {
 	if (g_context->layer != NULL) {
 		context_select_paint_object(g_context->paint_object);
 	}
 	render_path_raytrace_ready = false;
 }
 
-static void _util_mesh_merge(mesh_object_t_array_t *paint_objects, bool paintable_only) {
+static void _ops_mesh_merge(mesh_object_t_array_t *paint_objects, bool paintable_only) {
 	if (paint_objects == NULL) {
 		paint_objects = g_project->_->paint_objects;
 	}
@@ -649,16 +649,16 @@ static void _util_mesh_merge(mesh_object_t_array_t *paint_objects, bool paintabl
 	g_context->merged_object_is_atlas = paint_objects->length < g_project->_->paint_objects->length;
 
 	// Meshes rendered with an override material are not painted
-	mesh_object_t_array_t *paintable = paintable_only ? util_mesh_paintable(paint_objects) : NULL;
+	mesh_object_t_array_t *paintable = paintable_only ? ops_mesh_paintable(paint_objects) : NULL;
 	if (paintable != NULL) {
 		paint_objects = paintable;
 	}
 	if (paint_objects->length == 0) {
 		if (g_context->merged_object != NULL) {
-			util_mesh_remove_merged();
-			util_mesh_merged_toggled();
+			ops_mesh_remove_merged();
+			ops_mesh_merged_toggled();
 		}
-		util_mesh_merged_stale = false;
+		ops_mesh_merged_stale = false;
 		array_delete(paintable);
 		return;
 	}
@@ -666,15 +666,15 @@ static void _util_mesh_merge(mesh_object_t_array_t *paint_objects, bool paintabl
 	object_t    *parent         = context_main_object()->base;
 	bool         was_merged     = g_context->merged_object != NULL;
 	bool         merged_visible = !was_merged || g_context->merged_object->base->visible;
-	mesh_data_t *raw            = util_mesh_build_merged_data(paint_objects, g_context->paint_object->base->name, parent);
+	mesh_data_t *raw            = ops_mesh_build_merged_data(paint_objects, g_context->paint_object->base->name, parent);
 
-	util_mesh_remove_merged();
-	util_mesh_merged_stale = false;
-	if (util_mesh_merged_objects == NULL) {
-		util_mesh_merged_objects = any_array_create(0);
+	ops_mesh_remove_merged();
+	ops_mesh_merged_stale = false;
+	if (ops_mesh_merged_objects == NULL) {
+		ops_mesh_merged_objects = any_array_create(0);
 	}
 	for (i32 i = 0; i < paint_objects->length; ++i) {
-		any_array_push(util_mesh_merged_objects, paint_objects->buffer[i]);
+		any_array_push(ops_mesh_merged_objects, paint_objects->buffer[i]);
 	}
 
 	mesh_data_t *md                         = mesh_data_create(raw);
@@ -689,21 +689,21 @@ static void _util_mesh_merge(mesh_object_t_array_t *paint_objects, bool paintabl
 	render_path_raytrace_ready = false;
 	array_delete(paintable);
 	if (!was_merged) {
-		util_mesh_merged_toggled();
+		ops_mesh_merged_toggled();
 	}
 }
 
-mesh_object_t_array_t *util_mesh_get_merged_objects() {
-	return util_mesh_merged_objects;
+mesh_object_t_array_t *ops_mesh_get_merged_objects() {
+	return ops_mesh_merged_objects;
 }
 
-bool util_mesh_merged_partial() {
-	if (util_mesh_merged_objects == NULL) {
+bool ops_mesh_merged_partial() {
+	if (ops_mesh_merged_objects == NULL) {
 		return false;
 	}
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 		mesh_object_t *po     = g_project->_->paint_objects->buffer[i];
-		bool           merged = array_index_of(util_mesh_merged_objects, po) >= 0;
+		bool           merged = array_index_of(ops_mesh_merged_objects, po) >= 0;
 		if (po->base->visible ? !merged && g_context->merged_object_is_atlas : merged) {
 			return true;
 		}
@@ -711,18 +711,18 @@ bool util_mesh_merged_partial() {
 	return false;
 }
 
-void util_mesh_merge(mesh_object_t_array_t *paint_objects) {
-	_util_mesh_merge(paint_objects, true);
+void ops_mesh_merge(mesh_object_t_array_t *paint_objects) {
+	_ops_mesh_merge(paint_objects, true);
 }
 
-void util_mesh_merge_all() {
-	if (g_context->merged_object == NULL || util_mesh_merged_objects == NULL || util_mesh_merged_objects->length != g_project->_->paint_objects->length) {
-		_util_mesh_merge(NULL, false);
+void ops_mesh_merge_all() {
+	if (g_context->merged_object == NULL || ops_mesh_merged_objects == NULL || ops_mesh_merged_objects->length != g_project->_->paint_objects->length) {
+		_ops_mesh_merge(NULL, false);
 	}
 }
 
-bool util_mesh_merge_refresh() {
-	mesh_object_t_array_t *objects = util_mesh_merged_objects;
+bool ops_mesh_merge_refresh() {
+	mesh_object_t_array_t *objects = ops_mesh_merged_objects;
 	if (g_context->merged_object == NULL || objects == NULL || objects->length == 0) {
 		return false;
 	}
@@ -744,7 +744,7 @@ bool util_mesh_merge_refresh() {
 		return false; // Vertex count changed
 	}
 
-	md->scale_pos = util_mesh_pack_merged_positions(objects, g_context->merged_object->base->parent, va0, va1);
+	md->scale_pos = ops_mesh_pack_merged_positions(objects, g_context->merged_object->base->parent, va0, va1);
 	mesh_data_build_vertices(md->_->vertex_buffer, md->vertex_arrays);
 
 	transform_t *t = g_context->merged_object->base->transform;
@@ -753,18 +753,18 @@ bool util_mesh_merge_refresh() {
 	return true;
 }
 
-void util_mesh_transform_changed() {
+void ops_mesh_transform_changed() {
 	nodes_mesh_request_refresh();
-	if (g_context->merged_object != NULL && !util_mesh_merge_refresh()) {
+	if (g_context->merged_object != NULL && !ops_mesh_merge_refresh()) {
 		mesh_object_t_array_t *objects = any_array_create(0);
-		if (util_mesh_merged_objects != NULL) {
-			for (i32 i = 0; i < util_mesh_merged_objects->length; ++i) {
-				if (array_index_of(g_project->_->paint_objects, util_mesh_merged_objects->buffer[i]) >= 0) {
-					any_array_push(objects, util_mesh_merged_objects->buffer[i]);
+		if (ops_mesh_merged_objects != NULL) {
+			for (i32 i = 0; i < ops_mesh_merged_objects->length; ++i) {
+				if (array_index_of(g_project->_->paint_objects, ops_mesh_merged_objects->buffer[i]) >= 0) {
+					any_array_push(objects, ops_mesh_merged_objects->buffer[i]);
 				}
 			}
 		}
-		util_mesh_merge(objects->length > 0 ? objects : NULL);
+		ops_mesh_merge(objects->length > 0 ? objects : NULL);
 		array_delete(objects);
 	}
 	if (g_context->viewport_mode == VIEWPORT_MODE_PATH_TRACE) {
@@ -773,25 +773,25 @@ void util_mesh_transform_changed() {
 	render_path_raytrace_ready = false;
 }
 
-void util_mesh_visibility_changed() {
+void ops_mesh_visibility_changed() {
 	if (base_player) {
-		util_mesh_merged_stale     = true;
+		ops_mesh_merged_stale     = true;
 		render_path_raytrace_ready = false;
 		g_context->ddirty          = 2;
 		return;
 	}
-	mesh_object_t_array_t *visibles = util_mesh_get_visible();
-	util_mesh_merge(visibles);
+	mesh_object_t_array_t *visibles = ops_mesh_get_visible();
+	ops_mesh_merge(visibles);
 	array_delete(visibles);
-	util_uv_uvmap_cached       = false;
-	util_uv_trianglemap_cached = false;
-	util_uv_seammap_cached     = false;
-	util_uv_dilatemap_cached   = false;
+	ops_uv_uvmap_cached       = false;
+	ops_uv_trianglemap_cached = false;
+	ops_uv_seammap_cached     = false;
+	ops_uv_dilatemap_cached   = false;
 	g_context->ddirty          = 2;
 }
 
 // Positions are transformed from their packed values
-static void util_mesh_bake_matrix(mesh_object_t *o, mat4_t m) {
+static void ops_mesh_bake_matrix(mesh_object_t *o, mat4_t m) {
 	mat4_t       nm        = mat4_transpose3(mat4_inv(m));
 	i16_array_t *va0       = o->data->vertex_arrays->buffer[0]->values;
 	i16_array_t *va1       = o->data->vertex_arrays->buffer[1]->values;
@@ -827,13 +827,13 @@ static void util_mesh_bake_matrix(mesh_object_t *o, mat4_t m) {
 	o->data->scale_pos = max_scale;
 }
 
-static void util_mesh_bake_transform(mesh_object_t *o, mat4_t inv_world) {
-	util_mesh_bake_matrix(o, mat4_mult_mat(o->base->transform->world_unpack, inv_world));
+static void ops_mesh_bake_transform(mesh_object_t *o, mat4_t inv_world) {
+	ops_mesh_bake_matrix(o, mat4_mult_mat(o->base->transform->world_unpack, inv_world));
 }
 
 // Moves a rotation and scale matrix into the mesh, the object is left with its location only
-static void util_mesh_apply_matrix(mesh_object_t *o, mat4_t m) {
-	util_mesh_unshare_data(o);
+static void ops_mesh_apply_matrix(mesh_object_t *o, mat4_t m) {
+	ops_mesh_unshare_data(o);
 	mesh_data_t *g        = o->data;
 	mat4_t       m_unpack = m;
 	m_unpack.m00 *= g->scale_pos;
@@ -845,7 +845,7 @@ static void util_mesh_apply_matrix(mesh_object_t *o, mat4_t m) {
 	m_unpack.m20 *= g->scale_pos;
 	m_unpack.m21 *= g->scale_pos;
 	m_unpack.m22 *= g->scale_pos;
-	util_mesh_bake_matrix(o, m_unpack);
+	ops_mesh_bake_matrix(o, m_unpack);
 	if (mat4_determinant(m) < 0.0) {
 		// Mirrored by a negative scale
 		u32_array_t *inda = g->index_array;
@@ -878,7 +878,7 @@ static void util_mesh_apply_matrix(mesh_object_t *o, mat4_t m) {
 			local.m30 = 0.0;
 			local.m31 = 0.0;
 			local.m32 = 0.0;
-			util_mesh_apply_matrix(co, local);
+			ops_mesh_apply_matrix(co, local);
 		}
 	}
 
@@ -889,63 +889,63 @@ static void util_mesh_apply_matrix(mesh_object_t *o, mat4_t m) {
 }
 
 // Rotation and scale are moved into the mesh, the object and its children stay in place
-void util_mesh_apply_transform(mesh_object_t *o) {
+void ops_mesh_apply_transform(mesh_object_t *o) {
 	transform_t *t = o->base->transform;
-	util_mesh_apply_matrix(o, mat4_compose((vec4_t){0.0, 0.0, 0.0, 1.0}, t->rot, t->scale));
+	ops_mesh_apply_matrix(o, mat4_compose((vec4_t){0.0, 0.0, 0.0, 1.0}, t->rot, t->scale));
 	transform_build_matrix(t);
 
-	util_mesh_merge(NULL);
+	ops_mesh_merge(NULL);
 	nodes_mesh_request_refresh();
 	render_path_raytrace_ready = false;
 }
 
-static void util_mesh_join_geometry(mesh_object_t_array_t *objects) {
+static void ops_mesh_join_geometry(mesh_object_t_array_t *objects) {
 	// Keep the first object and join the geometry of the rest into it
 	mesh_object_t *main_object = objects->buffer[0];
 	mat4_t         inv_world   = mat4_inv(main_object->base->transform->world);
 	for (i32 i = 0; i < objects->length; ++i) {
 		nodes_mesh_remove(objects->buffer[i]); // Output meshes are joined
-		util_mesh_unshare_data(objects->buffer[i]);
+		ops_mesh_unshare_data(objects->buffer[i]);
 	}
 	for (i32 i = 0; i < objects->length; ++i) {
-		util_mesh_bake_transform(objects->buffer[i], inv_world);
+		ops_mesh_bake_transform(objects->buffer[i], inv_world);
 	}
 
-	mesh_data_t *raw = util_mesh_build_merged_data(objects, main_object->data->name, NULL);
-	util_mesh_remove_merged();
+	mesh_data_t *raw = ops_mesh_build_merged_data(objects, main_object->data->name, NULL);
+	ops_mesh_remove_merged();
 
 	mesh_data_t *md    = mesh_data_create(raw);
 	md->_->owns_arrays = true;
-	sys_notify_on_next_frame(&util_mesh_delete_data_uncache, main_object->data);
+	sys_notify_on_next_frame(&ops_mesh_delete_data_uncache, main_object->data);
 	mesh_object_set_data(main_object, md);
 	transform_build_matrix(main_object->base->transform);
 }
 
-static void util_mesh_geometry_joined() {
-	util_mesh_merge(NULL);
-	util_uv_uvmap_cached       = false;
-	util_uv_trianglemap_cached = false;
-	util_uv_seammap_cached     = false;
-	util_uv_dilatemap_cached   = false;
+static void ops_mesh_geometry_joined() {
+	ops_mesh_merge(NULL);
+	ops_uv_uvmap_cached       = false;
+	ops_uv_trianglemap_cached = false;
+	ops_uv_seammap_cached     = false;
+	ops_uv_dilatemap_cached   = false;
 	g_context->ddirty          = 2;
 	ui_dock_redraw(TAB_AREA_SIDEBAR0);
 }
 
-void util_mesh_merge_geometry() {
+void ops_mesh_merge_geometry() {
 	mesh_object_t_array_t *objects = g_project->_->paint_objects;
 	if (objects->length < 2) {
 		return;
 	}
 
 	mesh_object_t *main_object = objects->buffer[0];
-	util_mesh_join_geometry(objects);
+	ops_mesh_join_geometry(objects);
 
 	string_array_t *merged_names = string_array_create(0);
 	for (i32 i = 1; i < objects->length; ++i) {
 		mesh_object_t *o = objects->buffer[i];
 		string_array_push(merged_names, string_copy(o->base->name));
 		object_set_parent(o->base, NULL);
-		util_mesh_delete_data_uncache(o->data);
+		ops_mesh_delete_data_uncache(o->data);
 		mesh_object_remove(o);
 	}
 
@@ -966,10 +966,10 @@ void util_mesh_merge_geometry() {
 	g_context->layer_filter = 0;
 	tab_stages_prune();
 	tab_meshes_reset_preview_map();
-	util_mesh_geometry_joined();
+	ops_mesh_geometry_joined();
 }
 
-void util_mesh_merge_geometry_objects(mesh_object_t_array_t *merged) {
+void ops_mesh_merge_geometry_objects(mesh_object_t_array_t *merged) {
 	// Join the geometry into the first object and remove the rest
 	mesh_object_t_array_t *objects = g_project->_->paint_objects;
 	if (merged->length < 2) {
@@ -982,7 +982,7 @@ void util_mesh_merge_geometry_objects(mesh_object_t_array_t *merged) {
 	}
 	mesh_object_t *main_object = merged->buffer[0];
 
-	util_mesh_join_geometry(merged);
+	ops_mesh_join_geometry(merged);
 
 	string_array_t *merged_names = string_array_create(0);
 	for (i32 k = 1; k < merged->length; ++k) {
@@ -1005,7 +1005,7 @@ void util_mesh_merge_geometry_objects(mesh_object_t_array_t *merged) {
 			i32_array_splice(g_project->atlas_objects, index, 1);
 		}
 		object_set_parent(o->base, NULL);
-		util_mesh_delete_data_uncache(o->data);
+		ops_mesh_delete_data_uncache(o->data);
 		mesh_object_remove(o);
 
 		i32 merged_mask = index + 1;
@@ -1025,12 +1025,12 @@ void util_mesh_merge_geometry_objects(mesh_object_t_array_t *merged) {
 		tab_timeline_on_mesh_deleted(merged_names->buffer[i]);
 	}
 	tab_stages_prune();
-	util_mesh_geometry_joined();
+	ops_mesh_geometry_joined();
 }
 
-void util_mesh_swap_axis(mesh_object_t_array_t *objects, i32 a, i32 b) {
+void ops_mesh_swap_axis(mesh_object_t_array_t *objects, i32 a, i32 b) {
 	if (objects == NULL) {
-		objects = util_mesh_get_unique_data();
+		objects = ops_mesh_get_unique_data();
 	}
 	for (i32 i = 0; i < objects->length; ++i) {
 		mesh_object_t *o = objects->buffer[i];
@@ -1055,12 +1055,12 @@ void util_mesh_swap_axis(mesh_object_t_array_t *objects, i32 a, i32 b) {
 		mesh_data_t *g = o->data;
 		mesh_data_build_vertices(g->_->vertex_buffer, vas);
 	}
-	util_mesh_merge(NULL);
+	ops_mesh_merge(NULL);
 }
 
-void util_mesh_flip_normals(mesh_object_t_array_t *objects) {
+void ops_mesh_flip_normals(mesh_object_t_array_t *objects) {
 	if (objects == NULL) {
-		objects = util_mesh_get_unique_data();
+		objects = ops_mesh_get_unique_data();
 	}
 	for (i32 i = 0; i < objects->length; ++i) {
 		mesh_object_t          *o   = objects->buffer[i];
@@ -1078,26 +1078,26 @@ void util_mesh_flip_normals(mesh_object_t_array_t *objects) {
 	render_path_raytrace_ready = false;
 }
 
-i32 util_mesh_calc_normals_sort(i32 *pa, i32 *pb) {
+i32 ops_mesh_calc_normals_sort(i32 *pa, i32 *pb) {
 	i32 a    = *(pa);
 	i32 b    = *(pb);
-	i32 diff = util_mesh_va0->buffer[a * 4] - util_mesh_va0->buffer[b * 4];
+	i32 diff = ops_mesh_va0->buffer[a * 4] - ops_mesh_va0->buffer[b * 4];
 	if (diff != 0)
 		return diff;
-	diff = util_mesh_va0->buffer[a * 4 + 1] - util_mesh_va0->buffer[b * 4 + 1];
+	diff = ops_mesh_va0->buffer[a * 4 + 1] - ops_mesh_va0->buffer[b * 4 + 1];
 	if (diff != 0)
 		return diff;
-	return util_mesh_va0->buffer[a * 4 + 2] - util_mesh_va0->buffer[b * 4 + 2];
+	return ops_mesh_va0->buffer[a * 4 + 2] - ops_mesh_va0->buffer[b * 4 + 2];
 }
 
-void util_mesh_calc_normals(mesh_object_t_array_t *objects, bool smooth) {
+void ops_mesh_calc_normals(mesh_object_t_array_t *objects, bool smooth) {
 	vec4_t va = (vec4_t){0.0, 0.0, 0.0, 1.0};
 	vec4_t vb = (vec4_t){0.0, 0.0, 0.0, 1.0};
 	vec4_t vc = (vec4_t){0.0, 0.0, 0.0, 1.0};
 	vec4_t cb = (vec4_t){0.0, 0.0, 0.0, 1.0};
 	vec4_t ab = (vec4_t){0.0, 0.0, 0.0, 1.0};
 	if (objects == NULL) {
-		objects = util_mesh_get_unique_data();
+		objects = ops_mesh_get_unique_data();
 	}
 	for (i32 i = 0; i < objects->length; ++i) {
 		mesh_object_t *o           = objects->buffer[i];
@@ -1115,8 +1115,8 @@ void util_mesh_calc_normals(mesh_object_t_array_t *objects, bool smooth) {
 			for (i32 j = 0; j < num_verts; ++j) {
 				i32_array_push(indices, j);
 			}
-			util_mesh_va0 = va0;
-			i32_array_sort(indices, &util_mesh_calc_normals_sort);
+			ops_mesh_va0 = va0;
+			i32_array_sort(indices, &ops_mesh_calc_normals_sort);
 			if (indices->length > 0) {
 				i32 unique_id                        = indices->buffer[0];
 				vert_map->buffer[indices->buffer[0]] = unique_id;
@@ -1201,12 +1201,12 @@ void util_mesh_calc_normals(mesh_object_t_array_t *objects, bool smooth) {
 		mesh_data_build_vertices(g->_->vertex_buffer, o->data->vertex_arrays);
 	}
 
-	util_mesh_merge(NULL);
+	ops_mesh_merge(NULL);
 	render_path_raytrace_ready = false;
 }
 
 // Drops the bounds cached by transform_compute_dim, so the next matrix build measures the moved vertices
-static void util_mesh_clear_dim(mesh_object_t *o) {
+static void ops_mesh_clear_dim(mesh_object_t *o) {
 	transform_t *t = o->base->transform;
 	if (t->measured) {
 		t->has_dim  = false;
@@ -1214,7 +1214,7 @@ static void util_mesh_clear_dim(mesh_object_t *o) {
 	}
 }
 
-void util_mesh_to_origin(mesh_object_t_array_t *objects) {
+void ops_mesh_to_origin(mesh_object_t_array_t *objects) {
 	f32 dx    = 0.0;
 	f32 dy    = 0.0;
 	f32 dz    = 0.0;
@@ -1287,7 +1287,7 @@ void util_mesh_to_origin(mesh_object_t_array_t *objects) {
 		}
 		o->base->transform->scale_world = o->data->scale_pos = o->data->scale_pos = max_scale;
 		transform_build_matrix(o->base->transform);
-		util_mesh_sync_scale_world(o->data);
+		ops_mesh_sync_scale_world(o->data);
 
 		for (i32 i = 0; i < math_floor(va->length / 4.0); ++i) {
 			va->buffer[i * 4]     = math_floor((va->buffer[i * 4] * sc - dx) / (float)max_scale * 32767);
@@ -1300,16 +1300,16 @@ void util_mesh_to_origin(mesh_object_t_array_t *objects) {
 		for (i32 j = 0; j < g_project->_->paint_objects->length; ++j) {
 			mesh_object_t *p = g_project->_->paint_objects->buffer[j];
 			if (p->data == g) {
-				util_mesh_clear_dim(p);
+				ops_mesh_clear_dim(p);
 				transform_build_matrix(p->base->transform);
 			}
 		}
 	}
 
-	util_mesh_merge(NULL);
+	ops_mesh_merge(NULL);
 }
 
-void util_mesh_origin_to_geometry(mesh_object_t_array_t *objects) {
+void ops_mesh_origin_to_geometry(mesh_object_t_array_t *objects) {
 	for (i32 i = 0; i < objects->length; ++i) {
 		mesh_data_t *g  = objects->buffer[i]->data;
 		i16_array_t *va = g->vertex_arrays->buffer[0]->values;
@@ -1350,7 +1350,7 @@ void util_mesh_origin_to_geometry(mesh_object_t_array_t *objects) {
 			if (p->data != g) {
 				continue;
 			}
-			util_mesh_clear_dim(p);
+			ops_mesh_clear_dim(p);
 			transform_t *t = p->base->transform;
 			vec4_t       d = vec4_apply_quat((vec4_t){c[0] * t->scale.x, c[1] * t->scale.y, c[2] * t->scale.z, 0.0}, t->rot);
 			t->loc         = (vec4_t){t->loc.x + d.x, t->loc.y + d.y, t->loc.z + d.z, t->loc.w};
@@ -1359,25 +1359,25 @@ void util_mesh_origin_to_geometry(mesh_object_t_array_t *objects) {
 				ct->loc         = (vec4_t){ct->loc.x - c[0], ct->loc.y - c[1], ct->loc.z - c[2], ct->loc.w};
 			}
 		}
-		util_mesh_sync_scale_world(g);
+		ops_mesh_sync_scale_world(g);
 	}
 
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 		transform_build_matrix(g_project->_->paint_objects->buffer[i]->base->transform);
 	}
-	util_mesh_transform_changed();
+	ops_mesh_transform_changed();
 }
 
-void util_mesh_uv_unwrap(mesh_object_t_array_t *objects) {
+void ops_mesh_uv_unwrap(mesh_object_t_array_t *objects) {
 	if (objects == NULL) {
 		objects = g_project->_->paint_objects;
 	}
-	_util_mesh_merge(objects, false);
+	_ops_mesh_merge(objects, false);
 	if (g_context->merged_object == NULL) {
 		return;
 	}
 	if (g_context->merged_object->data->index_array->length == 0) {
-		util_mesh_merge(NULL);
+		ops_mesh_merge(NULL);
 		return;
 	}
 
@@ -1401,7 +1401,7 @@ void util_mesh_uv_unwrap(mesh_object_t_array_t *objects) {
 	mesh->nora       = nora;
 	mesh->texa       = NULL;
 	mesh->inda       = inda;
-	util_uv_unwrap_run(mesh);
+	ops_uv_unwrap_run(mesh);
 
 	i32 ioff = 0;
 	for (i32 i = 0; i < objects->length; ++i) {
@@ -1483,15 +1483,15 @@ void util_mesh_uv_unwrap(mesh_object_t_array_t *objects) {
 	free(mesh->inda);
 	free(mesh);
 
-	util_mesh_merge(NULL);
-	util_uv_uvmap_cached = false;
+	ops_mesh_merge(NULL);
+	ops_uv_uvmap_cached = false;
 	layers_update_all_fill_layers();
 }
 
 static i32 *_cc_he_vlo;
 static i32 *_cc_he_vhi;
 
-static i32 _util_mesh_subdivide_sort(i32 *pa, i32 *pb) {
+static i32 _ops_mesh_subdivide_sort(i32 *pa, i32 *pb) {
 	i32 a    = *pa;
 	i32 b    = *pb;
 	i32 diff = _cc_he_vlo[a] - _cc_he_vlo[b];
@@ -1534,7 +1534,7 @@ typedef struct decimate {
 	f64              bias; // Prefers short edges when costs tie, as in flat regions
 } decimate_t;
 
-static void _util_mesh_decimate_list_push(decimate_list_t *l, i32 v) {
+static void _ops_mesh_decimate_list_push(decimate_list_t *l, i32 v) {
 	if (l->length == l->capacity) {
 		l->capacity = l->capacity == 0 ? 8 : l->capacity * 2;
 		l->data     = realloc(l->data, l->capacity * sizeof(i32));
@@ -1542,7 +1542,7 @@ static void _util_mesh_decimate_list_push(decimate_list_t *l, i32 v) {
 	l->data[l->length++] = v;
 }
 
-static void _util_mesh_decimate_heap_push(decimate_t *d, decimate_edge_t e) {
+static void _ops_mesh_decimate_heap_push(decimate_t *d, decimate_edge_t e) {
 	if (d->heap_length == d->heap_capacity) {
 		d->heap_capacity = d->heap_capacity == 0 ? 1024 : d->heap_capacity * 2;
 		d->heap          = realloc(d->heap, d->heap_capacity * sizeof(decimate_edge_t));
@@ -1559,7 +1559,7 @@ static void _util_mesh_decimate_heap_push(decimate_t *d, decimate_edge_t e) {
 	d->heap[i] = e;
 }
 
-static decimate_edge_t _util_mesh_decimate_heap_pop(decimate_t *d) {
+static decimate_edge_t _ops_mesh_decimate_heap_pop(decimate_t *d) {
 	decimate_edge_t top  = d->heap[0];
 	decimate_edge_t last = d->heap[--d->heap_length];
 	i32             n    = d->heap_length;
@@ -1585,7 +1585,7 @@ static decimate_edge_t _util_mesh_decimate_heap_pop(decimate_t *d) {
 }
 
 // Quadric of the plane n.p + w = 0, scaled by weight
-static void _util_mesh_decimate_add_plane(f64 *q, f64 nx, f64 ny, f64 nz, f64 w, f64 weight) {
+static void _ops_mesh_decimate_add_plane(f64 *q, f64 nx, f64 ny, f64 nz, f64 w, f64 weight) {
 	q[0] += weight * nx * nx;
 	q[1] += weight * nx * ny;
 	q[2] += weight * nx * nz;
@@ -1598,12 +1598,12 @@ static void _util_mesh_decimate_add_plane(f64 *q, f64 nx, f64 ny, f64 nz, f64 w,
 	q[9] += weight * w * w;
 }
 
-static f64 _util_mesh_decimate_error(f64 *q, f64 x, f64 y, f64 z) {
+static f64 _ops_mesh_decimate_error(f64 *q, f64 x, f64 y, f64 z) {
 	return q[0] * x * x + 2 * q[1] * x * y + 2 * q[2] * x * z + 2 * q[3] * x + q[4] * y * y + 2 * q[5] * y * z + 2 * q[6] * y + q[7] * z * z + 2 * q[8] * z +
 	       q[9];
 }
 
-static void _util_mesh_decimate_push_edge(decimate_t *d, i32 a, i32 b) {
+static void _ops_mesh_decimate_push_edge(decimate_t *d, i32 a, i32 b) {
 	f64  q[10];
 	f64 *qa = &d->quad[a * 10];
 	f64 *qb = &d->quad[b * 10];
@@ -1637,7 +1637,7 @@ static void _util_mesh_decimate_push_edge(decimate_t *d, i32 a, i32 b) {
 			f64 mz = e.z - (pa[2] + pb[2]) * 0.5;
 			ok     = mx * mx + my * my + mz * mz <= len * 4.0;
 			if (ok) {
-				e.cost = _util_mesh_decimate_error(q, e.x, e.y, e.z);
+				e.cost = _ops_mesh_decimate_error(q, e.x, e.y, e.z);
 			}
 		}
 	}
@@ -1649,7 +1649,7 @@ static void _util_mesh_decimate_push_edge(decimate_t *d, i32 a, i32 b) {
 			if ((fix_a && i != 0) || (fix_b && i != 1)) {
 				continue;
 			}
-			f64 c = _util_mesh_decimate_error(q, cand[i * 3], cand[i * 3 + 1], cand[i * 3 + 2]);
+			f64 c = _ops_mesh_decimate_error(q, cand[i * 3], cand[i * 3 + 1], cand[i * 3 + 2]);
 			if (e.cost < 0.0 || c < e.cost) {
 				e.cost = c;
 				e.x    = cand[i * 3];
@@ -1659,15 +1659,15 @@ static void _util_mesh_decimate_push_edge(decimate_t *d, i32 a, i32 b) {
 		}
 	}
 	e.cost = (e.cost > 0.0 ? e.cost : 0.0) + d->bias * len;
-	_util_mesh_decimate_heap_push(d, e);
+	_ops_mesh_decimate_heap_push(d, e);
 }
 
-static bool _util_mesh_decimate_has(i32 *t, i32 v) {
+static bool _ops_mesh_decimate_has(i32 *t, i32 v) {
 	return t[0] == v || t[1] == v || t[2] == v;
 }
 
 // Collapsing a into b must keep the surface manifold and must not flip any triangle
-static bool _util_mesh_decimate_can_collapse(decimate_t *d, i32 a, i32 b, f64 x, f64 y, f64 z) {
+static bool _ops_mesh_decimate_can_collapse(decimate_t *d, i32 a, i32 b, f64 x, f64 y, f64 z) {
 	// Link condition: the only vertices next to both are the tips of the triangles on the edge
 	d->mark_id++;
 	for (i32 k = 0; k < 2; ++k) {
@@ -1707,7 +1707,7 @@ static bool _util_mesh_decimate_can_collapse(decimate_t *d, i32 a, i32 b, f64 x,
 					common++;
 				}
 			}
-			if (k == 0 && _util_mesh_decimate_has(t, b)) {
+			if (k == 0 && _ops_mesh_decimate_has(t, b)) {
 				shared++;
 			}
 		}
@@ -1727,7 +1727,7 @@ static bool _util_mesh_decimate_can_collapse(decimate_t *d, i32 a, i32 b, f64 x,
 		for (i32 i = 0; i < l->length; ++i) {
 			i32  ti = l->data[i];
 			i32 *t  = &d->tri[ti * 3];
-			if (d->tdead[ti] || (_util_mesh_decimate_has(t, a) && _util_mesh_decimate_has(t, b))) {
+			if (d->tdead[ti] || (_ops_mesh_decimate_has(t, a) && _ops_mesh_decimate_has(t, b))) {
 				continue;
 			}
 			f64 p[3][3];
@@ -1773,7 +1773,7 @@ static bool _util_mesh_decimate_can_collapse(decimate_t *d, i32 a, i32 b, f64 x,
 	return true;
 }
 
-static void _util_mesh_decimate(mesh_object_t *o, f32 ratio) {
+static void _ops_mesh_decimate(mesh_object_t *o, f32 ratio) {
 	mesh_data_t *g         = o->data;
 	i16_array_t *va0       = g->vertex_arrays->buffer[0]->values;
 	u32_array_t *inda      = g->index_array;
@@ -1791,8 +1791,8 @@ static void _util_mesh_decimate(mesh_object_t *o, f32 ratio) {
 	i32_array_t *weld_sort = i32_array_create(num_verts);
 	for (i32 i = 0; i < num_verts; ++i)
 		weld_sort->buffer[i] = i;
-	util_mesh_va0 = va0;
-	i32_array_sort(weld_sort, &util_mesh_calc_normals_sort);
+	ops_mesh_va0 = va0;
+	i32_array_sort(weld_sort, &ops_mesh_calc_normals_sort);
 	i32 *compact_id  = malloc(num_verts * sizeof(i32));
 	i32  num_compact = 0;
 	for (i32 i = 0; i < num_verts; ++i) {
@@ -1851,12 +1851,12 @@ static void _util_mesh_decimate(mesh_object_t *o, f32 ratio) {
 			nz /= l;
 			f64 w = -(nx * p0[0] + ny * p0[1] + nz * p0[2]);
 			for (i32 k = 0; k < 3; ++k)
-				_util_mesh_decimate_add_plane(&d.quad[v[k] * 10], nx, ny, nz, w, l * 0.5);
+				_ops_mesh_decimate_add_plane(&d.quad[v[k] * 10], nx, ny, nz, w, l * 0.5);
 		}
 		area_sum += l * 0.5;
 		len2_sum += ux * ux + uy * uy + uz * uz;
 		for (i32 k = 0; k < 3; ++k)
-			_util_mesh_decimate_list_push(&d.adj[v[k]], t);
+			_ops_mesh_decimate_list_push(&d.adj[v[k]], t);
 		alive++;
 	}
 
@@ -1876,7 +1876,7 @@ static void _util_mesh_decimate(mesh_object_t *o, f32 ratio) {
 	}
 	_cc_he_vlo = he_vlo;
 	_cc_he_vhi = he_vhi;
-	i32_array_sort(order, &_util_mesh_subdivide_sort);
+	i32_array_sort(order, &_ops_mesh_subdivide_sort);
 	i32 *edges     = malloc(order->length * 2 * sizeof(i32));
 	i32  num_edges = 0;
 	for (i32 i = 0; i < order->length;) {
@@ -1907,8 +1907,8 @@ static void _util_mesh_decimate(mesh_object_t *o, f32 ratio) {
 				nz /= l;
 				f64 w      = -(nx * pa[0] + ny * pa[1] + nz * pa[2]);
 				f64 weight = (ex * ex + ey * ey + ez * ez) * 100.0;
-				_util_mesh_decimate_add_plane(&d.quad[a * 10], nx, ny, nz, w, weight);
-				_util_mesh_decimate_add_plane(&d.quad[b * 10], nx, ny, nz, w, weight);
+				_ops_mesh_decimate_add_plane(&d.quad[a * 10], nx, ny, nz, w, weight);
+				_ops_mesh_decimate_add_plane(&d.quad[b * 10], nx, ny, nz, w, weight);
 			}
 			d.bnd[a] = true;
 			d.bnd[b] = true;
@@ -1921,18 +1921,18 @@ static void _util_mesh_decimate(mesh_object_t *o, f32 ratio) {
 
 	d.bias = alive > 0 && len2_sum > 0.0 ? 1e-3 * (area_sum / alive) / (len2_sum / alive) : 0.0;
 	for (i32 e = 0; e < num_edges; ++e)
-		_util_mesh_decimate_push_edge(&d, edges[e * 2], edges[e * 2 + 1]);
+		_ops_mesh_decimate_push_edge(&d, edges[e * 2], edges[e * 2 + 1]);
 	free(edges);
 
 	i32 target = (i32)(alive * ratio);
 	while (alive > target && d.heap_length > 0) {
-		decimate_edge_t e = _util_mesh_decimate_heap_pop(&d);
+		decimate_edge_t e = _ops_mesh_decimate_heap_pop(&d);
 		i32             a = e.a;
 		i32             b = e.b;
 		if (d.dead[a] || d.dead[b] || d.stamp[a] != e.stamp_a || d.stamp[b] != e.stamp_b) {
 			continue; // Stale
 		}
-		if (!_util_mesh_decimate_can_collapse(&d, a, b, e.x, e.y, e.z)) {
+		if (!_ops_mesh_decimate_can_collapse(&d, a, b, e.x, e.y, e.z)) {
 			continue;
 		}
 
@@ -1952,7 +1952,7 @@ static void _util_mesh_decimate(mesh_object_t *o, f32 ratio) {
 				continue;
 			}
 			i32 *t = &d.tri[ti * 3];
-			if (_util_mesh_decimate_has(t, b)) {
+			if (_ops_mesh_decimate_has(t, b)) {
 				d.tdead[ti] = true;
 				alive--;
 				continue;
@@ -1960,7 +1960,7 @@ static void _util_mesh_decimate(mesh_object_t *o, f32 ratio) {
 			for (i32 k = 0; k < 3; ++k)
 				if (t[k] == a)
 					t[k] = b;
-			_util_mesh_decimate_list_push(&d.adj[b], ti);
+			_ops_mesh_decimate_list_push(&d.adj[b], ti);
 		}
 		free(la->data);
 		la->data   = NULL;
@@ -1980,7 +1980,7 @@ static void _util_mesh_decimate(mesh_object_t *o, f32 ratio) {
 				i32 w = t[k];
 				if (w != b && d.mark[w] != d.mark_id) {
 					d.mark[w] = d.mark_id;
-					_util_mesh_decimate_push_edge(&d, w < b ? w : b, w < b ? b : w);
+					_ops_mesh_decimate_push_edge(&d, w < b ? w : b, w < b ? b : w);
 				}
 			}
 		}
@@ -2049,13 +2049,13 @@ static void _util_mesh_decimate(mesh_object_t *o, f32 ratio) {
 
 	mesh_data_t *new_data    = mesh_data_create(raw);
 	new_data->_->owns_arrays = true;
-	if (!util_mesh_data_is_shared(o->data)) {
-		sys_notify_on_next_frame(&util_mesh_delete_data_uncache, o->data);
+	if (!ops_mesh_data_is_shared(o->data)) {
+		sys_notify_on_next_frame(&ops_mesh_delete_data_uncache, o->data);
 	}
 	o->data = new_data;
 }
 
-static void _util_mesh_smooth(mesh_object_t *o) {
+static void _ops_mesh_smooth(mesh_object_t *o) {
 	mesh_data_t *g        = o->data;
 	i16_array_t *va0      = g->vertex_arrays->buffer[0]->values;
 	u32_array_t *oinda    = g->index_array;
@@ -2066,8 +2066,8 @@ static void _util_mesh_smooth(mesh_object_t *o) {
 	i32_array_t *weld_sort = i32_array_create(overts);
 	for (i32 i = 0; i < overts; ++i)
 		weld_sort->buffer[i] = i;
-	util_mesh_va0 = va0;
-	i32_array_sort(weld_sort, &util_mesh_calc_normals_sort);
+	ops_mesh_va0 = va0;
+	i32_array_sort(weld_sort, &ops_mesh_calc_normals_sort);
 
 	i32_array_t *weld_id = i32_array_create(overts);
 	if (overts > 0) {
@@ -2117,7 +2117,7 @@ static void _util_mesh_smooth(mesh_object_t *o) {
 		he_order->buffer[i] = i;
 	_cc_he_vlo = he_vlo->buffer;
 	_cc_he_vhi = he_vhi->buffer;
-	i32_array_sort(he_order, &_util_mesh_subdivide_sort);
+	i32_array_sort(he_order, &_ops_mesh_subdivide_sort);
 
 	i32 num_edges = 0;
 	for (i32 i = 0; i < num_he;) {
@@ -2226,7 +2226,7 @@ typedef struct bevel_profile {
 	i32    next;   // Next profile at the same welded vertex
 } bevel_profile_t;
 
-static i32 _util_mesh_bevel_find(i32 *uf, i32 i) {
+static i32 _ops_mesh_bevel_find(i32 *uf, i32 i) {
 	while (uf[i] != i) {
 		uf[i] = uf[uf[i]];
 		i     = uf[i];
@@ -2234,16 +2234,16 @@ static i32 _util_mesh_bevel_find(i32 *uf, i32 i) {
 	return i;
 }
 
-static void _util_mesh_bevel_union(i32 *uf, i32 a, i32 b) {
-	a = _util_mesh_bevel_find(uf, a);
-	b = _util_mesh_bevel_find(uf, b);
+static void _ops_mesh_bevel_union(i32 *uf, i32 a, i32 b) {
+	a = _ops_mesh_bevel_find(uf, a);
+	b = _ops_mesh_bevel_find(uf, b);
 	if (a != b) {
 		uf[a < b ? b : a] = a < b ? a : b;
 	}
 }
 
 // Output vertex of a profile, i counts segments from wedge from_w
-static i32 _util_mesh_bevel_point(bevel_profile_t *p, i32 i, i32 from_w, i32 segments) {
+static i32 _ops_mesh_bevel_point(bevel_profile_t *p, i32 i, i32 from_w, i32 segments) {
 	if (p->wa == p->wb) {
 		return p->wa;
 	}
@@ -2259,17 +2259,17 @@ static i32 _util_mesh_bevel_point(bevel_profile_t *p, i32 i, i32 from_w, i32 seg
 	return p->first + i - 1;
 }
 
-static void _util_mesh_bevel_push(f32_array_t *out, vec4_t p) {
+static void _ops_mesh_bevel_push(f32_array_t *out, vec4_t p) {
 	f32_array_push(out, p.x);
 	f32_array_push(out, p.y);
 	f32_array_push(out, p.z);
 }
 
-static vec4_t _util_mesh_bevel_get(f32_array_t *out, i32 i) {
+static vec4_t _ops_mesh_bevel_get(f32_array_t *out, i32 i) {
 	return (vec4_t){out->buffer[i * 3], out->buffer[i * 3 + 1], out->buffer[i * 3 + 2], 0.0};
 }
 
-static void _util_mesh_bevel_tri(u32_array_t *inda, i32 a, i32 b, i32 c) {
+static void _ops_mesh_bevel_tri(u32_array_t *inda, i32 a, i32 b, i32 c) {
 	if (a == b || b == c || a == c) {
 		return;
 	}
@@ -2278,7 +2278,7 @@ static void _util_mesh_bevel_tri(u32_array_t *inda, i32 a, i32 b, i32 c) {
 	u32_array_push(inda, c);
 }
 
-static void _util_mesh_bevel(mesh_object_t *o, f32 amount) {
+static void _ops_mesh_bevel(mesh_object_t *o, f32 amount) {
 	mesh_data_t *g           = o->data;
 	i16_array_t *va0         = g->vertex_arrays->buffer[0]->values;
 	i16_array_t *va2         = g->vertex_arrays->buffer[2]->values;
@@ -2297,8 +2297,8 @@ static void _util_mesh_bevel(mesh_object_t *o, f32 amount) {
 	i32_array_t *weld_sort = i32_array_create(num_verts);
 	for (i32 i = 0; i < num_verts; ++i)
 		weld_sort->buffer[i] = i;
-	util_mesh_va0 = va0;
-	i32_array_sort(weld_sort, &util_mesh_calc_normals_sort);
+	ops_mesh_va0 = va0;
+	i32_array_sort(weld_sort, &ops_mesh_calc_normals_sort);
 
 	i32 *compact_id  = malloc(num_verts * sizeof(i32));
 	i32  num_compact = 0;
@@ -2350,7 +2350,7 @@ static void _util_mesh_bevel(mesh_object_t *o, f32 amount) {
 		he_order->buffer[i] = i;
 	_cc_he_vlo = he_vlo;
 	_cc_he_vhi = he_vhi;
-	i32_array_sort(he_order, &_util_mesh_subdivide_sort);
+	i32_array_sort(he_order, &_ops_mesh_subdivide_sort);
 
 	// Corners around a vertex that are connected through smooth edges form a wedge
 	i32 *uf = malloc(num_corners * sizeof(i32));
@@ -2374,8 +2374,8 @@ static void _util_mesh_bevel(mesh_object_t *o, f32 amount) {
 				num_sharp++;
 			}
 			else {
-				_util_mesh_bevel_union(uf, h0, t1 * 3 + (h1 % 3 + 1) % 3);
-				_util_mesh_bevel_union(uf, h1, t0 * 3 + (h0 % 3 + 1) % 3);
+				_ops_mesh_bevel_union(uf, h0, t1 * 3 + (h1 % 3 + 1) % 3);
+				_ops_mesh_bevel_union(uf, h1, t0 * 3 + (h0 % 3 + 1) % 3);
 			}
 		}
 		else {
@@ -2384,8 +2384,8 @@ static void _util_mesh_bevel(mesh_object_t *o, f32 amount) {
 			for (i32 k = i + 1; k < j; ++k) {
 				i32 h = he_order->buffer[k];
 				i32 e = (h / 3) * 3 + (h % 3 + 1) % 3;
-				_util_mesh_bevel_union(uf, h, ccv[h] == ccv[h0] ? h0 : e0);
-				_util_mesh_bevel_union(uf, e, ccv[e] == ccv[h0] ? h0 : e0);
+				_ops_mesh_bevel_union(uf, h, ccv[h] == ccv[h0] ? h0 : e0);
+				_ops_mesh_bevel_union(uf, e, ccv[e] == ccv[h0] ? h0 : e0);
 			}
 		}
 		i = j;
@@ -2409,13 +2409,13 @@ static void _util_mesh_bevel(mesh_object_t *o, f32 amount) {
 	i32 *wedge_corner = malloc(num_corners * sizeof(i32));
 	i32  num_wedges   = 0;
 	for (i32 c = 0; c < num_corners; ++c) {
-		if (_util_mesh_bevel_find(uf, c) == c) {
+		if (_ops_mesh_bevel_find(uf, c) == c) {
 			wedge_corner[num_wedges] = c;
 			wedge_of[c]              = num_wedges++;
 		}
 	}
 	for (i32 c = 0; c < num_corners; ++c)
-		wedge_of[c] = wedge_of[_util_mesh_bevel_find(uf, c)];
+		wedge_of[c] = wedge_of[_ops_mesh_bevel_find(uf, c)];
 
 	// Each wedge slides away from the sharp edges bounding it
 	vec4_t *wsum    = calloc(num_wedges, sizeof(vec4_t));
@@ -2529,7 +2529,7 @@ static void _util_mesh_bevel(mesh_object_t *o, f32 amount) {
 
 	f32_array_t *out = f32_array_create_from_raw((f32[]){}, 0);
 	for (i32 w = 0; w < num_wedges; ++w) {
-		_util_mesh_bevel_push(out, vec4_add(cpos[ccv[wedge_corner[w]]], vec4_mult(wdir[w], (f32)width)));
+		_ops_mesh_bevel_push(out, vec4_add(cpos[ccv[wedge_corner[w]]], vec4_mult(wdir[w], (f32)width)));
 	}
 
 	// One profile per welded vertex and wedge pair, shared by all strips passing through
@@ -2566,8 +2566,8 @@ static void _util_mesh_bevel(mesh_object_t *o, f32 amount) {
 			}
 			// Arc control point sits on the edge line, level with the profile ends
 			vec4_t pv     = cpos[v];
-			vec4_t pw0    = _util_mesh_bevel_get(out, w0);
-			vec4_t pw1    = _util_mesh_bevel_get(out, w1);
+			vec4_t pw0    = _ops_mesh_bevel_get(out, w0);
+			vec4_t pw1    = _ops_mesh_bevel_get(out, w1);
 			f32    l      = (vec4_dot(vec4_sub(pw0, pv), d) + vec4_dot(vec4_sub(pw1, pv), d)) * 0.5f;
 			profs[p].ctrl = vec4_add(profs[p].ctrl, vec4_add(pv, vec4_mult(d, l)));
 			profs[p].ctrl_n++;
@@ -2581,8 +2581,8 @@ static void _util_mesh_bevel(mesh_object_t *o, f32 amount) {
 			continue;
 		}
 		vec4_t c    = vec4_mult(pr->ctrl, 1.0f / pr->ctrl_n);
-		vec4_t pa   = _util_mesh_bevel_get(out, pr->wa);
-		vec4_t pb   = _util_mesh_bevel_get(out, pr->wb);
+		vec4_t pa   = _ops_mesh_bevel_get(out, pr->wa);
+		vec4_t pb   = _ops_mesh_bevel_get(out, pr->wb);
 		vec4_t u    = vec4_sub(pa, c);
 		vec4_t v    = vec4_sub(pb, c);
 		f32    cosp = vec4_dot(vec4_norm(u), vec4_norm(v));
@@ -2600,13 +2600,13 @@ static void _util_mesh_bevel(mesh_object_t *o, f32 amount) {
 			f32    b1 = 2.0f * t * (1.0f - t) * cw;
 			f32    b2 = t * t;
 			vec4_t q  = vec4_add(vec4_add(vec4_mult(pa, b0), vec4_mult(c, b1)), vec4_mult(pb, b2));
-			_util_mesh_bevel_push(out, vec4_mult(q, 1.0f / (b0 + b1 + b2)));
+			_ops_mesh_bevel_push(out, vec4_mult(q, 1.0f / (b0 + b1 + b2)));
 		}
 	}
 
 	u32_array_t *new_inda = u32_array_create_from_raw((u32[]){}, 0);
 	for (i32 t = 0; t < num_tris; ++t) {
-		_util_mesh_bevel_tri(new_inda, wedge_of[t * 3], wedge_of[t * 3 + 1], wedge_of[t * 3 + 2]);
+		_ops_mesh_bevel_tri(new_inda, wedge_of[t * 3], wedge_of[t * 3 + 1], wedge_of[t * 3 + 2]);
 	}
 
 	// Edge strips
@@ -2617,12 +2617,12 @@ static void _util_mesh_bevel(mesh_object_t *o, f32 amount) {
 		bevel_profile_t *pra = &profs[sharp_pr[s * 2]];
 		bevel_profile_t *prb = &profs[sharp_pr[s * 2 + 1]];
 		for (i32 i = 0; i < segments; ++i) {
-			i32 a0 = _util_mesh_bevel_point(pra, i, wa, segments);
-			i32 a1 = _util_mesh_bevel_point(pra, i + 1, wa, segments);
-			i32 b0 = _util_mesh_bevel_point(prb, i, wb, segments);
-			i32 b1 = _util_mesh_bevel_point(prb, i + 1, wb, segments);
-			_util_mesh_bevel_tri(new_inda, b0, a0, a1);
-			_util_mesh_bevel_tri(new_inda, b0, a1, b1);
+			i32 a0 = _ops_mesh_bevel_point(pra, i, wa, segments);
+			i32 a1 = _ops_mesh_bevel_point(pra, i + 1, wa, segments);
+			i32 b0 = _ops_mesh_bevel_point(prb, i, wb, segments);
+			i32 b1 = _ops_mesh_bevel_point(prb, i + 1, wb, segments);
+			_ops_mesh_bevel_tri(new_inda, b0, a0, a1);
+			_ops_mesh_bevel_tri(new_inda, b0, a1, b1);
 		}
 	}
 
@@ -2654,7 +2654,7 @@ static void _util_mesh_bevel(mesh_object_t *o, f32 amount) {
 			cap_used[p] = true;
 			walked++;
 			for (i32 i = 0; i < segments; ++i)
-				i32_array_push(loop, _util_mesh_bevel_point(&profs[p], i, w, segments));
+				i32_array_push(loop, _ops_mesh_bevel_point(&profs[p], i, w, segments));
 			w = profs[p].wa == w ? profs[p].wb : profs[p].wa;
 			if (w == start_w) {
 				break;
@@ -2683,7 +2683,7 @@ static void _util_mesh_bevel(mesh_object_t *o, f32 amount) {
 		vec4_t cc  = {0.0, 0.0, 0.0, 0.0};
 		f32    rad = 0.0f;
 		for (i32 i = 0; i < loop->length; ++i) {
-			vec4_t q = _util_mesh_bevel_get(out, loop->buffer[i]);
+			vec4_t q = _ops_mesh_bevel_get(out, loop->buffer[i]);
 			cc       = vec4_add(cc, q);
 			rad += vec4_dist(q, sc);
 		}
@@ -2705,18 +2705,18 @@ static void _util_mesh_bevel(mesh_object_t *o, f32 amount) {
 			next_ring->length = 0;
 			f32 f             = (f32)r / rings;
 			for (i32 i = 0; i < m; ++i) {
-				vec4_t q = _util_mesh_bevel_get(out, loop->buffer[i]);
+				vec4_t q = _ops_mesh_bevel_get(out, loop->buffer[i]);
 				q        = vec4_add(vec4_mult(q, 1.0f - f), vec4_mult(cc, f));
 				if (sphere) {
 					q = vec4_add(sc, vec4_mult(vec4_norm(vec4_sub(q, sc)), rad));
 				}
 				i32_array_push(next_ring, out->length / 3);
-				_util_mesh_bevel_push(out, q);
+				_ops_mesh_bevel_push(out, q);
 			}
 			for (i32 i = 0; i < m; ++i) {
 				i32 i1 = (i + 1) % m;
-				_util_mesh_bevel_tri(new_inda, ring->buffer[i], ring->buffer[i1], next_ring->buffer[i1]);
-				_util_mesh_bevel_tri(new_inda, ring->buffer[i], next_ring->buffer[i1], next_ring->buffer[i]);
+				_ops_mesh_bevel_tri(new_inda, ring->buffer[i], ring->buffer[i1], next_ring->buffer[i1]);
+				_ops_mesh_bevel_tri(new_inda, ring->buffer[i], next_ring->buffer[i1], next_ring->buffer[i]);
 			}
 			i32_array_t *tmp = ring;
 			ring             = next_ring;
@@ -2724,9 +2724,9 @@ static void _util_mesh_bevel(mesh_object_t *o, f32 amount) {
 		}
 		i32    center = out->length / 3;
 		vec4_t q      = sphere ? vec4_add(sc, vec4_mult(vec4_norm(vec4_sub(cc, sc)), rad)) : cc;
-		_util_mesh_bevel_push(out, q);
+		_ops_mesh_bevel_push(out, q);
 		for (i32 i = 0; i < m; ++i)
-			_util_mesh_bevel_tri(new_inda, ring->buffer[i], ring->buffer[(i + 1) % m], center);
+			_ops_mesh_bevel_tri(new_inda, ring->buffer[i], ring->buffer[(i + 1) % m], center);
 	}
 
 	i32          total_verts = out->length / 3;
@@ -2784,13 +2784,13 @@ static void _util_mesh_bevel(mesh_object_t *o, f32 amount) {
 	raw->scale_tex           = 1.0;
 	mesh_data_t *new_data    = mesh_data_create(raw);
 	new_data->_->owns_arrays = true;
-	if (!util_mesh_data_is_shared(o->data)) {
-		sys_notify_on_next_frame(&util_mesh_delete_data_uncache, o->data);
+	if (!ops_mesh_data_is_shared(o->data)) {
+		sys_notify_on_next_frame(&ops_mesh_delete_data_uncache, o->data);
 	}
 	o->data = new_data;
 }
 
-static void _util_mesh_subdivide(mesh_object_t *o) {
+static void _ops_mesh_subdivide(mesh_object_t *o) {
 	mesh_data_t *g         = o->data;
 	i16_array_t *va0       = g->vertex_arrays->buffer[0]->values;
 	i16_array_t *va2       = g->vertex_arrays->buffer[2]->values;
@@ -2818,7 +2818,7 @@ static void _util_mesh_subdivide(mesh_object_t *o) {
 		he_order->buffer[i] = i;
 	_cc_he_vlo = he_vlo->buffer;
 	_cc_he_vhi = he_vhi->buffer;
-	i32_array_sort(he_order, &_util_mesh_subdivide_sort);
+	i32_array_sort(he_order, &_ops_mesh_subdivide_sort);
 
 	i32 num_edges = 0;
 	for (i32 i = 0; i < num_he;) {
@@ -2908,16 +2908,16 @@ static void _util_mesh_subdivide(mesh_object_t *o) {
 	raw->scale_tex            = o->data->scale_tex;
 	mesh_data_t *new_data2    = mesh_data_create(raw);
 	new_data2->_->owns_arrays = true;
-	if (!util_mesh_data_is_shared(o->data)) {
-		sys_notify_on_next_frame(&util_mesh_delete_data_uncache, o->data);
+	if (!ops_mesh_data_is_shared(o->data)) {
+		sys_notify_on_next_frame(&ops_mesh_delete_data_uncache, o->data);
 	}
 	o->data = new_data2;
 }
 
-static mesh_object_t_array_t *_util_mesh_modifier_begin(mesh_object_t_array_t *objects) {
+static mesh_object_t_array_t *_ops_mesh_modifier_begin(mesh_object_t_array_t *objects) {
 	mesh_object_t_array_t *ar = any_array_create_from_raw((void *[]){}, 0);
 	if (objects == NULL) {
-		objects = util_mesh_get_unique_data();
+		objects = ops_mesh_get_unique_data();
 	}
 	for (i32 i = 0; i < objects->length; ++i) {
 		if (objects->buffer[i]->data->index_array->length > 0) {
@@ -2927,52 +2927,52 @@ static mesh_object_t_array_t *_util_mesh_modifier_begin(mesh_object_t_array_t *o
 	return ar;
 }
 
-static void _util_mesh_modifier_end(mesh_object_t_array_t *objects, bool unwrap) {
-	util_mesh_calc_normals(objects, true);
+static void _ops_mesh_modifier_end(mesh_object_t_array_t *objects, bool unwrap) {
+	ops_mesh_calc_normals(objects, true);
 	if (unwrap) {
-		util_mesh_uv_unwrap(objects);
+		ops_mesh_uv_unwrap(objects);
 	}
 	else {
-		util_uv_uvmap_cached       = false;
-		util_uv_trianglemap_cached = false;
-		util_uv_seammap_cached     = false;
-		util_uv_dilatemap_cached   = false;
+		ops_uv_uvmap_cached       = false;
+		ops_uv_trianglemap_cached = false;
+		ops_uv_seammap_cached     = false;
+		ops_uv_dilatemap_cached   = false;
 	}
 }
 
-void util_mesh_decimate(mesh_object_t_array_t *objects, f32 ratio) {
-	objects = _util_mesh_modifier_begin(objects);
+void ops_mesh_decimate(mesh_object_t_array_t *objects, f32 ratio) {
+	objects = _ops_mesh_modifier_begin(objects);
 	for (i32 i = 0; i < objects->length; ++i) {
-		_util_mesh_decimate(objects->buffer[i], ratio);
+		_ops_mesh_decimate(objects->buffer[i], ratio);
 	}
-	_util_mesh_modifier_end(objects, true);
+	_ops_mesh_modifier_end(objects, true);
 }
 
-void util_mesh_smooth(mesh_object_t_array_t *objects) {
-	objects = _util_mesh_modifier_begin(objects);
+void ops_mesh_smooth(mesh_object_t_array_t *objects) {
+	objects = _ops_mesh_modifier_begin(objects);
 	for (i32 i = 0; i < objects->length; ++i) {
-		_util_mesh_smooth(objects->buffer[i]);
+		_ops_mesh_smooth(objects->buffer[i]);
 	}
-	_util_mesh_modifier_end(objects, false);
+	_ops_mesh_modifier_end(objects, false);
 }
 
-void util_mesh_bevel(mesh_object_t_array_t *objects, f32 amount) {
-	objects = _util_mesh_modifier_begin(objects);
+void ops_mesh_bevel(mesh_object_t_array_t *objects, f32 amount) {
+	objects = _ops_mesh_modifier_begin(objects);
 	for (i32 i = 0; i < objects->length; ++i) {
-		_util_mesh_bevel(objects->buffer[i], amount);
+		_ops_mesh_bevel(objects->buffer[i], amount);
 	}
-	_util_mesh_modifier_end(objects, true);
+	_ops_mesh_modifier_end(objects, true);
 }
 
-void util_mesh_subdivide(mesh_object_t_array_t *objects) {
-	objects = _util_mesh_modifier_begin(objects);
+void ops_mesh_subdivide(mesh_object_t_array_t *objects) {
+	objects = _ops_mesh_modifier_begin(objects);
 	for (i32 i = 0; i < objects->length; ++i) {
-		_util_mesh_subdivide(objects->buffer[i]);
+		_ops_mesh_subdivide(objects->buffer[i]);
 	}
-	_util_mesh_modifier_end(objects, false);
+	_ops_mesh_modifier_end(objects, false);
 }
 
-static void _util_mesh_shift_object_masks(i32 from) {
+static void _ops_mesh_shift_object_masks(i32 from) {
 	if (g_project->_->layers != NULL) {
 		for (i32 i = 0; i < g_project->_->layers->length; ++i) {
 			slot_layer_t *l = g_project->_->layers->buffer[i];
@@ -2986,7 +2986,7 @@ static void _util_mesh_shift_object_masks(i32 from) {
 	}
 }
 
-mesh_object_t *util_mesh_duplicate_object(mesh_object_t *so) {
+mesh_object_t *ops_mesh_duplicate_object(mesh_object_t *so) {
 	// Mesh
 	if (so == NULL) {
 		return NULL;
@@ -3000,7 +3000,7 @@ mesh_object_t *util_mesh_duplicate_object(mesh_object_t *so) {
 	i32 index = array_index_of(g_project->_->paint_objects, so);
 	i32 at    = index < 0 ? g_project->_->paint_objects->length : index + 1;
 	array_insert((any_array_t *)g_project->_->paint_objects, at, dup);
-	_util_mesh_shift_object_masks(at + 1);
+	_ops_mesh_shift_object_masks(at + 1);
 
 	// Ensure unique name
 	dup->base->name = string_copy(_import_mesh_unique_name(so->base->name));
@@ -3008,7 +3008,7 @@ mesh_object_t *util_mesh_duplicate_object(mesh_object_t *so) {
 
 	// Skinned meshes are posed in their vertices, make a copy so it can play a clip on its own
 	if (data->_->skin_blob != NULL) {
-		util_mesh_unshare_data(dup);
+		ops_mesh_unshare_data(dup);
 	}
 
 	// Material override
@@ -3019,12 +3019,12 @@ mesh_object_t *util_mesh_duplicate_object(mesh_object_t *so) {
 	}
 
 	// Physics
-	i32 shape = util_physics_get_shape(so->base);
+	i32 shape = ops_physics_get_shape(so->base);
 	if (shape >= 0) {
-		util_physics_set(dup->base, shape, util_physics_get_mass(so->base));
+		ops_physics_set(dup->base, shape, ops_physics_get_mass(so->base));
 	}
 
-	util_path_tool_copy(so, dup);
+	ops_path_tool_copy(so, dup);
 
 	tab_meshes_sort_hierarchy();
 	tab_timeline_sync();
@@ -3032,21 +3032,21 @@ mesh_object_t *util_mesh_duplicate_object(mesh_object_t *so) {
 	return dup;
 }
 
-void util_mesh_duplicate() {
+void ops_mesh_duplicate() {
 	mesh_object_t *dup = rig_index_of_object(g_context->paint_object) >= 0
 	                         ? (rig_duplicate(rig_index_of_object(g_context->paint_object)), g_context->paint_object)
-	                         : util_mesh_duplicate_object(g_context->paint_object);
+	                         : ops_mesh_duplicate_object(g_context->paint_object);
 	if (dup != NULL) {
 		g_context->paint_object   = dup;
 		ui_header_handle->redraws = 2;
 		ui_dock_redraw(TAB_AREA_SIDEBAR0);
 	}
-	util_mesh_merge(NULL);
+	ops_mesh_merge(NULL);
 	g_context->ddirty = 2;
 }
 
 // Union-find over the vertices of g, joined by triangles and by equal positions
-static i32 *_util_mesh_connected(mesh_data_t *g) {
+static i32 *_ops_mesh_connected(mesh_data_t *g) {
 	i16_array_t *va0       = g->vertex_arrays->buffer[0]->values;
 	u32_array_t *inda      = g->index_array;
 	i32          num_verts = math_floor(va0->length / 4.0);
@@ -3059,37 +3059,37 @@ static i32 *_util_mesh_connected(mesh_data_t *g) {
 		weld_sort->buffer[i] = i;
 		uf[i]                = i;
 	}
-	util_mesh_va0 = va0;
-	i32_array_sort(weld_sort, &util_mesh_calc_normals_sort);
+	ops_mesh_va0 = va0;
+	i32_array_sort(weld_sort, &ops_mesh_calc_normals_sort);
 	for (i32 i = 1; i < num_verts; ++i) {
 		i32 curr = weld_sort->buffer[i];
 		i32 prev = weld_sort->buffer[i - 1];
 		if (va0->buffer[curr * 4] == va0->buffer[prev * 4] && va0->buffer[curr * 4 + 1] == va0->buffer[prev * 4 + 1] &&
 		    va0->buffer[curr * 4 + 2] == va0->buffer[prev * 4 + 2]) {
-			_util_mesh_bevel_union(uf, curr, prev);
+			_ops_mesh_bevel_union(uf, curr, prev);
 		}
 	}
 	array_delete(weld_sort);
 
 	for (i32 i = 0; i < num_inds; i += 3) {
-		_util_mesh_bevel_union(uf, inda->buffer[i], inda->buffer[i + 1]);
-		_util_mesh_bevel_union(uf, inda->buffer[i], inda->buffer[i + 2]);
+		_ops_mesh_bevel_union(uf, inda->buffer[i], inda->buffer[i + 1]);
+		_ops_mesh_bevel_union(uf, inda->buffer[i], inda->buffer[i + 2]);
 	}
 	return uf;
 }
 
-// Triangles connected to triangle tri, the same surface util_mesh_split separates
-u32_array_t *util_mesh_connected_indices(mesh_data_t *g, i32 tri) {
+// Triangles connected to triangle tri, the same surface ops_mesh_split separates
+u32_array_t *ops_mesh_connected_indices(mesh_data_t *g, i32 tri) {
 	u32_array_t *inda     = g->index_array;
 	i32          num_inds = math_floor(inda->length / 3.0) * 3;
 	if (tri < 0 || tri * 3 >= num_inds) {
 		return NULL;
 	}
-	i32         *uf   = _util_mesh_connected(g);
-	i32          root = _util_mesh_bevel_find(uf, inda->buffer[tri * 3]);
+	i32         *uf   = _ops_mesh_connected(g);
+	i32          root = _ops_mesh_bevel_find(uf, inda->buffer[tri * 3]);
 	u32_array_t *out  = u32_array_create(0);
 	for (i32 i = 0; i < num_inds; i += 3) {
-		if (_util_mesh_bevel_find(uf, inda->buffer[i]) == root) {
+		if (_ops_mesh_bevel_find(uf, inda->buffer[i]) == root) {
 			u32_array_push(out, inda->buffer[i]);
 			u32_array_push(out, inda->buffer[i + 1]);
 			u32_array_push(out, inda->buffer[i + 2]);
@@ -3100,7 +3100,7 @@ u32_array_t *util_mesh_connected_indices(mesh_data_t *g, i32 tri) {
 }
 
 // Triangle of o hit by the ray, closest to its origin, -1 on a miss
-i32 util_mesh_raycast_triangle(mesh_object_t *o, ray_t *ray) {
+i32 ops_mesh_raycast_triangle(mesh_object_t *o, ray_t *ray) {
 	i16_array_t *va0     = o->data->vertex_arrays->buffer[0]->values;
 	u32_array_t *inda    = o->data->index_array;
 	mat4_t       m       = o->base->transform->world_unpack;
@@ -3125,7 +3125,7 @@ i32 util_mesh_raycast_triangle(mesh_object_t *o, ray_t *ray) {
 	return closest;
 }
 
-void util_mesh_split(mesh_object_t *o) {
+void ops_mesh_split(mesh_object_t *o) {
 	// Separate the connected surfaces of a mesh into objects of their own
 	mesh_object_t_array_t  *objects   = g_project->_->paint_objects;
 	i32                     index     = array_index_of(objects, o);
@@ -3139,7 +3139,7 @@ void util_mesh_split(mesh_object_t *o) {
 		return;
 	}
 
-	i32 *uf = _util_mesh_connected(g);
+	i32 *uf = _ops_mesh_connected(g);
 
 	// Islands in triangle order
 	i32 *island = malloc(num_verts * sizeof(i32)); // Island of a root vertex
@@ -3150,7 +3150,7 @@ void util_mesh_split(mesh_object_t *o) {
 	}
 	i32 count = 0;
 	for (i32 i = 0; i < num_inds; i += 3) {
-		i32 root = _util_mesh_bevel_find(uf, inda->buffer[i]);
+		i32 root = _ops_mesh_bevel_find(uf, inda->buffer[i]);
 		if (island[root] < 0) {
 			island[root] = count++;
 		}
@@ -3166,7 +3166,7 @@ void util_mesh_split(mesh_object_t *o) {
 	i32 *icount = calloc(count, sizeof(i32));
 	for (i32 i = 0; i < num_inds; ++i) {
 		i32 v = inda->buffer[i];
-		i32 c = island[_util_mesh_bevel_find(uf, v)];
+		i32 c = island[_ops_mesh_bevel_find(uf, v)];
 		if (remap[v] < 0) {
 			remap[v] = vcount[c]++;
 		}
@@ -3200,13 +3200,13 @@ void util_mesh_split(mesh_object_t *o) {
 			if (remap[v] < 0) {
 				continue;
 			}
-			i16_array_t *dst = raws[island[_util_mesh_bevel_find(uf, v)]]->vertex_arrays->buffer[k]->values;
+			i16_array_t *dst = raws[island[_ops_mesh_bevel_find(uf, v)]]->vertex_arrays->buffer[k]->values;
 			memcpy(dst->buffer + remap[v] * stride, src->buffer + v * stride, stride * sizeof(i16));
 		}
 	}
 	for (i32 i = 0; i < num_inds; ++i) {
 		i32 v                                     = inda->buffer[i];
-		i32 c                                     = island[_util_mesh_bevel_find(uf, v)];
+		i32 c                                     = island[_ops_mesh_bevel_find(uf, v)];
 		raws[c]->index_array->buffer[icount[c]++] = remap[v];
 	}
 	free(uf);
@@ -3217,20 +3217,20 @@ void util_mesh_split(mesh_object_t *o) {
 
 	// The first island stays with the object
 	nodes_mesh_remove(o); // Output mesh is split
-	bool shared        = util_mesh_data_is_shared(g);
+	bool shared        = ops_mesh_data_is_shared(g);
 	raws[0]->name      = string_copy(o->base->name);
 	mesh_data_t *md    = mesh_data_create(raws[0]);
 	md->_->owns_arrays = true;
 	md->_->skin_frame  = -1;
 	mesh_object_set_data(o, md);
 	if (!shared) {
-		sys_notify_on_next_frame(&util_mesh_delete_data_uncache, g);
+		sys_notify_on_next_frame(&ops_mesh_delete_data_uncache, g);
 	}
 
 	char *base;
 	i32   number    = strings_split_number_ext(o->base->name, &base);
 	i32   mat_index = tab_meshes_get_override(o);
-	i32   shape     = util_physics_get_shape(o->base);
+	i32   shape     = ops_physics_get_shape(o->base);
 	for (i32 c = 1; c < count; ++c) {
 		char *name = string_tmp("%s%s", base, strings_number_ext(++number));
 		while (!_import_mesh_is_unique_name(name)) {
@@ -3246,14 +3246,14 @@ void util_mesh_split(mesh_object_t *o) {
 		p->base->visible = o->base->visible;
 		transform_set_matrix(p->base->transform, o->base->transform->local);
 		array_insert((any_array_t *)objects, index + c, p);
-		_util_mesh_shift_object_masks(index + 2);
+		_ops_mesh_shift_object_masks(index + 2);
 		tab_stages_add_object(p->base->name);
 
 		if (mat_index >= 0) {
 			tab_meshes_set_override_data(p, mat_index, o->material);
 		}
 		if (shape >= 0) {
-			util_physics_set(p->base, shape, util_physics_get_mass(o->base));
+			ops_physics_set(p->base, shape, ops_physics_get_mass(o->base));
 		}
 	}
 	free(raws);
@@ -3272,17 +3272,17 @@ void util_mesh_split(mesh_object_t *o) {
 	tab_meshes_sort_hierarchy();
 	tab_timeline_sync();
 	context_select_paint_object(o);
-	util_mesh_geometry_joined();
+	ops_mesh_geometry_joined();
 }
 
-void util_mesh_delete() {
+void ops_mesh_delete() {
 	if (g_project->_->paint_objects->length < 2) {
 		return;
 	}
 	tab_meshes_delete_selected_next_frame(NULL);
 }
 
-static bool util_mesh_is_unique_name(mesh_object_t *self, char *name) {
+static bool ops_mesh_is_unique_name(mesh_object_t *self, char *name) {
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 		mesh_object_t *p = g_project->_->paint_objects->buffer[i];
 		if (p != self && string_equals(p->base->name, name)) {
@@ -3292,25 +3292,25 @@ static bool util_mesh_is_unique_name(mesh_object_t *self, char *name) {
 	return true;
 }
 
-char *util_mesh_unique_name(mesh_object_t *self, char *name) {
-	if (util_mesh_is_unique_name(self, name)) {
+char *ops_mesh_unique_name(mesh_object_t *self, char *name) {
+	if (ops_mesh_is_unique_name(self, name)) {
 		return name;
 	}
 	char *base;
 	i32   i   = strings_split_number_ext(name, &base);
 	char *res = string_tmp("%s%s", base, strings_number_ext(++i));
-	while (!util_mesh_is_unique_name(self, res)) {
+	while (!ops_mesh_is_unique_name(self, res)) {
 		res = string_tmp("%s%s", base, strings_number_ext(++i));
 	}
 	return res;
 }
 
-void util_mesh_rename(mesh_object_t *o, char *name) {
+void ops_mesh_rename(mesh_object_t *o, char *name) {
 	name = string_copy(name);
 	tab_stages_rename_object(o->base->name, name);
 	o->base->name = name;
 	// Mesh data shared by linked duplicates is named after the object holding it
-	if (o->data != NULL && util_mesh_data_owner(o->data) == array_index_of(g_project->_->paint_objects, o)) {
+	if (o->data != NULL && ops_mesh_data_owner(o->data) == array_index_of(g_project->_->paint_objects, o)) {
 		o->data->name = string_copy(name);
 	}
 }

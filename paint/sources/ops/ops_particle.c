@@ -1,12 +1,12 @@
 
 #include "../global.h"
 
-void util_particle_init_mesh() {
+void ops_particle_init_mesh() {
 	if (g_context->paint_body != NULL) {
 		return;
 	}
 	if (g_context->merged_object == NULL) {
-		util_mesh_merge(NULL);
+		ops_mesh_merge(NULL);
 	}
 	if (g_context->merged_object == NULL) {
 		return; // Nothing to paint
@@ -15,12 +15,12 @@ void util_particle_init_mesh() {
 	g_context->paint_body = physics_body_create(g_context->merged_object->base, PHYSICS_SHAPE_MESH, 0.0);
 }
 
-void util_particle_update() {
+void ops_particle_update() {
 	if (g_context->tool != TOOL_TYPE_PARTICLE) {
 		return;
 	}
 
-	util_particle_init_mesh();
+	ops_particle_init_mesh();
 	make_particle_get_bullet_material();
 	physics_world_update();
 
@@ -68,7 +68,7 @@ void util_particle_update() {
 			mo->base->visible = true;
 			mo->material      = make_particle_get_bullet_material();
 
-			util_render_pick_pos_nor_tex();
+			ops_render_pick_pos_nor_tex();
 			f32 nx            = g_context->norx_picked;
 			f32 ny            = g_context->nory_picked;
 			f32 nz            = g_context->norz_picked;

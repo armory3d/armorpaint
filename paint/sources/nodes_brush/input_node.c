@@ -137,7 +137,7 @@ void input_node_update(float_node_t *self) {
 		vec4_t v1     = (vec4_t){g_context->brush_lazy_x * aspect, g_context->brush_lazy_y, 0.0, 1.0};
 		vec4_t v2     = (vec4_t){input_node_coords.x * aspect, input_node_coords.y, 0.0, 1.0};
 		f32    d      = vec4_dist(v1, v2);
-		f32    r      = g_context->brush_lazy_radius * util_layer_brush_screen_radius() * 3.0;
+		f32    r      = g_context->brush_lazy_radius * ops_layer_brush_screen_radius() * 3.0;
 		if (d > r) {
 			vec4_t v3           = (vec4_t){0.0, 0.0, 0.0, 1.0};
 			v3                  = vec4_sub(v2, v1);

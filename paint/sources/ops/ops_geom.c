@@ -614,7 +614,7 @@ static geom_t *geom_polygonize(f32 *f, i32 *n, f32 *mn, f32 v, i32 smooth) {
 mesh_geo_t *geom_polygonize_geo(f32 *f, i32 nx, i32 ny, i32 nz, f32 *mn, f32 v, i32 smooth) {
 	i32         n[3] = {nx, ny, nz};
 	geom_t     *g    = geom_polygonize(f, n, mn, v, smooth);
-	mesh_geo_t *out  = util_geo_create(g->vcount, g->icount);
+	mesh_geo_t *out  = ops_geo_create(g->vcount, g->icount);
 	memcpy(out->pos, g->pos, sizeof(f32) * 3 * g->vcount);
 	memcpy(out->ind, g->ind, sizeof(u32) * g->icount);
 	free(g->pos);
@@ -877,16 +877,16 @@ void geom_unwrap(geom_t *g, f32 margin) {
 	mesh->index_count       = g->icount;
 	mesh->scale_pos         = scale;
 	mesh->scale_tex         = 1.0f;
-	f32 last_margin         = util_uv_unwrap_margin;
-	i32 last_rotation       = util_uv_unwrap_rotation;
-	f32 last_angle          = util_uv_unwrap_angle;
-	util_uv_unwrap_margin   = margin;
-	util_uv_unwrap_rotation = 0;
-	util_uv_unwrap_angle    = 66.0;
-	util_uv_unwrap_run(mesh);
-	util_uv_unwrap_margin   = last_margin;
-	util_uv_unwrap_rotation = last_rotation;
-	util_uv_unwrap_angle    = last_angle;
+	f32 last_margin         = ops_uv_unwrap_margin;
+	i32 last_rotation       = ops_uv_unwrap_rotation;
+	f32 last_angle          = ops_uv_unwrap_angle;
+	ops_uv_unwrap_margin   = margin;
+	ops_uv_unwrap_rotation = 0;
+	ops_uv_unwrap_angle    = 66.0;
+	ops_uv_unwrap_run(mesh);
+	ops_uv_unwrap_margin   = last_margin;
+	ops_uv_unwrap_rotation = last_rotation;
+	ops_uv_unwrap_angle    = last_angle;
 	// Output vertex i is face corner i; texa stores (1 - u, v)
 	free(g->uv);
 	g->uv = malloc(sizeof(f32) * 2 * g->icount);
@@ -1551,7 +1551,7 @@ bool skel_write(geom_t *g, char *name, char *path) {
 		}
 	}
 	buffer_t *blob =
-	    util_skin_blob_create(name, vc, pos, nor, tex, g->icount, ind, joints, weights, skel_bone_count, skel_frame_count, skel_mats, parents, heads, tails);
+	    ops_skin_blob_create(name, vc, pos, nor, tex, g->icount, ind, joints, weights, skel_bone_count, skel_frame_count, skel_mats, parents, heads, tails);
 	iron_file_save_bytes(path, blob, blob->length);
 	free(blob->buffer);
 	free(blob);

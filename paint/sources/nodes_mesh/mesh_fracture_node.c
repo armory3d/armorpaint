@@ -964,7 +964,7 @@ mesh_geo_t *mesh_fracture_node_eval(ui_node_t *node) {
 	f32 *th     = fr->th;
 
 	// Outer face, inner face, side walls
-	mesh_geo_t *g  = util_geo_create(nt * 18, nt * 24);
+	mesh_geo_t *g  = ops_geo_create(nt * 18, nt * 24);
 	f32        *op = g->pos;
 	f32        *ot = g->tex;
 	f32        *on = g->nor;
@@ -1069,7 +1069,7 @@ mesh_geo_t *mesh_fracture_node_eval(ui_node_t *node) {
 		on[v * 3 + 2] = ov[2];
 	}
 	free(jit);
-	util_geo_free(in);
+	ops_geo_free(in);
 	nodes_mesh_geo_transform(g, mat4_inv(m));
 	return g;
 }

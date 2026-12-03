@@ -118,7 +118,7 @@ void render_pathsphere_tool() {
 	}
 	i32     count;
 	i32     active;
-	vec4_t *points = util_path_tool_get_points(&count, &active);
+	vec4_t *points = ops_path_tool_get_points(&count, &active);
 	if (count == 0) {
 		return;
 	}
@@ -126,7 +126,7 @@ void render_pathsphere_tool() {
 		create_pathsphere_object();
 	}
 	for (i32 i = 0; i < count; i++) {
-		f32 scale = util_path_tool_point_scale(points[i]) * (i == active ? 1.5f : 1.0f);
+		f32 scale = ops_path_tool_point_scale(points[i]) * (i == active ? 1.5f : 1.0f);
 
 		render_pathsphere_obj->base->transform->loc   = points[i];
 		render_pathsphere_obj->base->transform->scale = (vec4_t){scale, scale, scale, 1.0};

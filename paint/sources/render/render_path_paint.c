@@ -279,7 +279,7 @@ void render_path_paint_draw_target() {
 	if (o != NULL && make_material_paint_scon != NULL) {
 		_mesh_object_last_pipeline = NULL;
 		if (o == g_context->merged_object && render_path_paint_mirrored()) {
-			mesh_object_t_array_t *objects = util_mesh_get_merged_objects();
+			mesh_object_t_array_t *objects = ops_mesh_get_merged_objects();
 			for (i32 i = 0; objects != NULL && i < objects->length; ++i) {
 				mesh_object_t *p = objects->buffer[i];
 				if (p->data->index_array->length > 0) {
@@ -288,7 +288,7 @@ void render_path_paint_draw_target() {
 			}
 		}
 		else if (!render_path_paint_mirrored() && !g_context->paint2d && !g_context->xray && !context_is_brush_camera_align() && !context_is_pixel_snap() &&
-		         !g_context->material_preview && !gpu_vertex_textures && !util_mesh_udim_active() && g_context->layer->fill_material == NULL &&
+		         !g_context->material_preview && !gpu_vertex_textures && !ops_mesh_udim_active() && g_context->layer->fill_material == NULL &&
 		         !slot_layer_is_path(g_context->layer) &&
 		         (g_context->tool == TOOL_TYPE_BRUSH || g_context->tool == TOOL_TYPE_ERASER || g_context->tool == TOOL_TYPE_CLONE ||
 		          g_context->tool == TOOL_TYPE_BLUR) &&
@@ -315,11 +315,11 @@ static void render_path_paint_pick_fill_submesh() {
 		return;
 	}
 	ray_t *ray = raycast_get_ray(mouse_view_x(), mouse_view_y(), scene_camera);
-	i32    tri = util_mesh_raycast_triangle(o, ray);
+	i32    tri = ops_mesh_raycast_triangle(o, ray);
 	if (tri < 0) {
 		return;
 	}
-	u32_array_t *indices           = util_mesh_connected_indices(o->data, tri);
+	u32_array_t *indices           = ops_mesh_connected_indices(o->data, tri);
 	render_path_paint_fill_indices = gpu_create_index_buffer(indices->length);
 	mesh_data_build_indices(render_path_paint_fill_indices, indices);
 	array_delete(indices);
@@ -674,7 +674,7 @@ void render_path_paint_commands_paint(bool dilation) {
 				if (has_picker) {
 					g_context->material = m;
 					layers_update_fill_layers();
-					util_render_make_material_preview();
+					ops_render_make_material_preview();
 					ui_dock_redraw(TAB_AREA_SIDEBAR1);
 				}
 			}
@@ -1543,7 +1543,7 @@ void render_path_paint_dilate_init() {
 }
 
 static void render_path_paint_dilate_update_index() {
-	gpu_texture_t *map = util_uv_dilatemap;
+	gpu_texture_t *map = ops_uv_dilatemap;
 	if (render_path_paint_dilate_index != NULL &&
 	    (render_path_paint_dilate_index->width != map->width || render_path_paint_dilate_index->height != map->height)) {
 		gpu_delete_texture(render_path_paint_dilate_index);
@@ -1553,10 +1553,10 @@ static void render_path_paint_dilate_update_index() {
 		render_path_paint_dilate_index         = gpu_create_render_target(map->width, map->height, GPU_TEXTURE_FORMAT_R32);
 		render_path_paint_dilate_index_version = -1;
 	}
-	if (render_path_paint_dilate_index_version == util_uv_dilatemap_version && render_path_paint_dilate_index_radius == g_config->dilate_radius) {
+	if (render_path_paint_dilate_index_version == ops_uv_dilatemap_version && render_path_paint_dilate_index_radius == g_config->dilate_radius) {
 		return;
 	}
-	render_path_paint_dilate_index_version = util_uv_dilatemap_version;
+	render_path_paint_dilate_index_version = ops_uv_dilatemap_version;
 	render_path_paint_dilate_index_radius  = g_config->dilate_radius;
 
 	f32 params[4] = {(f32)g_config->dilate_radius, 0.0, 0.0, 0.0};
@@ -1604,7 +1604,7 @@ static void render_path_paint_dilate_compute(char *target) {
 
 void render_path_paint_dilate(bool base, bool nor_pack) {
 	if (g_config->dilate_radius > 0 && !g_context->paint2d) {
-		util_uv_cache_dilate_map();
+		ops_uv_cache_dilate_map();
 		layers_make_temp_img();
 		i32 tid = g_context->layer->id;
 

@@ -84,7 +84,7 @@ void tab_textures_update_texture_pointers(ui_node_t_array_t *nodes, i32 index) {
 
 void tab_textures_delete_texture_on_next_frame(void *_) {
 	make_material_parse_paint_material(true);
-	util_render_make_material_preview();
+	ops_render_make_material_preview();
 	ui_dock_redraw(TAB_AREA_SIDEBAR1);
 }
 
@@ -179,11 +179,11 @@ void tab_textures_draw_context_menu() {
 	}
 	if (g_context->view_image == _tab_textures_draw_asset) {
 		if (ui_menu_button(tr("Close in 3D View"), "", ICON_NONE)) {
-			util_stencil_view_image_close();
+			ops_stencil_view_image_close();
 		}
 	}
 	else if (ui_menu_button(tr("Open in 3D View"), "", ICON_NONE)) {
-		util_stencil_view_image_open(_tab_textures_draw_asset, 0.5, 0.5);
+		ops_stencil_view_image_open(_tab_textures_draw_asset, 0.5, 0.5);
 	}
 }
 

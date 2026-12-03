@@ -1380,7 +1380,7 @@ any_array_t *io_gltf_parse_textures(char *buf, size_t size, const char *path) {
 
 // Skinned glTF to skin blob
 
-buffer_t *util_skin_blob_create(char *name, int vc, float *pos, float *nor, float *tex, int ic, uint32_t *ind, uint16_t *joints, float *weights, int jc, int fc,
+buffer_t *ops_skin_blob_create(char *name, int vc, float *pos, float *nor, float *tex, int ic, uint32_t *ind, uint16_t *joints, float *weights, int jc, int fc,
                                 float *mats, int *parents, float *heads, float *tails);
 
 buffer_t *io_gltf_skin_blob(char *buf, size_t size, const char *path) {
@@ -1531,7 +1531,7 @@ buffer_t *io_gltf_skin_blob(char *buf, size_t size, const char *path) {
 		}
 	}
 
-	buffer_t *blob = util_skin_blob_create(mesh_node->name ? mesh_node->name : "", vc, pos, nor, tex, ic, ind, joints, weights, jc, fc, mats, NULL, NULL, NULL);
+	buffer_t *blob = ops_skin_blob_create(mesh_node->name ? mesh_node->name : "", vc, pos, nor, tex, ic, ind, joints, weights, jc, fc, mats, NULL, NULL, NULL);
 	free(pos);
 	free(nor);
 	free(tex);

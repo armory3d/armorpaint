@@ -1,6 +1,6 @@
 #include "../global.h"
 
-void util_draw_dashed_rect(f32 x, f32 y, f32 w, f32 h) {
+void ops_draw_dashed_rect(f32 x, f32 y, f32 w, f32 h) {
 	f32 dash = 4.0 * UI_SCALE();
 	for (f32 t = 0.0; t < w; t += dash * 2.0) {
 		f32 l = math_min(dash, w - t);
@@ -14,7 +14,7 @@ void util_draw_dashed_rect(f32 x, f32 y, f32 w, f32 h) {
 	}
 }
 
-void util_draw_dashed_lines(f32_array_t *pts, bool closed) {
+void ops_draw_dashed_lines(f32_array_t *pts, bool closed) {
 	f32 dash = 4.0 * UI_SCALE();
 	f32 t    = 0.0;
 	i32 n    = pts->length / 2;
@@ -40,9 +40,9 @@ void util_draw_dashed_lines(f32_array_t *pts, bool closed) {
 	}
 }
 
-void util_draw_select_shape(f32 x, f32 y, f32 w, f32 h) {
+void ops_draw_select_shape(f32 x, f32 y, f32 w, f32 h) {
 	if (g_context->select_mode == SELECT_MODE_RECTANGLE) {
-		util_draw_dashed_rect(x, y, w, h);
+		ops_draw_dashed_rect(x, y, w, h);
 		return;
 	}
 	f32_array_t *pts = f32_array_create(0);
@@ -53,7 +53,7 @@ void util_draw_select_shape(f32 x, f32 y, f32 w, f32 h) {
 			f32_array_push(pts, x + w * 0.5 + math_cos(a) * w * 0.5);
 			f32_array_push(pts, y + h * 0.5 + math_sin(a) * h * 0.5);
 		}
-		util_draw_dashed_lines(pts, true);
+		ops_draw_dashed_lines(pts, true);
 	}
 	else if (g_context->select_points != NULL) {
 		f32_array_t *src = g_context->select_points;
@@ -66,7 +66,7 @@ void util_draw_select_shape(f32 x, f32 y, f32 w, f32 h) {
 			f32_array_push(pts, y + g_context->select_cursor_y * h);
 		}
 		if (pts->length >= 4) {
-			util_draw_dashed_lines(pts, !g_context->select_dragging);
+			ops_draw_dashed_lines(pts, !g_context->select_dragging);
 		}
 	}
 	array_free(pts);

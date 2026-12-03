@@ -1,21 +1,21 @@
 
 #include "../global.h"
 
-f32_array_t *util_clone_f32_array(f32_array_t *f32a) {
+f32_array_t *ops_clone_f32_array(f32_array_t *f32a) {
 	if (f32a == NULL) {
 		return NULL;
 	}
 	return f32_array_create_from_array(f32a);
 }
 
-u8_array_t *util_clone_u8_array(u8_array_t *u8a) {
+u8_array_t *ops_clone_u8_array(u8_array_t *u8a) {
 	if (u8a == NULL) {
 		return NULL;
 	}
 	return u8_array_create_from_array(u8a);
 }
 
-ui_node_socket_t_array_t *util_clone_canvas_sockets(ui_node_socket_t_array_t *sockets) {
+ui_node_socket_t_array_t *ops_clone_canvas_sockets(ui_node_socket_t_array_t *sockets) {
 	if (sockets == NULL) {
 		return NULL;
 	}
@@ -27,7 +27,7 @@ ui_node_socket_t_array_t *util_clone_canvas_sockets(ui_node_socket_t_array_t *so
 		s->name             = string_copy(sockets->buffer[i]->name);
 		s->type             = string_copy(sockets->buffer[i]->type);
 		s->color            = sockets->buffer[i]->color;
-		s->default_value    = util_clone_f32_array(sockets->buffer[i]->default_value);
+		s->default_value    = ops_clone_f32_array(sockets->buffer[i]->default_value);
 		s->min              = sockets->buffer[i]->min;
 		s->max              = sockets->buffer[i]->max;
 		s->precision        = sockets->buffer[i]->precision;
@@ -37,7 +37,7 @@ ui_node_socket_t_array_t *util_clone_canvas_sockets(ui_node_socket_t_array_t *so
 	return r;
 }
 
-ui_node_button_t_array_t *util_clone_canvas_buttons(ui_node_button_t_array_t *buttons) {
+ui_node_button_t_array_t *ops_clone_canvas_buttons(ui_node_button_t_array_t *buttons) {
 	if (buttons == NULL) {
 		return NULL;
 	}
@@ -47,8 +47,8 @@ ui_node_button_t_array_t *util_clone_canvas_buttons(ui_node_button_t_array_t *bu
 		b->name             = string_copy(buttons->buffer[i]->name);
 		b->type             = string_copy(buttons->buffer[i]->type);
 		b->output           = buttons->buffer[i]->output;
-		b->default_value    = util_clone_f32_array(buttons->buffer[i]->default_value);
-		b->data             = util_clone_u8_array(buttons->buffer[i]->data);
+		b->default_value    = ops_clone_f32_array(buttons->buffer[i]->default_value);
+		b->data             = ops_clone_u8_array(buttons->buffer[i]->data);
 		b->min              = buttons->buffer[i]->min;
 		b->max              = buttons->buffer[i]->max;
 		b->precision        = buttons->buffer[i]->precision;
@@ -58,7 +58,7 @@ ui_node_button_t_array_t *util_clone_canvas_buttons(ui_node_button_t_array_t *bu
 	return r;
 }
 
-ui_node_t *util_clone_canvas_node(ui_node_t *n) {
+ui_node_t *ops_clone_canvas_node(ui_node_t *n) {
 	if (n == NULL) {
 		return NULL;
 	}
@@ -76,31 +76,31 @@ ui_node_t *util_clone_canvas_node(ui_node_t *n) {
 		_length           = n->inputs->length;
 		n->inputs->length = 9;
 	}
-	r->inputs = util_clone_canvas_sockets(n->inputs);
+	r->inputs = ops_clone_canvas_sockets(n->inputs);
 	if (_length != 0) {
 		n->inputs->length = _length;
 	}
 
-	r->outputs = util_clone_canvas_sockets(n->outputs);
-	r->buttons = util_clone_canvas_buttons(n->buttons);
+	r->outputs = ops_clone_canvas_sockets(n->outputs);
+	r->buttons = ops_clone_canvas_buttons(n->buttons);
 	r->width   = n->width;
 	r->flags   = n->flags;
 	return r;
 }
 
-ui_node_t_array_t *util_clone_canvas_nodes(ui_node_t_array_t *nodes) {
+ui_node_t_array_t *ops_clone_canvas_nodes(ui_node_t_array_t *nodes) {
 	if (nodes == NULL) {
 		return NULL;
 	}
 	ui_node_t_array_t *r = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < nodes->length; ++i) {
-		ui_node_t *n = util_clone_canvas_node(nodes->buffer[i]);
+		ui_node_t *n = ops_clone_canvas_node(nodes->buffer[i]);
 		any_array_push(r, n);
 	}
 	return r;
 }
 
-ui_node_link_t_array_t *util_clone_canvas_links(ui_node_link_t_array_t *links) {
+ui_node_link_t_array_t *ops_clone_canvas_links(ui_node_link_t_array_t *links) {
 	if (links == NULL) {
 		return NULL;
 	}
@@ -117,18 +117,18 @@ ui_node_link_t_array_t *util_clone_canvas_links(ui_node_link_t_array_t *links) {
 	return r;
 }
 
-ui_node_canvas_t *util_clone_canvas(ui_node_canvas_t *c) {
+ui_node_canvas_t *ops_clone_canvas(ui_node_canvas_t *c) {
 	if (c == NULL) {
 		return NULL;
 	}
 	ui_node_canvas_t *r = calloc(1, sizeof(ui_node_canvas_t));
 	r->name             = string_copy(c->name);
-	r->nodes            = util_clone_canvas_nodes(c->nodes);
-	r->links            = util_clone_canvas_links(c->links);
+	r->nodes            = ops_clone_canvas_nodes(c->nodes);
+	r->links            = ops_clone_canvas_links(c->links);
 	return r;
 }
 
-swatch_color_t *util_clone_swatch_color(swatch_color_t *s) {
+swatch_color_t *ops_clone_swatch_color(swatch_color_t *s) {
 	swatch_color_t *r = calloc(1, sizeof(swatch_color_t));
 	r->base           = s->base;
 	r->opacity        = s->opacity;

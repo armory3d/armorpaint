@@ -9,7 +9,7 @@ typedef struct {
 	f32 sina;
 } rotated_rect_t;
 
-static rotated_rect_t util_stencil_rotated_rect(f32 cx, f32 cy, f32 w, f32 h, f32 angle) {
+static rotated_rect_t ops_stencil_rotated_rect(f32 cx, f32 cy, f32 w, f32 h, f32 angle) {
 	rotated_rect_t r;
 	r.cx   = cx;
 	r.cy   = cy;
@@ -20,28 +20,28 @@ static rotated_rect_t util_stencil_rotated_rect(f32 cx, f32 cy, f32 w, f32 h, f3
 	return r;
 }
 
-static void util_stencil_to_screen(rotated_rect_t *r, f32 lx, f32 ly, f32 *x, f32 *y) {
+static void ops_stencil_to_screen(rotated_rect_t *r, f32 lx, f32 ly, f32 *x, f32 *y) {
 	*x = r->cx + lx * r->cosa - ly * r->sina;
 	*y = r->cy + lx * r->sina + ly * r->cosa;
 }
 
-static void util_stencil_to_local(rotated_rect_t *r, f32 x, f32 y, f32 *lx, f32 *ly) {
+static void ops_stencil_to_local(rotated_rect_t *r, f32 x, f32 y, f32 *lx, f32 *ly) {
 	f32 dx = x - r->cx;
 	f32 dy = y - r->cy;
 	*lx    = dx * r->cosa + dy * r->sina;
 	*ly    = -dx * r->sina + dy * r->cosa;
 }
 
-static bool util_stencil_hit(f32 lx, f32 ly, f32 hx, f32 hy, f32 radius) {
+static bool ops_stencil_hit(f32 lx, f32 ly, f32 hx, f32 hy, f32 radius) {
 	return math_abs(lx - hx) < radius && math_abs(ly - hy) < radius;
 }
 
-static bool util_stencil_hit_corner(rotated_rect_t *r, f32 lx, f32 ly) {
-	return util_stencil_hit(lx, ly, -r->w / 2.0, -r->h / 2.0, 8) || util_stencil_hit(lx, ly, r->w / 2.0, -r->h / 2.0, 8) ||
-	       util_stencil_hit(lx, ly, -r->w / 2.0, r->h / 2.0, 8) || util_stencil_hit(lx, ly, r->w / 2.0, r->h / 2.0, 8);
+static bool ops_stencil_hit_corner(rotated_rect_t *r, f32 lx, f32 ly) {
+	return ops_stencil_hit(lx, ly, -r->w / 2.0, -r->h / 2.0, 8) || ops_stencil_hit(lx, ly, r->w / 2.0, -r->h / 2.0, 8) ||
+	       ops_stencil_hit(lx, ly, -r->w / 2.0, r->h / 2.0, 8) || ops_stencil_hit(lx, ly, r->w / 2.0, r->h / 2.0, 8);
 }
 
-static void util_stencil_draw_image(gpu_texture_t *img, rotated_rect_t *r) {
+static void ops_stencil_draw_image(gpu_texture_t *img, rotated_rect_t *r) {
 	mat3_t m = {0};
 	m.m00    = r->cosa;
 	m.m10    = -r->sina * r->h / r->w;
@@ -55,11 +55,11 @@ static void util_stencil_draw_image(gpu_texture_t *img, rotated_rect_t *r) {
 	draw_set_transform(mat3_nan());
 }
 
-static void util_stencil_draw_handles(rotated_rect_t *r) {
+static void ops_stencil_draw_handles(rotated_rect_t *r) {
 	f32 corners[8];
 	f32 signs[8] = {-1, -1, 1, -1, 1, 1, -1, 1};
 	for (i32 i = 0; i < 4; ++i) {
-		util_stencil_to_screen(r, signs[i * 2] * r->w / 2.0, signs[i * 2 + 1] * r->h / 2.0, &corners[i * 2], &corners[i * 2 + 1]);
+		ops_stencil_to_screen(r, signs[i * 2] * r->w / 2.0, signs[i * 2 + 1] * r->h / 2.0, &corners[i * 2], &corners[i * 2 + 1]);
 	}
 	// Outline
 	for (i32 i = 0; i < 4; ++i) {
@@ -73,27 +73,27 @@ static void util_stencil_draw_handles(rotated_rect_t *r) {
 	// Rotate
 	f32 x;
 	f32 y;
-	util_stencil_to_screen(r, 0, -r->h / 2.0, &x, &y);
+	ops_stencil_to_screen(r, 0, -r->h / 2.0, &x, &y);
 	draw_filled_circle(x, y, 8, 0);
 }
 
-static rotated_rect_t util_stencil_brush_rect() {
+static rotated_rect_t ops_stencil_brush_rect() {
 	rect_t *s = ui_base_get_brush_stencil_rect();
-	return util_stencil_rotated_rect(s->x + s->w / 2.0, s->y + s->h / 2.0, s->w, s->h, g_context->brush_stencil_angle);
+	return ops_stencil_rotated_rect(s->x + s->w / 2.0, s->y + s->h / 2.0, s->w, s->h, g_context->brush_stencil_angle);
 }
 
-void util_stencil_transform() {
-	if (util_stencil_view_image_transform()) {
+void ops_stencil_transform() {
+	if (ops_stencil_view_image_transform()) {
 		return;
 	}
 	if (g_context->brush_stencil_image != NULL && keymap_shortcut(any_map_get(g_keymap, "stencil_transform"), SHORTCUT_TYPE_DOWN)) {
-		rotated_rect_t r = util_stencil_brush_rect();
+		rotated_rect_t r = ops_stencil_brush_rect();
 		if (mouse_started("left")) {
 			f32 lx;
 			f32 ly;
-			util_stencil_to_local(&r, mouse_x, mouse_y, &lx, &ly);
-			g_context->brush_stencil_scaling  = util_stencil_hit_corner(&r, lx, ly);
-			g_context->brush_stencil_rotating = util_stencil_hit(lx, ly, 0, -r.h / 2.0, 16);
+			ops_stencil_to_local(&r, mouse_x, mouse_y, &lx, &ly);
+			g_context->brush_stencil_scaling  = ops_stencil_hit_corner(&r, lx, ly);
+			g_context->brush_stencil_rotating = ops_stencil_hit(lx, ly, 0, -r.h / 2.0, 16);
 		}
 		f32 _scale = g_context->brush_stencil_scale;
 		if (mouse_down("left")) {
@@ -126,15 +126,15 @@ void util_stencil_transform() {
 	}
 }
 
-void util_stencil_render() {
-	rotated_rect_t r = util_stencil_brush_rect();
+void ops_stencil_render() {
+	rotated_rect_t r = ops_stencil_brush_rect();
 	if (!keymap_shortcut(any_map_get(g_keymap, "stencil_hide"), SHORTCUT_TYPE_DOWN)) {
 		draw_set_color(0x88ffffff);
-		util_stencil_draw_image(g_context->brush_stencil_image, &r);
+		ops_stencil_draw_image(g_context->brush_stencil_image, &r);
 		draw_set_color(0xffffffff);
 	}
 	if (base_ui_enabled && keymap_shortcut(any_map_get(g_keymap, "stencil_transform"), SHORTCUT_TYPE_DOWN)) {
-		util_stencil_draw_handles(&r);
+		ops_stencil_draw_handles(&r);
 	}
 }
 
@@ -148,15 +148,15 @@ typedef enum {
 static f32 view_image_start_dist;
 static f32 view_image_start_scale;
 
-static rotated_rect_t util_stencil_view_image_rect(gpu_texture_t *img) {
+static rotated_rect_t ops_stencil_view_image_rect(gpu_texture_t *img) {
 	f32 vh = base_h();
 	f32 h  = g_context->view_image_scale * vh;
 	f32 w  = img->width * (h / (f32)img->height);
-	return util_stencil_rotated_rect(base_view_x(0) + g_context->view_image_x * base_view_w(), base_appy + g_context->view_image_y * vh, w, h,
+	return ops_stencil_rotated_rect(base_view_x(0) + g_context->view_image_x * base_view_w(), base_appy + g_context->view_image_y * vh, w, h,
 	                                 g_context->view_image_angle);
 }
 
-gpu_texture_t *util_stencil_view_image() {
+gpu_texture_t *ops_stencil_view_image() {
 	asset_t *asset = g_context->view_image;
 	if (asset == NULL) {
 		return NULL;
@@ -168,7 +168,7 @@ gpu_texture_t *util_stencil_view_image() {
 	return project_get_image(asset);
 }
 
-void util_stencil_view_image_open(asset_t *asset, f32 x, f32 y) {
+void ops_stencil_view_image_open(asset_t *asset, f32 x, f32 y) {
 	g_context->view_image         = asset;
 	g_context->view_image_x       = x;
 	g_context->view_image_y       = y;
@@ -178,13 +178,13 @@ void util_stencil_view_image_open(asset_t *asset, f32 x, f32 y) {
 	g_context->view_image_action  = VIEW_IMAGE_ACTION_NONE;
 }
 
-void util_stencil_view_image_close() {
+void ops_stencil_view_image_close() {
 	g_context->view_image        = NULL;
 	g_context->view_image_action = VIEW_IMAGE_ACTION_NONE;
 }
 
-bool util_stencil_view_image_transform() {
-	gpu_texture_t *img = util_stencil_view_image();
+bool ops_stencil_view_image_transform() {
+	gpu_texture_t *img = ops_stencil_view_image();
 	if (img == NULL || !base_view3d_show) {
 		return false;
 	}
@@ -195,24 +195,24 @@ bool util_stencil_view_image_transform() {
 		return false;
 	}
 
-	rotated_rect_t r = util_stencil_view_image_rect(img);
+	rotated_rect_t r = ops_stencil_view_image_rect(img);
 	f32            lx;
 	f32            ly;
-	util_stencil_to_local(&r, mouse_x, mouse_y, &lx, &ly);
+	ops_stencil_to_local(&r, mouse_x, mouse_y, &lx, &ly);
 	bool over = math_abs(lx) < r.w / 2.0 + 8 && math_abs(ly) < r.h / 2.0 + 8;
 
 	if (mouse_started("left") && context_in_3d_view()) {
-		if (util_stencil_hit(lx, ly, 0, r.h / 2.0, 10)) {
-			util_stencil_view_image_close();
+		if (ops_stencil_hit(lx, ly, 0, r.h / 2.0, 10)) {
+			ops_stencil_view_image_close();
 			return true;
 		}
-		if (util_stencil_hit(lx, ly, -r.w / 2.0, -r.h / 2.0, 8) || util_stencil_hit(lx, ly, r.w / 2.0, -r.h / 2.0, 8) ||
-		    util_stencil_hit(lx, ly, -r.w / 2.0, r.h / 2.0, 8) || util_stencil_hit(lx, ly, r.w / 2.0, r.h / 2.0, 8)) {
+		if (ops_stencil_hit(lx, ly, -r.w / 2.0, -r.h / 2.0, 8) || ops_stencil_hit(lx, ly, r.w / 2.0, -r.h / 2.0, 8) ||
+		    ops_stencil_hit(lx, ly, -r.w / 2.0, r.h / 2.0, 8) || ops_stencil_hit(lx, ly, r.w / 2.0, r.h / 2.0, 8)) {
 			g_context->view_image_action = VIEW_IMAGE_ACTION_SCALE;
 			view_image_start_dist        = math_max(math_sqrt(lx * lx + ly * ly), 1.0);
 			view_image_start_scale       = g_context->view_image_scale;
 		}
-		else if (util_stencil_hit(lx, ly, 0, -r.h / 2.0, 16)) {
+		else if (ops_stencil_hit(lx, ly, 0, -r.h / 2.0, 16)) {
 			g_context->view_image_action = VIEW_IMAGE_ACTION_ROTATE;
 		}
 		else if (over) {
@@ -240,23 +240,23 @@ bool util_stencil_view_image_transform() {
 	return g_context->view_image_action != VIEW_IMAGE_ACTION_NONE;
 }
 
-void util_stencil_view_image_render() {
-	gpu_texture_t *img = util_stencil_view_image();
+void ops_stencil_view_image_render() {
+	gpu_texture_t *img = ops_stencil_view_image();
 	if (img == NULL || !base_view3d_show) {
 		return;
 	}
-	rotated_rect_t r = util_stencil_view_image_rect(img);
+	rotated_rect_t r = ops_stencil_view_image_rect(img);
 	draw_scissor(base_view_x(0), base_appy, base_view_w(), base_h());
 	if (!keymap_shortcut(any_map_get(g_keymap, "stencil_hide"), SHORTCUT_TYPE_DOWN)) {
 		draw_set_color(color_from_floats(1, 1, 1, g_context->view_image_opacity));
-		util_stencil_draw_image(img, &r);
+		ops_stencil_draw_image(img, &r);
 		draw_set_color(0xffffffff);
 	}
 	if (base_ui_enabled && keymap_shortcut(any_map_get(g_keymap, "stencil_transform"), SHORTCUT_TYPE_DOWN)) {
-		util_stencil_draw_handles(&r);
+		ops_stencil_draw_handles(&r);
 		f32 x;
 		f32 y;
-		util_stencil_to_screen(&r, 0, r.h / 2.0, &x, &y);
+		ops_stencil_to_screen(&r, 0, r.h / 2.0, &x, &y);
 		draw_set_color(0xff000000);
 		draw_filled_circle(x, y, 10, 0);
 		draw_set_color(0xffffffff);

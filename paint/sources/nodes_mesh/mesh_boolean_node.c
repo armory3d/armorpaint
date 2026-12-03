@@ -8,15 +8,15 @@ mesh_geo_t *nodes_mesh_geo_boolean(mesh_geo_t *a, mesh_geo_t *b, i32 op) {
 		bool keep_a = op == MESH_BOOLEAN_DIFFERENCE || (op == MESH_BOOLEAN_UNION && b->index_count == 0);
 		bool keep_b = op == MESH_BOOLEAN_UNION && !keep_a;
 		if (!keep_a && !keep_b) {
-			util_geo_free(b);
-			b = util_geo_create(0, 0);
+			ops_geo_free(b);
+			b = ops_geo_create(0, 0);
 		}
-		util_geo_free(keep_a ? b : a);
+		ops_geo_free(keep_a ? b : a);
 		return keep_a ? a : b;
 	}
-	mesh_geo_t *g = util_csg_boolean(a, b, op);
-	util_geo_free(a);
-	util_geo_free(b);
+	mesh_geo_t *g = ops_csg_boolean(a, b, op);
+	ops_geo_free(a);
+	ops_geo_free(b);
 	nodes_mesh_eval_unwrap = true;
 	return g;
 }

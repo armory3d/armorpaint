@@ -161,22 +161,22 @@ void ui_base_update(void *_) {
 
 	if (base_ui_enabled) {
 		render_gizmo_update();
-		util_layer_update_path();
-		util_touch_update();
-		util_stencil_transform();
-		util_select_update();
-		util_shape_tool_update();
-		util_text_tool_update();
-		util_path_tool_update();
-		util_layer_check_path_grab();
-		util_brush_update();
-		util_layer_update_preview();
-		util_shortcut_undo_redo();
-		util_shortcut_global();
-		util_shortcut_brush();
-		util_shortcut_viewport();
+		ops_layer_update_path();
+		ops_touch_update();
+		ops_stencil_transform();
+		ops_select_update();
+		ops_shape_tool_update();
+		ops_text_tool_update();
+		ops_path_tool_update();
+		ops_layer_check_path_grab();
+		ops_brush_update();
+		ops_layer_update_preview();
+		ops_shortcut_undo_redo();
+		ops_shortcut_global();
+		ops_shortcut_brush();
+		ops_shortcut_viewport();
 		ui_toolbar_update();
-		util_particle_update();
+		ops_particle_update();
 	}
 
 	string_array_t *keys = map_keys(g_plugins);
@@ -189,7 +189,7 @@ void ui_base_update(void *_) {
 	array_free(keys);
 	free(keys);
 
-	util_cursor_render(_);
+	ops_cursor_render(_);
 
 	if (!ui_base_show && g_config->touch_ui) {
 		g_ui->input_enabled = true;

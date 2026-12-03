@@ -49,7 +49,7 @@ slot_material_t *slot_material_create(shader_data_t *m, ui_node_canvas_t *c) {
 	}
 	raw->data = m;
 
-	i32 w           = util_render_material_preview_size;
+	i32 w           = ops_render_material_preview_size;
 	i32 w_icon      = ui_base_asset_icon_size();
 	raw->image      = gpu_create_render_target(w, w, GPU_TEXTURE_FORMAT_RGBA64);
 	raw->image_icon = gpu_create_render_target(w_icon, w_icon, GPU_TEXTURE_FORMAT_RGBA64);
@@ -60,13 +60,13 @@ slot_material_t *slot_material_create(shader_data_t *m, ui_node_canvas_t *c) {
 			slot_material_default_canvas = b;
 		}
 		ui_node_canvas_t *decoded = armpack_decode(slot_material_default_canvas);
-		raw->canvas               = util_clone_canvas(decoded);
+		raw->canvas               = ops_clone_canvas(decoded);
 		free(decoded);
 		i32 id            = (raw->id + 1);
 		raw->canvas->name = string("Material %d", id);
 	}
 	else {
-		raw->canvas = util_clone_canvas(c);
+		raw->canvas = ops_clone_canvas(c);
 	}
 	raw->canvas->name = string_copy(slot_material_unique_name(raw->canvas, raw->canvas->name));
 

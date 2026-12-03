@@ -146,11 +146,11 @@ static mesh_geo_t *nodes_mesh_script_track(mesh_geo_t *g) {
 // Mesh handed over by a script with out of range counts, indices and values dropped, copied or fixed in place
 static mesh_geo_t *nodes_mesh_script_clean(mesh_geo_t *g, bool in_place) {
 	if (g == NULL || g->pos == NULL || g->nor == NULL || g->tex == NULL || g->ind == NULL) {
-		return util_geo_create(0, 0);
+		return ops_geo_create(0, 0);
 	}
 	i32         vertex_count = g->vertex_count < 0 ? 0 : (g->vertex_count > g->vertex_capacity ? g->vertex_capacity : g->vertex_count);
 	i32         index_count  = g->index_count < 0 ? 0 : (g->index_count > g->index_capacity ? g->index_capacity : g->index_count);
-	mesh_geo_t *c            = in_place ? g : util_geo_create(vertex_count, index_count - index_count % 3);
+	mesh_geo_t *c            = in_place ? g : ops_geo_create(vertex_count, index_count - index_count % 3);
 	for (i32 i = 0; i < vertex_count * 3; ++i) {
 		c->pos[i] = isfinite(g->pos[i]) ? g->pos[i] : 0.0;
 		c->nor[i] = isfinite(g->nor[i]) ? g->nor[i] : 0.0;
@@ -177,7 +177,7 @@ static mesh_geo_t *nodes_mesh_script_arg(mesh_geo_t *g) {
 
 // Mesh the script node received, edited in place or replaced with mesh_geo_output()
 mesh_geo_t *mesh_geo_input() {
-	return nodes_mesh_script_in != NULL ? nodes_mesh_script_in : util_geo_create(0, 0);
+	return nodes_mesh_script_in != NULL ? nodes_mesh_script_in : ops_geo_create(0, 0);
 }
 
 void mesh_geo_output(mesh_geo_t *g) {
@@ -188,7 +188,7 @@ void mesh_geo_output(mesh_geo_t *g) {
 
 // The functions below leave their arguments as they are and return a new mesh
 mesh_geo_t *mesh_geo_create(i32 vertex_count, i32 index_count) {
-	return nodes_mesh_script_track(util_geo_create(vertex_count < 0 ? 0 : vertex_count, index_count < 0 ? 0 : index_count));
+	return nodes_mesh_script_track(ops_geo_create(vertex_count < 0 ? 0 : vertex_count, index_count < 0 ? 0 : index_count));
 }
 
 mesh_geo_t *mesh_geo_copy(mesh_geo_t *g) {
@@ -343,7 +343,7 @@ mesh_geo_t *mesh_geo_input_mesh(char *name) {
 			}
 		}
 	}
-	return nodes_mesh_script_track(util_geo_create(0, 0));
+	return nodes_mesh_script_track(ops_geo_create(0, 0));
 }
 
 // Pixels of the image or layer mask node linked to an input added to the script node, read during the script.
@@ -450,7 +450,7 @@ mesh_geo_t *mesh_script_node_eval(ui_node_t *node) {
 		if (inputs[i] != NULL) {
 			mesh_geo_t *raw = inputs[i];
 			inputs[i]       = nodes_mesh_script_track(nodes_mesh_script_arg(raw));
-			util_geo_free(raw);
+			ops_geo_free(raw);
 		}
 	}
 
@@ -461,7 +461,7 @@ mesh_geo_t *mesh_script_node_eval(ui_node_t *node) {
 	minic_ctx_free(minic_eval_named(text, "mesh script"));
 #endif
 	if (minic_error_count == errors) {
-		util_geo_free(g);
+		ops_geo_free(g);
 		g = NULL;
 		for (i32 i = 0; i < nodes_mesh_script_count; ++i) {
 			if (nodes_mesh_script_geos[i] == nodes_mesh_script_out) {
@@ -469,7 +469,7 @@ mesh_geo_t *mesh_script_node_eval(ui_node_t *node) {
 				nodes_mesh_script_geos[i] = nodes_mesh_script_geos[--nodes_mesh_script_count];
 				g                         = nodes_mesh_script_clean(nodes_mesh_script_out, true);
 				if (g != nodes_mesh_script_out) {
-					util_geo_free(nodes_mesh_script_out);
+					ops_geo_free(nodes_mesh_script_out);
 				}
 				break;
 			}
@@ -480,7 +480,7 @@ mesh_geo_t *mesh_script_node_eval(ui_node_t *node) {
 	}
 
 	for (i32 i = 0; i < nodes_mesh_script_count; ++i) {
-		util_geo_free(nodes_mesh_script_geos[i]);
+		ops_geo_free(nodes_mesh_script_geos[i]);
 	}
 	nodes_mesh_script_count   = 0;
 	nodes_mesh_script_in      = NULL;

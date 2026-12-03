@@ -175,7 +175,7 @@ void ui_nodes_traverse_group(ui_node_canvas_t_array_t *mgroups, ui_node_canvas_t
 					any_array_push(canvases, g->canvas);
 				}
 				ui_node_canvas_t *group = ui_nodes_get_group(canvases, n->name);
-				any_array_push(mgroups, util_clone_canvas(group));
+				any_array_push(mgroups, ops_clone_canvas(group));
 				ui_nodes_traverse_group(mgroups, group);
 			}
 		}
@@ -273,7 +273,7 @@ void ui_nodes_capture_output() {
 	ui_nodes_t       *ui_nodes = ui_nodes_get_nodes();
 	ui_node_canvas_t *c        = ui_nodes_get_canvas(true);
 	ui_node_t        *sel      = ui_get_node(c->nodes, ui_nodes->nodes_selected_id->buffer[0]);
-	util_texture_capture_output(ui_nodes_get_node_preview_image(sel), "node_preview");
+	ops_texture_capture_output(ui_nodes_get_node_preview_image(sel), "node_preview");
 }
 
 void ui_viewnodes_on_canvas_capture_output(void *_) {
@@ -336,9 +336,9 @@ void ui_nodes_recompile() {
 	if (ui_nodes_recompile_mat) {
 		if (ui_nodes_canvas_type == CANVAS_TYPE_BRUSH) {
 			make_material_parse_brush();
-			util_render_make_brush_preview();
+			ops_render_make_brush_preview();
 			if (slot_layer_is_path(g_context->layer)) {
-				util_layer_repaint_path(g_context->layer);
+				ops_layer_repaint_path(g_context->layer);
 			}
 			ui_dock_redraw(TAB_AREA_SIDEBAR1);
 		}
@@ -352,7 +352,7 @@ void ui_nodes_recompile() {
 				layers_update_path_layers();
 			}
 			else {
-				util_render_make_material_preview();
+				ops_render_make_material_preview();
 			}
 
 			if (ui_view2d_show && ui_view2d_type == VIEW_2D_TYPE_NODE) {
@@ -373,18 +373,18 @@ void ui_nodes_recompile() {
 		if (ui_nodes_canvas_type == CANVAS_TYPE_MATERIAL) {
 			if (layers_is_fill_material()) {
 				layers_update_fill_layers_keep_paint();
-				util_render_make_material_preview();
+				ops_render_make_material_preview();
 			}
 			if (layers_is_path_material()) {
 				layers_update_path_layers();
-				util_render_make_material_preview();
+				ops_render_make_material_preview();
 			}
 			tab_meshes_refresh_overrides(g_context->material);
 		}
 
 		bool decal = context_is_decal();
 		if (decal) {
-			util_render_make_decal_preview();
+			ops_render_make_decal_preview();
 		}
 
 		ui_dock_redraw(TAB_AREA_SIDEBAR0);
@@ -398,7 +398,7 @@ ui_node_t *ui_nodes_make_group_node(ui_node_canvas_t *group_canvas, ui_nodes_t *
 }
 
 ui_node_t *ui_nodes_make_group_node_from(ui_node_t *def, ui_node_canvas_t *group_canvas, ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
-	ui_node_t *node         = util_clone_canvas_node(def);
+	ui_node_t *node         = ops_clone_canvas_node(def);
 	node->name              = string_copy(group_canvas->name);
 	node->id                = ui_next_node_id(canvas->nodes);
 	node->x                 = ui_nodes_get_node_x();
@@ -477,8 +477,8 @@ void ui_nodes_make_node_preview(ui_node_t *node) {
 		}
 	}
 
-	i32            pw  = string_equals(node->type, "TEX_SKY") ? config_get_texture_res_x() : util_render_node_preview_size;
-	i32            ph  = string_equals(node->type, "TEX_SKY") ? math_max(config_get_texture_res_y() / 2, 1) : util_render_node_preview_size;
+	i32            pw  = string_equals(node->type, "TEX_SKY") ? config_get_texture_res_x() : ops_render_node_preview_size;
+	i32            ph  = string_equals(node->type, "TEX_SKY") ? math_max(config_get_texture_res_y() / 2, 1) : ops_render_node_preview_size;
 	gpu_texture_t *img = any_imap_get(g_context->node_preview_map, node->id);
 	if (img == NULL || img->width != pw || img->height != ph) {
 		if (img != NULL) {
@@ -489,7 +489,7 @@ void ui_nodes_make_node_preview(ui_node_t *node) {
 	}
 
 	ui_nodes_hwnd->redraws = 2;
-	util_render_make_node_preview(current_canvas, node, img, group_canvas, group_canvas != NULL ? group_parents : NULL);
+	ops_render_make_node_preview(current_canvas, node, img, group_canvas, group_canvas != NULL ? group_parents : NULL);
 	array_free(group_parents);
 	free(group_parents);
 }

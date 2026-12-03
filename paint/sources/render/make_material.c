@@ -203,14 +203,14 @@ void make_material_bake_node_preview(ui_node_t *node, ui_node_canvas_t *group, u
 		gpu_texture_t *image = make_material_node_preview_target(passes > 0 ? string_tmp("%s_src", id) : id, res_x, res_y, GPU_TEXTURE_FORMAT_RGBA32);
 
 		parser_material_blur_passthrough = true;
-		util_render_make_node_preview(g_context->material->canvas, node, image, group, parents);
+		ops_render_make_node_preview(g_context->material->canvas, node, image, group, parents);
 		parser_material_blur_passthrough = false;
 
 		if (passes > 0) {
-			util_uv_cache_seam_map(res_x, res_y);
+			ops_uv_cache_seam_map(res_x, res_y);
 			gpu_texture_t *dst = make_material_node_preview_target(id, res_x, res_y, GPU_TEXTURE_FORMAT_RGBA64);
 			gpu_texture_t *tmp = make_material_node_preview_target(string_tmp("%s_tmp", id), res_x, res_y, GPU_TEXTURE_FORMAT_RGBA64);
-			util_uv_blur_seamless(dst, tmp, image, passes);
+			ops_uv_blur_seamless(dst, tmp, image, passes);
 		}
 	}
 	else if (string_equals(node->type, "DIRECT_WARP")) {
@@ -228,7 +228,7 @@ void make_material_bake_node_preview(ui_node_t *node, ui_node_canvas_t *group, u
 		}
 
 		parser_material_warp_passthrough = true;
-		util_render_make_node_preview(g_context->material->canvas, node, image, group, parents);
+		ops_render_make_node_preview(g_context->material->canvas, node, image, group, parents);
 		parser_material_warp_passthrough = false;
 	}
 	else if (string_equals(node->type, "BAKE_CURVATURE")) {

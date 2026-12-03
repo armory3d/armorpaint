@@ -16,7 +16,7 @@ f32       _layers_occlusion;
 f32       _layers_roughness;
 f32       _layers_metallic;
 
-static void util_layer_draw_preview(slot_layer_t *l, gpu_texture_t *target) {
+static void ops_layer_draw_preview(slot_layer_t *l, gpu_texture_t *target) {
 	paint_tex_t type = tab_layers_preview_tex;
 	if (slot_layer_is_mask(l) || (type == PAINT_TEX_NORMAL && l->texpaint_nor == NULL) || (type >= PAINT_TEX_OCCLUSION && l->texpaint_pack == NULL)) {
 		type = PAINT_TEX_BASE;
@@ -46,7 +46,7 @@ static void util_layer_draw_preview(slot_layer_t *l, gpu_texture_t *target) {
 	draw_end();
 }
 
-void util_layer_update_preview() {
+void ops_layer_update_preview() {
 	if (g_context->layers_preview_dirty) {
 		g_context->layers_preview_dirty = false;
 		g_context->layer_preview_dirty  = false;
@@ -63,7 +63,7 @@ void util_layer_update_preview() {
 				continue;
 			}
 
-			util_layer_draw_preview(l, target);
+			ops_layer_draw_preview(l, target);
 		}
 		ui_dock_redraw(TAB_AREA_SIDEBAR0);
 	}
@@ -75,7 +75,7 @@ void util_layer_update_preview() {
 		slot_layer_t  *l      = g_context->layer;
 		gpu_texture_t *target = l->texpaint_preview;
 		if (target != NULL) {
-			util_layer_draw_preview(l, target);
+			ops_layer_draw_preview(l, target);
 			ui_dock_redraw(TAB_AREA_SIDEBAR0);
 		}
 	}
@@ -290,7 +290,7 @@ void layers_commands_merge_pack(gpu_pipeline_t *pipe, gpu_texture_t *i0, gpu_tex
 static void layers_enable_translucency_on_next_frame(void *_) {
 	make_material_parse_mesh_material();
 	make_material_parse_paint_material(false);
-	util_render_make_material_preview();
+	ops_render_make_material_preview();
 }
 
 // The bottom layer alpha is the surface opacity - once something can lower it, meshes turn see-through and stay so
@@ -487,7 +487,7 @@ void layers_update_path_layers() {
 	for (i32 i = 0; i < g_project->_->layers->length; ++i) {
 		slot_layer_t *l = g_project->_->layers->buffer[i];
 		if (slot_layer_is_path(l) && l->path_material == g_context->material) {
-			util_layer_repaint_path(l);
+			ops_layer_repaint_path(l);
 		}
 	}
 }
@@ -672,14 +672,14 @@ void layers_set_object_mask() {
 		bool is_atlas  = atlas_mask > g_project->_->paint_objects->length;
 		if (g_project->_->paint_objects->length > 1 && (g_context->merged_object == NULL || is_atlas || g_context->merged_object_is_atlas)) {
 			mesh_object_t_array_t *visibles = is_atlas ? project_get_atlas_objects(atlas_mask) : NULL;
-			util_mesh_merge(visibles);
+			ops_mesh_merge(visibles);
 		}
 		context_select_paint_object(context_main_object());
 		if (g_context->merged_object != NULL) {
 			g_context->merged_object->base->visible = true;
 		}
 	}
-	util_uv_dilatemap_cached = false;
+	ops_uv_dilatemap_cached = false;
 }
 
 void tab_layers_apply_filter(i32 filter) {
@@ -699,13 +699,13 @@ void tab_layers_apply_filter(i32 filter) {
 		p->base->visible = filter == 0 || (filter_name != NULL && string_equals(p->base->name, filter_name)) || project_is_atlas_object(p);
 	}
 	if (filter == 0 && g_context->merged_object_is_atlas) {
-		util_mesh_merge(NULL);
+		ops_mesh_merge(NULL);
 	}
-	else if (filter > g_project->_->paint_objects->length || util_mesh_udim_active()) {
-		util_mesh_merge(util_mesh_get_visible());
+	else if (filter > g_project->_->paint_objects->length || ops_mesh_udim_active()) {
+		ops_mesh_merge(ops_mesh_get_visible());
 	}
 	layers_set_object_mask();
-	util_uv_uvmap_cached       = false;
+	ops_uv_uvmap_cached       = false;
 	g_context->ddirty          = 2;
 	render_path_raytrace_ready = false;
 }
@@ -923,7 +923,7 @@ void layers_create_filter_on_next_frame(void *_) {
 	}
 
 	layers_update_fill_layer(true);
-	util_render_make_material_preview();
+	ops_render_make_material_preview();
 }
 
 void layers_create_filter() {
@@ -1333,7 +1333,7 @@ static gpu_texture_t *_layers_udim_target(gpu_texture_t **t, gpu_texture_t *like
 
 static gpu_texture_t *_layers_udim_copy(gpu_texture_t **target, gpu_texture_t *src, i32 slot, bool to_tile) {
 	gpu_texture_t *dst    = _layers_udim_target(target, src);
-	i32            stride = util_mesh_atlas_stride();
+	i32            stride = ops_mesh_atlas_stride();
 	f32            cx     = (slot % stride) / (f32)stride;
 	f32            cy     = (slot / stride) / (f32)stride;
 	draw_begin(dst, true, 0x00000000);
@@ -1365,11 +1365,11 @@ slot_layer_t *layers_udim_remap(slot_layer_t *l, gpu_texture_t **mask, i32 slot,
 // Atlas slot of a layer assigned to a single udim tile object, -1 otherwise
 i32 layers_udim_tile_slot(slot_layer_t *l) {
 	i32 mask = slot_layer_get_object_mask(l);
-	if (!util_mesh_udim_active() || l->uv_map == 1 || mask <= 0 || mask > g_project->_->paint_objects->length) {
+	if (!ops_mesh_udim_active() || l->uv_map == 1 || mask <= 0 || mask > g_project->_->paint_objects->length) {
 		return -1;
 	}
-	i32 tile = util_mesh_udim_tile(g_project->_->paint_objects->buffer[mask - 1]->base->name);
-	return tile < 0 ? -1 : util_mesh_udim_slot(tile);
+	i32 tile = ops_mesh_udim_tile(g_project->_->paint_objects->buffer[mask - 1]->base->name);
+	return tile < 0 ? -1 : ops_mesh_udim_slot(tile);
 }
 
 static gpu_texture_t *layers_move_a    = NULL;
@@ -1539,7 +1539,7 @@ slot_layer_t *layers_flatten(bool height_to_normal, slot_layer_t_array_t *layers
 		}
 	}
 
-	if (util_mesh_udim_active()) {
+	if (ops_mesh_udim_active()) {
 		layers_draw_mesh_materials();
 	}
 
@@ -1595,11 +1595,11 @@ void layers_on_resized_on_next_frame(void *_) {
 
 void layers_on_resized() {
 	sys_notify_on_next_frame(&layers_on_resized_on_next_frame, NULL);
-	util_uv_uvmap              = NULL;
-	util_uv_uvmap_cached       = false;
-	util_uv_trianglemap        = NULL;
-	util_uv_trianglemap_cached = false;
-	util_uv_dilatemap_cached   = false;
+	ops_uv_uvmap              = NULL;
+	ops_uv_uvmap_cached       = false;
+	ops_uv_trianglemap        = NULL;
+	ops_uv_trianglemap_cached = false;
+	ops_uv_dilatemap_cached   = false;
 	render_path_raytrace_ready = false;
 }
 
@@ -1653,7 +1653,7 @@ void tab_layers_make_mask_preview_rgba32_on_next_frame(void *_) {
 
 void tab_layers_make_mask_preview_rgba32(slot_layer_t *l) {
 	if (g_context->mask_preview_rgba32 == NULL) {
-		g_context->mask_preview_rgba32 = gpu_create_render_target(util_render_layer_preview_size, util_render_layer_preview_size, GPU_TEXTURE_FORMAT_RGBA32);
+		g_context->mask_preview_rgba32 = gpu_create_render_target(ops_render_layer_preview_size, ops_render_layer_preview_size, GPU_TEXTURE_FORMAT_RGBA32);
 	}
 	// Convert from R8 to RGBA32 for tooltip display
 	if (g_context->mask_preview_last != l) {

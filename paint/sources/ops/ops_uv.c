@@ -1,39 +1,39 @@
 
 #include "../global.h"
 
-buffer_t       *util_uv_dilate_bytes = NULL;
-gpu_pipeline_t *util_uv_pipe_dilate  = NULL;
+buffer_t       *ops_uv_dilate_bytes = NULL;
+gpu_pipeline_t *ops_uv_pipe_dilate  = NULL;
 
-void util_uv_cache_uv_map() {
-	if (util_uv_uvmap != NULL && (util_uv_uvmap->width != config_get_texture_res_x() || util_uv_uvmap->height != config_get_texture_res_y())) {
-		gpu_delete_texture(util_uv_uvmap);
-		util_uv_uvmap        = NULL;
-		util_uv_uvmap_cached = false;
+void ops_uv_cache_uv_map() {
+	if (ops_uv_uvmap != NULL && (ops_uv_uvmap->width != config_get_texture_res_x() || ops_uv_uvmap->height != config_get_texture_res_y())) {
+		gpu_delete_texture(ops_uv_uvmap);
+		ops_uv_uvmap        = NULL;
+		ops_uv_uvmap_cached = false;
 	}
 
-	if (util_uv_uvmap_cached) {
+	if (ops_uv_uvmap_cached) {
 		return;
 	}
 
 	i32 res_x = config_get_texture_res_x();
 	i32 res_y = config_get_texture_res_y();
-	if (util_uv_uvmap == NULL) {
-		util_uv_uvmap = gpu_create_render_target(res_x, res_y, GPU_TEXTURE_FORMAT_RGBA32);
+	if (ops_uv_uvmap == NULL) {
+		ops_uv_uvmap = gpu_create_render_target(res_x, res_y, GPU_TEXTURE_FORMAT_RGBA32);
 	}
 
-	util_uv_uvmap_cached = true;
+	ops_uv_uvmap_cached = true;
 	i32            mask  = slot_layer_get_object_mask(g_context->layer);
 	mesh_object_t *merged =
 	    (mask > 0 && mask <= g_project->_->paint_objects->length) ? g_project->_->paint_objects->buffer[mask - 1] : g_context->merged_object;
-	bool         use_merged = merged != NULL && (g_context->layer_filter == 0 || util_mesh_udim_layer(g_context->layer));
+	bool         use_merged = merged != NULL && (g_context->layer_filter == 0 || ops_mesh_udim_layer(g_context->layer));
 	mesh_data_t *mesh       = use_merged ? merged->data : g_context->paint_object->data;
 
 	i16_array_t *texa = mesh->vertex_arrays->buffer[2]->values;
 	u32_array_t *inda = mesh->index_array;
-	draw_begin(util_uv_uvmap, true, 0x00000000);
+	draw_begin(ops_uv_uvmap, true, 0x00000000);
 	draw_set_color(0xffffffff);
 	f32 strength = res_x > 2048 ? 2.0 : 1.0;
-	f32 f        = (1 / 32767.0) * util_uv_uvmap->width;
+	f32 f        = (1 / 32767.0) * ops_uv_uvmap->width;
 	for (i32 i = 0; i < math_floor(inda->length / 3.0); ++i) {
 		f32 x1 = (texa->buffer[inda->buffer[i * 3] * 2]) * f;
 		f32 x2 = (texa->buffer[inda->buffer[i * 3 + 1] * 2]) * f;
@@ -48,29 +48,29 @@ void util_uv_cache_uv_map() {
 	draw_end();
 }
 
-void util_uv_cache_triangle_map() {
-	if (util_uv_trianglemap != NULL &&
-	    (util_uv_trianglemap->width != config_get_texture_res_x() || util_uv_trianglemap->height != config_get_texture_res_y())) {
-		gpu_delete_texture(util_uv_trianglemap);
-		util_uv_trianglemap        = NULL;
-		util_uv_trianglemap_cached = false;
+void ops_uv_cache_triangle_map() {
+	if (ops_uv_trianglemap != NULL &&
+	    (ops_uv_trianglemap->width != config_get_texture_res_x() || ops_uv_trianglemap->height != config_get_texture_res_y())) {
+		gpu_delete_texture(ops_uv_trianglemap);
+		ops_uv_trianglemap        = NULL;
+		ops_uv_trianglemap_cached = false;
 	}
 
-	if (util_uv_trianglemap_cached) {
+	if (ops_uv_trianglemap_cached) {
 		return;
 	}
 
-	if (util_uv_trianglemap == NULL) {
-		util_uv_trianglemap = gpu_create_render_target(config_get_texture_res_x(), config_get_texture_res_y(), GPU_TEXTURE_FORMAT_RGBA32);
+	if (ops_uv_trianglemap == NULL) {
+		ops_uv_trianglemap = gpu_create_render_target(config_get_texture_res_x(), config_get_texture_res_y(), GPU_TEXTURE_FORMAT_RGBA32);
 	}
 
-	util_uv_trianglemap_cached = true;
+	ops_uv_trianglemap_cached = true;
 	mesh_data_t *merged        = g_context->merged_object != NULL ? g_context->merged_object->data : g_context->paint_object->data;
 	mesh_data_t *mesh          = merged;
 	i16_array_t *texa          = mesh->vertex_arrays->buffer[2]->values;
 	u32_array_t *inda          = mesh->index_array;
-	draw_begin(util_uv_trianglemap, true, 0xff000000);
-	f32 f     = (1 / 32767.0) * util_uv_trianglemap->width;
+	draw_begin(ops_uv_trianglemap, true, 0xff000000);
+	f32 f     = (1 / 32767.0) * ops_uv_trianglemap->width;
 	i32 color = 0xff000001;
 	for (i32 i = 0; i < math_floor(inda->length / 3.0); ++i) {
 		if (color == 0xffffffff)
@@ -88,33 +88,33 @@ void util_uv_cache_triangle_map() {
 	draw_end();
 }
 
-void util_uv_cache_dilate_map() {
-	if (util_uv_dilatemap != NULL && (util_uv_dilatemap->width != config_get_texture_res_x() || util_uv_dilatemap->height != config_get_texture_res_y())) {
-		gpu_delete_texture(util_uv_dilatemap);
-		util_uv_dilatemap        = NULL;
-		util_uv_dilatemap_cached = false;
+void ops_uv_cache_dilate_map() {
+	if (ops_uv_dilatemap != NULL && (ops_uv_dilatemap->width != config_get_texture_res_x() || ops_uv_dilatemap->height != config_get_texture_res_y())) {
+		gpu_delete_texture(ops_uv_dilatemap);
+		ops_uv_dilatemap        = NULL;
+		ops_uv_dilatemap_cached = false;
 	}
 
-	if (util_uv_dilatemap_cached)
+	if (ops_uv_dilatemap_cached)
 		return;
 
-	if (util_uv_dilatemap == NULL) {
-		util_uv_dilatemap = gpu_create_render_target(config_get_texture_res_x(), config_get_texture_res_y(), GPU_TEXTURE_FORMAT_R8);
+	if (ops_uv_dilatemap == NULL) {
+		ops_uv_dilatemap = gpu_create_render_target(config_get_texture_res_x(), config_get_texture_res_y(), GPU_TEXTURE_FORMAT_R8);
 	}
 
-	if (util_uv_pipe_dilate == NULL) {
-		util_uv_pipe_dilate                  = gpu_create_pipeline();
-		util_uv_pipe_dilate->vertex_shader   = sys_get_shader("dilate_map.vert");
-		util_uv_pipe_dilate->fragment_shader = sys_get_shader("dilate_map.frag");
+	if (ops_uv_pipe_dilate == NULL) {
+		ops_uv_pipe_dilate                  = gpu_create_pipeline();
+		ops_uv_pipe_dilate->vertex_shader   = sys_get_shader("dilate_map.vert");
+		ops_uv_pipe_dilate->fragment_shader = sys_get_shader("dilate_map.frag");
 		gpu_vertex_structure_t *vs           = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_I16_4X_NORM);
 		gpu_vertex_structure_add(vs, "nor", GPU_VERTEX_DATA_I16_2X_NORM);
 		gpu_vertex_structure_add(vs, "tex", GPU_VERTEX_DATA_I16_2X_NORM);
-		util_uv_pipe_dilate->input_layout        = vs;
-		util_uv_pipe_dilate->depth_write         = false;
-		util_uv_pipe_dilate->depth_mode          = GPU_COMPARE_MODE_ALWAYS;
-		util_uv_pipe_dilate->color_attachment[0] = GPU_TEXTURE_FORMAT_R8;
-		gpu_pipeline_compile(util_uv_pipe_dilate);
+		ops_uv_pipe_dilate->input_layout        = vs;
+		ops_uv_pipe_dilate->depth_write         = false;
+		ops_uv_pipe_dilate->depth_mode          = GPU_COMPARE_MODE_ALWAYS;
+		ops_uv_pipe_dilate->color_attachment[0] = GPU_TEXTURE_FORMAT_R8;
+		gpu_pipeline_compile(ops_uv_pipe_dilate);
 		// dilate_tex_unpack = getConstantLocation(pipeDilate, "tex_unpack");
 	}
 
@@ -122,27 +122,27 @@ void util_uv_cache_dilate_map() {
 	if (context_layer_filter_used()) {
 		mask = g_context->layer_filter;
 	}
-	bool         use_merged = g_context->merged_object != NULL && (mask == 0 || util_mesh_udim_layer(g_context->layer));
+	bool         use_merged = g_context->merged_object != NULL && (mask == 0 || ops_mesh_udim_layer(g_context->layer));
 	mesh_data_t *geom       = use_merged ? g_context->merged_object->data : g_context->paint_object->data;
-	_gpu_begin(util_uv_dilatemap, NULL, NULL, GPU_CLEAR_COLOR, 0x00000000, 0.0);
-	gpu_set_pipeline(util_uv_pipe_dilate);
+	_gpu_begin(ops_uv_dilatemap, NULL, NULL, GPU_CLEAR_COLOR, 0x00000000, 0.0);
+	gpu_set_pipeline(ops_uv_pipe_dilate);
 	gpu_set_vertex_buffer(geom->_->vertex_buffer);
 	gpu_set_index_buffer(geom->_->index_buffer);
 	gpu_draw();
 	gpu_end();
-	util_uv_dilatemap_cached = true;
-	util_uv_dilate_bytes     = NULL;
-	util_uv_dilatemap_version++;
+	ops_uv_dilatemap_cached = true;
+	ops_uv_dilate_bytes     = NULL;
+	ops_uv_dilatemap_version++;
 }
 
-void _util_uv_check(i32 cx, i32 cy, i32 w, i32 h, i32 r, buffer_t *view, i32_array_t *coords_x, i32_array_t *coords_y) {
+void _ops_uv_check(i32 cx, i32 cy, i32 w, i32 h, i32 r, buffer_t *view, i32_array_t *coords_x, i32_array_t *coords_y) {
 	if (cx < 0 || cx >= w || cy < 0 || cy >= h) {
 		return;
 	}
 	if (buffer_get_u8(view, cy * w + cx) == 255) {
 		return;
 	}
-	if (buffer_get_u8(util_uv_dilate_bytes, cy * r * util_uv_dilatemap->width + cx * r) == 0) {
+	if (buffer_get_u8(ops_uv_dilate_bytes, cy * r * ops_uv_dilatemap->width + cx * r) == 0) {
 		return;
 	}
 	buffer_set_u8(view, cy * w + cx, 255);
@@ -160,12 +160,12 @@ void _util_uv_check(i32 cx, i32 cy, i32 w, i32 h, i32 r, buffer_t *view, i32_arr
 	i32_array_push(coords_y, cy - 1);
 }
 
-void util_uv_cache_uv_island_map() {
-	util_uv_cache_dilate_map();
-	if (util_uv_dilate_bytes == NULL) {
-		util_uv_dilate_bytes = gpu_get_texture_pixels(util_uv_dilatemap);
+void ops_uv_cache_uv_island_map() {
+	ops_uv_cache_dilate_map();
+	if (ops_uv_dilate_bytes == NULL) {
+		ops_uv_dilate_bytes = gpu_get_texture_pixels(ops_uv_dilatemap);
 	}
-	util_render_pick_pos_nor_tex();
+	ops_render_pick_pos_nor_tex();
 	i32          w        = 2048; // config_get_texture_res_x()
 	i32          h        = 2048; // config_get_texture_res_y()
 	i32          x        = math_floor(g_context->uvx_picked * w);
@@ -181,19 +181,19 @@ void util_uv_cache_uv_island_map() {
 	        y,
 	    },
 	    1);
-	i32 r = math_floor(util_uv_dilatemap->width / (float)w);
+	i32 r = math_floor(ops_uv_dilatemap->width / (float)w);
 
 	while (coords_x->length > 0) {
 		i32 cx = i32_array_pop(coords_x);
 		i32 cy = i32_array_pop(coords_y);
-		_util_uv_check(cx, cy, w, h, r, bytes, coords_x, coords_y);
+		_ops_uv_check(cx, cy, w, h, r, bytes, coords_x, coords_y);
 	}
 
-	if (util_uv_uvislandmap != NULL) {
-		gpu_delete_texture(util_uv_uvislandmap);
+	if (ops_uv_uvislandmap != NULL) {
+		gpu_delete_texture(ops_uv_uvislandmap);
 	}
-	util_uv_uvislandmap        = gpu_create_texture_from_bytes(bytes, w, h, GPU_TEXTURE_FORMAT_R8);
-	util_uv_uvislandmap_cached = true;
+	ops_uv_uvislandmap        = gpu_create_texture_from_bytes(bytes, w, h, GPU_TEXTURE_FORMAT_R8);
+	ops_uv_uvislandmap_cached = true;
 
 	array_free(bytes);
 	free(bytes);
@@ -203,33 +203,33 @@ void util_uv_cache_uv_island_map() {
 	free(coords_y);
 }
 
-static gpu_texture_t *util_uv_seammap0     = NULL;
-static gpu_texture_t *util_uv_seammap1     = NULL;
-static mesh_data_t   *util_uv_seammap_mesh = NULL;
-static i32            util_uv_seam_dx[4]   = {-1, 1, 0, 0};
-static i32            util_uv_seam_dy[4]   = {0, 0, -1, 1};
-static i16           *util_uv_seam_pos;
+static gpu_texture_t *ops_uv_seammap0     = NULL;
+static gpu_texture_t *ops_uv_seammap1     = NULL;
+static mesh_data_t   *ops_uv_seammap_mesh = NULL;
+static i32            ops_uv_seam_dx[4]   = {-1, 1, 0, 0};
+static i32            ops_uv_seam_dy[4]   = {0, 0, -1, 1};
+static i16           *ops_uv_seam_pos;
 
-static int util_uv_seam_pos_compare(const void *a, const void *b) {
-	return memcmp(util_uv_seam_pos + *(i32 *)a * 4, util_uv_seam_pos + *(i32 *)b * 4, sizeof(i16) * 3);
+static int ops_uv_seam_pos_compare(const void *a, const void *b) {
+	return memcmp(ops_uv_seam_pos + *(i32 *)a * 4, ops_uv_seam_pos + *(i32 *)b * 4, sizeof(i16) * 3);
 }
 
-typedef struct util_uv_seam_edge {
+typedef struct ops_uv_seam_edge {
 	i32 g0;
 	i32 g1;
 	i32 tri_edge;
-} util_uv_seam_edge_t;
+} ops_uv_seam_edge_t;
 
-static int util_uv_seam_edge_compare(const void *a, const void *b) {
-	util_uv_seam_edge_t *ea = (util_uv_seam_edge_t *)a;
-	util_uv_seam_edge_t *eb = (util_uv_seam_edge_t *)b;
+static int ops_uv_seam_edge_compare(const void *a, const void *b) {
+	ops_uv_seam_edge_t *ea = (ops_uv_seam_edge_t *)a;
+	ops_uv_seam_edge_t *eb = (ops_uv_seam_edge_t *)b;
 	if (ea->g0 != eb->g0) {
 		return ea->g0 < eb->g0 ? -1 : 1;
 	}
 	return ea->g1 < eb->g1 ? -1 : ea->g1 > eb->g1;
 }
 
-static i32 util_uv_seam_find(i32 *parent, i32 i) {
+static i32 ops_uv_seam_find(i32 *parent, i32 i) {
 	while (parent[i] != i) {
 		parent[i] = parent[parent[i]];
 		i         = parent[i];
@@ -237,7 +237,7 @@ static i32 util_uv_seam_find(i32 *parent, i32 i) {
 	return i;
 }
 
-static f32 util_uv_seam_segment_dist(f32 px, f32 py, f32 *seg) {
+static f32 ops_uv_seam_segment_dist(f32 px, f32 py, f32 *seg) {
 	f32 dx = seg[2] - seg[0];
 	f32 dy = seg[3] - seg[1];
 	f32 l  = dx * dx + dy * dy;
@@ -249,7 +249,7 @@ static f32 util_uv_seam_segment_dist(f32 px, f32 py, f32 *seg) {
 }
 
 // Marks the texels of island c covered by triangle (x, y) in pixels
-static void util_uv_seam_raster_tri(i32 *chart, i32 w, i32 h, f32 *x, f32 *y, i32 c) {
+static void ops_uv_seam_raster_tri(i32 *chart, i32 w, i32 h, f32 *x, f32 *y, i32 c) {
 	f32 area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]);
 	if (fabsf(area) < 1e-12) {
 		return;
@@ -275,20 +275,20 @@ static void util_uv_seam_raster_tri(i32 *chart, i32 w, i32 h, f32 *x, f32 *y, i3
 	}
 }
 
-void util_uv_cache_seam_map(i32 res_x, i32 res_y) {
+void ops_uv_cache_seam_map(i32 res_x, i32 res_y) {
 	mesh_data_t *mesh = g_context->merged_object != NULL ? g_context->merged_object->data : g_context->paint_object->data;
-	if (util_uv_seammap0 != NULL && (util_uv_seammap0->width != res_x || util_uv_seammap0->height != res_y || util_uv_seammap_mesh != mesh)) {
-		util_uv_seammap_cached = false;
+	if (ops_uv_seammap0 != NULL && (ops_uv_seammap0->width != res_x || ops_uv_seammap0->height != res_y || ops_uv_seammap_mesh != mesh)) {
+		ops_uv_seammap_cached = false;
 	}
 
-	if (util_uv_seammap_cached) {
+	if (ops_uv_seammap_cached) {
 		return;
 	}
-	util_uv_seammap_cached = true;
-	util_uv_seammap_mesh   = mesh;
-	if (util_uv_seammap0 != NULL) {
-		gpu_delete_texture(util_uv_seammap0);
-		gpu_delete_texture(util_uv_seammap1);
+	ops_uv_seammap_cached = true;
+	ops_uv_seammap_mesh   = mesh;
+	if (ops_uv_seammap0 != NULL) {
+		gpu_delete_texture(ops_uv_seammap0);
+		gpu_delete_texture(ops_uv_seammap1);
 	}
 
 	i16_array_t *posa     = mesh->vertex_arrays->buffer[0]->values;
@@ -307,16 +307,16 @@ void util_uv_cache_seam_map(i32 res_x, i32 res_y) {
 	for (i32 i = 0; i < nv; ++i) {
 		order[i] = i;
 	}
-	util_uv_seam_pos = posa->buffer;
-	qsort(order, nv, sizeof(i32), util_uv_seam_pos_compare);
+	ops_uv_seam_pos = posa->buffer;
+	qsort(order, nv, sizeof(i32), ops_uv_seam_pos_compare);
 	for (i32 i = 0; i < nv; ++i) {
-		bool same       = i > 0 && util_uv_seam_pos_compare(&order[i], &order[i - 1]) == 0;
+		bool same       = i > 0 && ops_uv_seam_pos_compare(&order[i], &order[i - 1]) == 0;
 		group[order[i]] = same ? group[order[i - 1]] : order[i];
 	}
 	free(order);
 
 	// Pair triangle edges sharing a welded edge, adj[t * 3 + k] is the neighbor edge
-	util_uv_seam_edge_t *edges = malloc(sizeof(util_uv_seam_edge_t) * nt * 3);
+	ops_uv_seam_edge_t *edges = malloc(sizeof(ops_uv_seam_edge_t) * nt * 3);
 	for (i32 t = 0; t < nt; ++t) {
 		for (i32 k = 0; k < 3; ++k) {
 			i32 g0                    = group[inda->buffer[t * 3 + k]];
@@ -326,7 +326,7 @@ void util_uv_cache_seam_map(i32 res_x, i32 res_y) {
 			edges[t * 3 + k].tri_edge = t * 3 + k;
 		}
 	}
-	qsort(edges, nt * 3, sizeof(util_uv_seam_edge_t), util_uv_seam_edge_compare);
+	qsort(edges, nt * 3, sizeof(ops_uv_seam_edge_t), ops_uv_seam_edge_compare);
 	i32  *adj    = malloc(sizeof(i32) * nt * 3);
 	bool *seam   = calloc(nt * 3, sizeof(bool));
 	i32  *parent = malloc(sizeof(i32) * nt);
@@ -357,7 +357,7 @@ void util_uv_cache_seam_map(i32 res_x, i32 res_y) {
 			seam[e0]     = !same_uv;
 			seam[e1]     = !same_uv;
 			if (same_uv) {
-				parent[util_uv_seam_find(parent, e0 / 3)] = util_uv_seam_find(parent, e1 / 3);
+				parent[ops_uv_seam_find(parent, e0 / 3)] = ops_uv_seam_find(parent, e1 / 3);
 			}
 		}
 		i = j;
@@ -376,7 +376,7 @@ void util_uv_cache_seam_map(i32 res_x, i32 res_y) {
 			x[k]   = texa->buffer[vi * 2] * tf * w;
 			y[k]   = texa->buffer[vi * 2 + 1] * tf * h;
 		}
-		util_uv_seam_raster_tri(chart, w, h, x, y, util_uv_seam_find(parent, t));
+		ops_uv_seam_raster_tri(chart, w, h, x, y, ops_uv_seam_find(parent, t));
 	}
 
 	// Uv across the seam for each of the 4 neighbors, slot 4 is the portal of an empty texel, with the distance to the seam it was unfolded from
@@ -444,8 +444,8 @@ void util_uv_cache_seam_map(i32 res_x, i32 res_y) {
 		}
 		f32 mm = mx * mx + my * my;
 
-		i32 chart1 = util_uv_seam_find(parent, t);
-		i32 chart2 = util_uv_seam_find(parent, t2);
+		i32 chart1 = ops_uv_seam_find(parent, t);
+		i32 chart2 = ops_uv_seam_find(parent, t2);
 		f32 seg[4] = {ax, ay, bx, by};
 		// Reaches one texel past the texture border, where the texels are neighbors of border texels
 		i32 x0 = (i32)floorf(fminf(ax, bx) - max_dist), x1 = (i32)ceilf(fmaxf(ax, bx) + max_dist);
@@ -463,7 +463,7 @@ void util_uv_cache_seam_map(i32 res_x, i32 res_y) {
 				if ((inside && chart[i] == chart1) || side * (dx * (pcy - ay) - dy * (pcx - ax)) > 0.0) {
 					continue;
 				}
-				f32 d = util_uv_seam_segment_dist(pcx, pcy, seg);
+				f32 d = ops_uv_seam_segment_dist(pcx, pcy, seg);
 				if (d > max_dist) {
 					continue;
 				}
@@ -483,8 +483,8 @@ void util_uv_cache_seam_map(i32 res_x, i32 res_y) {
 				}
 				// Texels of this island whose neighbor in direction kk is this texel
 				for (i32 kk = 0; kk < 4; ++kk) {
-					i32 nx = px - util_uv_seam_dx[kk];
-					i32 ny = py - util_uv_seam_dy[kk];
+					i32 nx = px - ops_uv_seam_dx[kk];
+					i32 ny = py - ops_uv_seam_dy[kk];
 					if (nx < 0 || nx >= w || ny < 0 || ny >= h) {
 						continue;
 					}
@@ -513,8 +513,8 @@ void util_uv_cache_seam_map(i32 res_x, i32 res_y) {
 			i32 i = py * w + px;
 			for (i32 k = 0; k < 4; ++k) {
 				f32 *out = (k < 2 ? nbr0 : nbr1) + i * 4 + (k % 2) * 2;
-				i32  nx  = px + util_uv_seam_dx[k];
-				i32  ny  = py + util_uv_seam_dy[k];
+				i32  nx  = px + ops_uv_seam_dx[k];
+				i32  ny  = py + ops_uv_seam_dy[k];
 				bool in  = nx >= 0 && nx < w && ny >= 0 && ny < h;
 				i32  s   = chart[i] == -1 && slot_d[i * 5 + 4] < 1e30 ? i * 5 + 4 : i * 5 + k;
 				out[0]   = -1.0;
@@ -534,31 +534,31 @@ void util_uv_cache_seam_map(i32 res_x, i32 res_y) {
 	free(slot);
 	free(slot_d);
 
-	util_uv_seammap0 = gpu_create_texture_from_bytes_raw(bytes0, w, h, GPU_TEXTURE_FORMAT_RGBA128);
-	util_uv_seammap1 = gpu_create_texture_from_bytes_raw(bytes1, w, h, GPU_TEXTURE_FORMAT_RGBA128);
+	ops_uv_seammap0 = gpu_create_texture_from_bytes_raw(bytes0, w, h, GPU_TEXTURE_FORMAT_RGBA128);
+	ops_uv_seammap1 = gpu_create_texture_from_bytes_raw(bytes1, w, h, GPU_TEXTURE_FORMAT_RGBA128);
 	array_free(bytes0);
 	free(bytes0);
 	array_free(bytes1);
 	free(bytes1);
 }
 
-static gpu_pipeline_t *util_uv_pipe_blur_seam = NULL;
-static i32             util_uv_blur_seam_size;
+static gpu_pipeline_t *ops_uv_pipe_blur_seam = NULL;
+static i32             ops_uv_blur_seam_size;
 
 // Blurs src into dst along the surface with passes diffusion steps, tmp is a scratch target of the dst size and format
-void util_uv_blur_seamless(gpu_texture_t *dst, gpu_texture_t *tmp, gpu_texture_t *src, i32 passes) {
-	if (util_uv_pipe_blur_seam == NULL) {
-		util_uv_pipe_blur_seam                  = gpu_create_pipeline();
-		util_uv_pipe_blur_seam->vertex_shader   = sys_get_shader("blur_seam.vert");
-		util_uv_pipe_blur_seam->fragment_shader = sys_get_shader("blur_seam.frag");
+void ops_uv_blur_seamless(gpu_texture_t *dst, gpu_texture_t *tmp, gpu_texture_t *src, i32 passes) {
+	if (ops_uv_pipe_blur_seam == NULL) {
+		ops_uv_pipe_blur_seam                  = gpu_create_pipeline();
+		ops_uv_pipe_blur_seam->vertex_shader   = sys_get_shader("blur_seam.vert");
+		ops_uv_pipe_blur_seam->fragment_shader = sys_get_shader("blur_seam.frag");
 		gpu_vertex_structure_t *vs              = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
-		util_uv_pipe_blur_seam->input_layout           = vs;
-		util_uv_pipe_blur_seam->color_attachment_count = 1;
-		util_uv_pipe_blur_seam->color_attachment[0]    = dst->format;
-		gpu_pipeline_compile(util_uv_pipe_blur_seam);
+		ops_uv_pipe_blur_seam->input_layout           = vs;
+		ops_uv_pipe_blur_seam->color_attachment_count = 1;
+		ops_uv_pipe_blur_seam->color_attachment[0]    = dst->format;
+		gpu_pipeline_compile(ops_uv_pipe_blur_seam);
 		pipes_offset           = 0;
-		util_uv_blur_seam_size = pipes_get_constant_location("float2");
+		ops_uv_blur_seam_size = pipes_get_constant_location("float2");
 	}
 
 	// The last pass lands in dst
@@ -566,11 +566,11 @@ void util_uv_blur_seamless(gpu_texture_t *dst, gpu_texture_t *tmp, gpu_texture_t
 		gpu_texture_t *from = i == 0 ? src : ((passes - i) % 2 == 0 ? dst : tmp);
 		gpu_texture_t *to   = (passes - 1 - i) % 2 == 0 ? dst : tmp;
 		_gpu_begin(to, NULL, NULL, GPU_CLEAR_NONE, 0, 0.0);
-		gpu_set_pipeline(util_uv_pipe_blur_seam);
+		gpu_set_pipeline(ops_uv_pipe_blur_seam);
 		gpu_set_texture(0, from);
-		gpu_set_texture(1, util_uv_seammap0);
-		gpu_set_texture(2, util_uv_seammap1);
-		gpu_set_float2(util_uv_blur_seam_size, dst->width, dst->height);
+		gpu_set_texture(1, ops_uv_seammap0);
+		gpu_set_texture(2, ops_uv_seammap1);
+		gpu_set_float2(ops_uv_blur_seam_size, dst->width, dst->height);
 		gpu_set_vertex_buffer(const_data_screen_aligned_vb);
 		gpu_set_index_buffer(const_data_screen_aligned_ib);
 		gpu_draw();

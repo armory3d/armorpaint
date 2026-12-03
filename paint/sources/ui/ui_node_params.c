@@ -58,7 +58,7 @@ static ui_node_link_t *ui_node_params_link(ui_node_canvas_t *canvas, ui_node_t *
 
 static void ui_node_params_begin(i32 canvas_type) {
 	if (g_ui->input_started || g_ui->is_key_pressed) {
-		ui_node_params_canvases[canvas_type] = util_clone_canvas(ui_node_params_get_canvas(canvas_type));
+		ui_node_params_canvases[canvas_type] = ops_clone_canvas(ui_node_params_get_canvas(canvas_type));
 	}
 	g_ui->changed = false;
 }
@@ -66,9 +66,9 @@ static void ui_node_params_begin(i32 canvas_type) {
 static void ui_node_params_update_brush() {
 	make_material_parse_brush();
 	brush_output_node_parse_inputs();
-	util_render_make_brush_preview();
+	ops_render_make_brush_preview();
 	if (slot_layer_is_path(g_context->layer)) {
-		util_layer_repaint_path(g_context->layer);
+		ops_layer_repaint_path(g_context->layer);
 	}
 }
 
@@ -90,7 +90,7 @@ static void ui_node_params_update(void *_) {
 				layers_update_path_layers();
 			}
 			else {
-				util_render_make_material_preview();
+				ops_render_make_material_preview();
 			}
 		}
 	}
@@ -122,10 +122,10 @@ static void ui_node_params_update(void *_) {
 		if (layers_is_path_material()) {
 			layers_update_path_layers();
 		}
-		util_render_make_material_preview();
+		ops_render_make_material_preview();
 		tab_meshes_refresh_overrides(g_context->material);
 		if (context_is_decal()) {
-			util_render_make_decal_preview();
+			ops_render_make_decal_preview();
 		}
 	}
 	ui_nodes_hwnd->redraws = 2;
@@ -256,7 +256,7 @@ static void ui_node_params_set_texture(i32 index) {
 	if (index == -1 && link == NULL) {
 		return;
 	}
-	ui_node_params_canvases[ui_node_params_type] = util_clone_canvas(canvas);
+	ui_node_params_canvases[ui_node_params_type] = ops_clone_canvas(canvas);
 
 	if (index == -1) {
 		array_remove(canvas->links, link);
@@ -348,7 +348,7 @@ static void ui_node_params_draw_preview(gpu_texture_t *img) {
 static void ui_node_params_draw_brush_preview() {
 	gpu_texture_t *img = g_context->brush->image_wave;
 	f32            w   = math_floor(g_ui->_window_w - 24 * UI_SCALE());
-	f32            h   = math_floor(w * util_render_brush_wave_strip);
+	f32            h   = math_floor(w * ops_render_brush_wave_strip);
 	if (img != NULL && g_context->brush->preview_ready) {
 		draw_set_color(0xffffffff);
 		draw_scaled_image(img, g_ui->_x + (g_ui->_w - w) / 2.0, g_ui->_y, w, h);

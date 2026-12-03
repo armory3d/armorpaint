@@ -5,7 +5,7 @@ mesh_geo_t *mesh_object_node_eval(ui_node_t *node) {
 	mesh_object_t *self = nodes_mesh_eval_object;
 	mesh_object_t *ref  = nodes_mesh_node_object(node);
 	if (ref == NULL) {
-		return util_geo_create(0, 0);
+		return ops_geo_create(0, 0);
 	}
 	mesh_geo_t *g = nodes_mesh_geo_from_data(nodes_mesh_object_data(self, ref));
 	if (ref != self) {

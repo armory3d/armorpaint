@@ -102,7 +102,7 @@ static void rig_space(rig_t *r, f32 *out) {
 }
 
 static mesh_object_t *rig_object_create(char *name) {
-	mesh_data_t *md = util_shape_make_data("empty");
+	mesh_data_t *md = ops_shape_make_data("empty");
 	md->name        = string_copy(name);
 	return tab_meshes_append_data(md);
 }
@@ -224,7 +224,7 @@ static void rig_skin_matrix(rig_t *r, i32 i, f32 *out) {
 // Blob layout
 
 typedef struct rig_blob_view {
-	util_skin_header_t *h;
+	ops_skin_header_t *h;
 	u32                 size; // Skin part without the bone section
 	f32                *pos;
 	f32                *nor;
@@ -237,13 +237,13 @@ typedef struct rig_blob_view {
 } rig_blob_view_t;
 
 static bool rig_blob_view(buffer_t *blob, rig_blob_view_t *v) {
-	util_skin_view_t s;
-	if (!util_skin_view(blob, &s) || s.parents == NULL) {
+	ops_skin_view_t s;
+	if (!ops_skin_view(blob, &s) || s.parents == NULL) {
 		return false;
 	}
-	util_skin_header_t *h = s.h;
+	ops_skin_header_t *h = s.h;
 	v->h                  = h;
-	v->size               = util_skin_size(h->vertex_count, h->index_count, h->joint_count, h->frame_count, h->name_len);
+	v->size               = ops_skin_size(h->vertex_count, h->index_count, h->joint_count, h->frame_count, h->name_len);
 	v->pos                = s.pos;
 	v->nor                = s.nor;
 	v->tex                = s.tex;
@@ -314,7 +314,7 @@ static buffer_t *rig_blob_create(rig_t *r, mesh_object_t *o, i32 vc, f32 *pos, f
 			rig_xform(winv, r->bones[j].tail, &tails[j * 3]);
 		}
 	}
-	buffer_t *skin = util_skin_blob_create(o->base->name, vc, pos, nor, tex, ic, ind, joints, weights, jc, 1, mats, parents, heads, tails);
+	buffer_t *skin = ops_skin_blob_create(o->base->name, vc, pos, nor, tex, ic, ind, joints, weights, jc, 1, mats, parents, heads, tails);
 	buffer_t *blob = buffer_create(skin->length + 8);
 	memcpy(blob->buffer, skin->buffer, skin->length);
 	u32 *s = (u32 *)(blob->buffer + skin->length);
@@ -837,8 +837,8 @@ i32 rig_selected() {
 
 static bool rig_mesh_rest(mesh_object_t *o, i32 *vc, f32 **pos, f32 **nor, f32 **tex, i32 *ic, u32 **ind) {
 	mesh_data_t     *md = o->data;
-	util_skin_view_t sv;
-	if (md->_->skin_blob != NULL && util_skin_view(md->_->skin_blob, &sv)) {
+	ops_skin_view_t sv;
+	if (md->_->skin_blob != NULL && ops_skin_view(md->_->skin_blob, &sv)) {
 		// Already skinned, take the rest mesh
 		*vc  = sv.h->vertex_count;
 		*ic  = sv.h->index_count;
@@ -1086,7 +1086,7 @@ i32 rig_duplicate(i32 rig) {
 	r->keys_cap = src->nkeys > 64 ? src->nkeys : 64;
 	r->keys     = malloc(sizeof(rig_key_t) * r->keys_cap);
 	memcpy(r->keys, src->keys, sizeof(rig_key_t) * src->nkeys);
-	r->obj = rig_obj(src) != NULL ? util_mesh_duplicate_object(src->obj) : rig_object_create(r->name);
+	r->obj = rig_obj(src) != NULL ? ops_mesh_duplicate_object(src->obj) : rig_object_create(r->name);
 	strncpy(r->name, r->obj->base->name, RIG_NAME_LEN - 1); // Unique like the object
 
 	// The bound meshes, listed first as duplicates are inserted into the list
@@ -1097,7 +1097,7 @@ i32 rig_duplicate(i32 rig) {
 		}
 	}
 	for (i32 i = 0; i < bound->length; ++i) {
-		mesh_object_t *d = util_mesh_duplicate_object(bound->buffer[i]);
+		mesh_object_t *d = ops_mesh_duplicate_object(bound->buffer[i]);
 		if (d == NULL) {
 			continue;
 		}

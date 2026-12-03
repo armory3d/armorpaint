@@ -1,9 +1,9 @@
 
 #include "../global.h"
 
-static bool util_brush_clone_source_down = false;
+static bool ops_brush_clone_source_down = false;
 
-void util_brush_update() {
+void ops_brush_update() {
 	bool paint_down = keymap_shortcut(any_map_get(g_keymap, "action_paint"), SHORTCUT_TYPE_DOWN);
 
 	bool set_clone_source =
@@ -30,7 +30,7 @@ void util_brush_update() {
 		down = false;
 	}
 
-	if (g_context->tool == TOOL_TYPE_SELECT || util_tool_is_object_tool(g_context->tool)) {
+	if (g_context->tool == TOOL_TYPE_SELECT || ops_tool_is_object_tool(g_context->tool)) {
 		down = false;
 	}
 
@@ -45,7 +45,7 @@ void util_brush_update() {
 			if (set_clone_source) {
 				g_context->clone_start_x     = mx;
 				g_context->clone_start_y     = my;
-				util_brush_clone_source_down = true;
+				ops_brush_clone_source_down = true;
 			}
 			else {
 				if (g_context->brush_time == 0 && !base_is_dragging && !base_is_resizing && !ui_dock_is_dragging() &&
@@ -65,7 +65,7 @@ void util_brush_update() {
 						g_context->clone_start_x = -1;
 					}
 					else if (g_context->tool == TOOL_TYPE_FILL && g_context->fill_type == FILL_TYPE_UV_ISLAND) {
-						util_uv_uvislandmap_cached = false;
+						ops_uv_uvislandmap_cached = false;
 					}
 					else if (g_context->tool == TOOL_TYPE_FILL && (g_context->fill_type == FILL_TYPE_MESH || g_context->fill_type == FILL_TYPE_SUBMESH)) {
 						render_path_paint_fill_pick = true;
@@ -101,8 +101,8 @@ void util_brush_update() {
 		}
 	}
 
-	if (util_brush_clone_source_down && !paint_down && !pen_down("tip")) {
-		util_brush_clone_source_down = false;
+	if (ops_brush_clone_source_down && !paint_down && !pen_down("tip")) {
+		ops_brush_clone_source_down = false;
 		g_context->clone_set_source  = false;
 		ui_header_handle->redraws    = 2;
 	}
