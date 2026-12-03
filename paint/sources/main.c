@@ -206,6 +206,8 @@
 #include "ui/ui_view2d.c"
 
 #include "util/edit_uvmap.c"
+#include "util/util_asset_selection.c"
+#include "util/util_asset_tray.c"
 #include "util/util_brush.c"
 #include "util/util_clone.c"
 #include "util/util_csg.c"
@@ -216,6 +218,7 @@
 #include "util/util_geom.c"
 #include "util/util_layer.c"
 #include "util/util_mesh.c"
+#include "util/util_meta.c"
 #include "util/util_nodes.c"
 #include "util/util_particle.c"
 #include "util/util_path.c"

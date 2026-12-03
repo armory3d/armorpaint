@@ -1,6 +1,19 @@
 
 #pragma once
 
+// Saved in project files: never renumber
+typedef enum {
+	META_CATEGORY_NONE     = -1,
+	META_CATEGORY_TEXTURE  = 0,
+	META_CATEGORY_MATERIAL = 1,
+	META_CATEGORY_BRUSH    = 2,
+	META_CATEGORY_FONT     = 3,
+	META_CATEGORY_SOUND    = 4,
+	META_CATEGORY_LAYER    = 5,
+	META_CATEGORY_OBJECT   = 6,
+	META_CATEGORY_COUNT    = 7,
+} meta_category_t;
+
 typedef enum {
 	SHORTCUT_TYPE_STARTED,
 	SHORTCUT_TYPE_REPEAT,

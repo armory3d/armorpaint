@@ -725,6 +725,17 @@ static void import_arm_mark_canvas_assets(project_t *project, ui_node_canvas_t_a
 	}
 }
 
+// A copy the caller owns, the decoded entries live in the file blob
+static meta_t *import_arm_meta(project_t *project, meta_category_t category, i32 index) {
+	for (i32 i = 0; project->metas != NULL && i < project->metas->length; ++i) {
+		meta_t *m = project->metas->buffer[i];
+		if (m->category == category && m->index == index && !meta_is_empty(m)) {
+			return meta_copy(m);
+		}
+	}
+	return NULL;
+}
+
 static i32_array_t *import_arm_import_referenced_assets(project_t *project, char *path, ui_node_canvas_t_array_t *canvases_a,
                                                         ui_node_canvas_t_array_t *canvases_b) {
 	if (project->assets == NULL || project->assets->length == 0) {
@@ -761,7 +772,11 @@ static i32_array_t *import_arm_import_referenced_assets(project_t *project, char
 		if (any_map_get(data_cached_textures, abs) == NULL && !iron_file_exists(abs)) {
 			import_arm_make_pink(abs);
 		}
+		i32 assets_before = g_project->_->assets->length;
 		import_texture_run(abs, false);
+		if (g_project->_->assets->length > assets_before) { // Skipped when already imported
+			g_project->_->assets->buffer[assets_before]->meta = import_arm_meta(project, META_CATEGORY_TEXTURE, i);
+		}
 		for (i32 j = 0; j < g_project->_->assets->length; ++j) {
 			if (string_equals(g_project->_->assets->buffer[j]->file, abs)) {
 				src_to_dest->buffer[i] = j;
@@ -863,7 +878,8 @@ static void import_arm_import_materials(project_t *project, char *path, i32_arra
 		}
 		ui_node_canvas_t *c = util_clone_canvas(project->material_nodes->buffer[i]); // Project data is temporary
 		import_arm_init_nodes_mapped(project, c->nodes, src_to_dest_asset);
-		g_context->material = slot_material_create(m0, c);
+		g_context->material       = slot_material_create(m0, c);
+		g_context->material->meta = import_arm_meta(project, META_CATEGORY_MATERIAL, i);
 		if (project->material_datas != NULL && i < project->material_datas->length) {
 			material_data2_t *md              = project->material_datas->buffer[i];
 			g_context->material->paint_base   = md->paint_base;
@@ -1301,7 +1317,11 @@ void import_arm_run_project(char *path) {
 			import_arm_make_pink(abs);
 		}
 		bool hdr_as_envmap = path_has_ext(abs, "hdr") && g_project->envmap != NULL && string_equals(g_project->envmap, path_normalize(abs));
+		i32  assets_before = g_project->_->assets->length;
 		import_texture_run(abs, hdr_as_envmap);
+		if (g_project->_->assets->length > assets_before) { // Skipped when already imported
+			g_project->_->assets->buffer[assets_before]->meta = import_arm_meta(g_project, META_CATEGORY_TEXTURE, i);
+		}
 		progress_loaded++;
 		ui_header_draw_progress(0.1 + 0.7 * (0.8 * import_arm_progress_unpacked / (f32)progress_bytes + 0.2 * progress_loaded / (f32)progress_assets));
 	}
@@ -1318,7 +1338,7 @@ void import_arm_run_project(char *path) {
 			// Convert font path from relative to absolute
 			char *abs = data_is_abs(file) ? file : string("%s%s", base, file);
 			if (iron_file_exists(abs)) {
-				import_font_run(abs);
+				import_font_run_meta(abs, import_arm_meta(g_project, META_CATEGORY_FONT, i));
 			}
 		}
 	}
@@ -1338,7 +1358,11 @@ void import_arm_run_project(char *path) {
 				import_arm_unpack_sound(g_project, abs, file, false);
 			}
 			if (iron_file_exists(abs) || (data_cached_sounds != NULL && any_map_get(data_cached_sounds, abs) != NULL)) {
+				i32 sounds_before = g_project->_->sounds->length;
 				import_sound_run(abs);
+				if (g_project->_->sounds->length > sounds_before) {
+					g_project->_->sounds->buffer[sounds_before]->meta = import_arm_meta(g_project, META_CATEGORY_SOUND, i);
+				}
 			}
 			progress_loaded++;
 			ui_header_draw_progress(0.1 + 0.7 * (0.8 * import_arm_progress_unpacked / (f32)progress_bytes + 0.2 * progress_loaded / (f32)progress_assets));
@@ -1521,6 +1545,7 @@ void import_arm_run_project(char *path) {
 		g_context->material->paint_height = md->paint_height;
 		g_context->material->paint_emis   = md->paint_emis;
 		g_context->material->paint_subs   = md->paint_subs;
+		g_context->material->meta         = import_arm_meta(g_project, META_CATEGORY_MATERIAL, i);
 
 		any_array_push(g_project->_->materials, g_context->material);
 	}
@@ -1555,7 +1580,8 @@ void import_arm_run_project(char *path) {
 	for (i32 i = 0; i < g_project->brush_nodes->length; ++i) {
 		ui_node_canvas_t *n = g_project->brush_nodes->buffer[i];
 		import_arm_init_nodes(n->nodes);
-		g_context->brush = slot_brush_create(n);
+		g_context->brush       = slot_brush_create(n);
+		g_context->brush->meta = import_arm_meta(g_project, META_CATEGORY_BRUSH, i);
 		any_array_push(g_project->_->brushes, g_context->brush);
 		make_material_parse_brush();
 		brush_output_node_parse_inputs();
@@ -1563,6 +1589,13 @@ void import_arm_run_project(char *path) {
 			util_render_make_brush_preview();
 		}
 	}
+	for (i32 i = 0; i < g_project->_->layers->length; ++i) {
+		g_project->_->layers->buffer[i]->meta = import_arm_meta(g_project, META_CATEGORY_LAYER, i);
+	}
+	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
+		meta_object_set(g_project->_->paint_objects->buffer[i], import_arm_meta(g_project, META_CATEGORY_OBJECT, i));
+	}
+	g_project->metas = NULL; // The entries point into the file blob
 
 	// Fill layers and path layers materials
 	for (i32 i = 0; i < g_project->layer_datas->length; ++i) {
@@ -1712,7 +1745,11 @@ void import_arm_run_brush_from_project(project_t *project, char *path) {
 		if (any_map_get(data_cached_textures, abs) == NULL && !iron_file_exists(abs)) {
 			import_arm_make_pink(abs);
 		}
+		i32 assets_before = g_project->_->assets->length;
 		import_texture_run(abs, true);
+		if (g_project->_->assets->length > assets_before) { // Skipped when already imported
+			g_project->_->assets->buffer[assets_before]->meta = import_arm_meta(project, META_CATEGORY_TEXTURE, i);
+		}
 	}
 
 	slot_brush_t_array_t *imported = any_array_create_from_raw((void *[]){}, 0);
@@ -1720,7 +1757,8 @@ void import_arm_run_brush_from_project(project_t *project, char *path) {
 	for (i32 i = 0; i < project->brush_nodes->length; ++i) {
 		ui_node_canvas_t *c = util_clone_canvas(project->brush_nodes->buffer[i]);
 		import_arm_init_nodes(c->nodes);
-		g_context->brush = slot_brush_create(c);
+		g_context->brush       = slot_brush_create(c);
+		g_context->brush->meta = import_arm_meta(project, META_CATEGORY_BRUSH, i);
 		any_array_push(g_project->_->brushes, g_context->brush);
 		any_array_push(imported, g_context->brush);
 		make_material_parse_brush();

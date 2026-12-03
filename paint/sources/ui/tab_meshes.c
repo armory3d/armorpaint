@@ -659,6 +659,7 @@ void tab_meshes_draw_context_menu_delete(mesh_object_t *o) {
 	}
 
 	array_remove(g_project->_->paint_objects, o);
+	meta_object_set(o, NULL);
 	tab_timeline_on_mesh_deleted(mesh_name);
 	nodes_mesh_remove(o);
 
