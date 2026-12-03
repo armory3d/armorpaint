@@ -599,9 +599,9 @@ extern void (*ui_nodes_on_node_remove)(ui_node_t *);
 extern void (*ui_nodes_on_node_changed)(ui_node_t *);
 extern bool ui_nodes_grid_snap;
 
-void     ui_node_canvas_encode(ui_node_canvas_t *canvas);
+void   ui_node_canvas_encode(ui_node_canvas_t *canvas);
 size_t ui_node_canvas_encoded_size(ui_node_canvas_t *canvas);
-char    *ui_node_canvas_to_json(ui_node_canvas_t *canvas);
+char  *ui_node_canvas_to_json(ui_node_canvas_t *canvas);
 
 float UI_NODE_X(ui_node_t *node);
 float UI_NODE_Y(ui_node_t *node);

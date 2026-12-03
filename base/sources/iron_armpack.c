@@ -683,8 +683,8 @@ void *_armpack_decode_to_array(size_t array_count) {
 		ei--;
 		any_array_t *nested_array = any_array_create(array_count);
 		for (size_t j = 0; j < array_count; j++) {
-			uint8_t sub_flag         = read_u8();
-			nested_array->buffer[j]  = _armpack_decode_to_array(sub_flag == 0xc1 ? (size_t)read_u64() : (size_t)read_u32());
+			uint8_t sub_flag        = read_u8();
+			nested_array->buffer[j] = _armpack_decode_to_array(sub_flag == 0xc1 ? (size_t)read_u64() : (size_t)read_u32());
 		}
 		return nested_array;
 	}

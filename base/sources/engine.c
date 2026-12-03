@@ -307,8 +307,8 @@ void transform_compute_dim(transform_t *raw) {
 		free(mo->data->_->chunk_bounds);
 		mo->data->_->chunk_bounds = NULL;
 		mo->data->_->chunk_count  = 0;
-		vec4_t         aabb_min;
-		vec4_t         aabb_max;
+		vec4_t aabb_min;
+		vec4_t aabb_max;
 		mesh_data_calculate_aabb_min_max(mo->data, &aabb_min, &aabb_max);
 		raw->extent   = (vec4_t){fmaxf(-aabb_min.x, aabb_max.x), fmaxf(-aabb_min.y, aabb_max.y), fmaxf(-aabb_min.z, aabb_max.z), 0.0};
 		raw->dim      = (vec4_t){aabb_max.x - aabb_min.x, aabb_max.y - aabb_min.y, aabb_max.z - aabb_min.z, 0.0};
@@ -1107,12 +1107,12 @@ typedef struct {
 } mesh_chunk_job_t;
 
 static void mesh_chunk_worker(void *param) {
-	mesh_chunk_job_t *j = param;
-	const i16        *p = j->pos;
+	mesh_chunk_job_t *j   = param;
+	const i16        *p   = j->pos;
 	const u32        *ind = j->ind;
 	for (i32 c = j->c_start; c < j->c_end; ++c) {
-		i32 s   = c * MESH_CHUNK_INDICES;
-		i32 e   = s + MESH_CHUNK_INDICES;
+		i32 s = c * MESH_CHUNK_INDICES;
+		i32 e = s + MESH_CHUNK_INDICES;
 		if (e > j->ind_len) {
 			e = j->ind_len;
 		}
@@ -1121,12 +1121,18 @@ static void mesh_chunk_worker(void *param) {
 		for (i32 k = s; k < e; ++k) {
 			const i16 *v = p + (size_t)ind[k] * 4;
 			i16        x = v[0], y = v[1], z = v[2];
-			if (x < min_x) min_x = x;
-			if (y < min_y) min_y = y;
-			if (z < min_z) min_z = z;
-			if (x > max_x) max_x = x;
-			if (y > max_y) max_y = y;
-			if (z > max_z) max_z = z;
+			if (x < min_x)
+				min_x = x;
+			if (y < min_y)
+				min_y = y;
+			if (z < min_z)
+				min_z = z;
+			if (x > max_x)
+				max_x = x;
+			if (y > max_y)
+				max_y = y;
+			if (z > max_z)
+				max_z = z;
 		}
 		i16 *b = j->bounds + (size_t)c * 6;
 		b[0]   = min_x;
