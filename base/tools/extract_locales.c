@@ -94,7 +94,7 @@ int main() {
 	char *dir            = "./paint/assets/locale";
 	char *source_paths[] = {
 	    "paint/sources",    "paint/sources/nodes_material", "paint/sources/nodes_brush", "paint/sources/nodes_neural", "paint/sources/nodes_mesh",
-	    "paint/sources/io", "paint/sources/render",         "paint/sources/traits",      "paint/sources/ui",           "paint/sources/util"};
+	    "paint/sources/io", "paint/sources/render",         "paint/sources/traits",      "paint/sources/ui",           "paint/sources/ops"};
 
 	// Collect the source strings
 	map_t *found = map_create();
