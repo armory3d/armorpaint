@@ -410,15 +410,15 @@ typedef struct {
 } util_mesh_merge_job_t;
 
 static void util_mesh_merge_worker(void *param) {
-	util_mesh_merge_job_t *job = param;
+	util_mesh_merge_job_t *job      = param;
 	mesh_object_t_array_t *pos_objs = job->paint_objects;
 	size_t                 voff = 0, ioff = 0;
 	for (i32 i = 0; i < pos_objs->length; ++i) {
-		mesh_object_t          *o     = pos_objs->buffer[i];
-		vertex_array_t_array_t *vas   = o->data->vertex_arrays;
-		u32_array_t            *ias   = o->data->index_array;
-		size_t                  vcnt  = (size_t)(vas->buffer[0]->values->length / 4);
-		size_t                  icnt  = (size_t)ias->length;
+		mesh_object_t          *o    = pos_objs->buffer[i];
+		vertex_array_t_array_t *vas  = o->data->vertex_arrays;
+		u32_array_t            *ias  = o->data->index_array;
+		size_t                  vcnt = (size_t)(vas->buffer[0]->values->length / 4);
+		size_t                  icnt = (size_t)ias->length;
 
 		size_t lo = job->vstart > voff ? job->vstart - voff : 0;
 		size_t hi = job->vend < voff + vcnt ? (job->vend > voff ? job->vend - voff : 0) : vcnt;

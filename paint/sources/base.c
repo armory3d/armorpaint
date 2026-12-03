@@ -339,7 +339,8 @@ void base_update(void *_) {
 			else if (context_in_layers() && tab_layers_can_drop_new_layer(g_context->drag_dest)) {
 				i32 color = base_drag_swatch->base;
 				color     = color_set_ab(color, base_drag_swatch->opacity * 255);
-				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, g_context->drag_dest, -1);
+				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, g_context->drag_dest,
+				                          -1);
 			}
 
 			base_drag_swatch = NULL;

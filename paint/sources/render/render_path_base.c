@@ -874,8 +874,8 @@ void render_path_base_draw_gbuffer() {
 	    },
 	    render_path_base_gbuffer_uv() ? 2 : 1);
 
-	bool hide     = keymap_shortcut(any_map_get(g_keymap, "stencil_hide"), SHORTCUT_TYPE_DOWN) || keyboard_down("control");
-	bool is_decal = base_is_decal_layer();
+	bool hide            = keymap_shortcut(any_map_get(g_keymap, "stencil_hide"), SHORTCUT_TYPE_DOWN) || keyboard_down("control");
+	bool is_decal        = base_is_decal_layer();
 	bool can_cache_depth = !g_project->_->translucency && !gpu_vertex_textures && !base_is_split() && !render_path_base_path_trace() && !g_context->paint2d &&
 	                       !g_context->material_preview && !base_player && !args_player && !tab_timeline_playing && !render_pass_any() &&
 	                       !(is_decal && !hide) && g_context->viewport_mode != VIEWPORT_MODE_OBJECT_ID && mesh_scatter_count == 0;
@@ -914,7 +914,7 @@ void render_path_base_draw_gbuffer() {
 	gpu_pipeline_t   *orig_pipe   = scon0 != NULL ? scon0->_->pipe : NULL;
 	bool              reuse_depth = can_cache_depth && render_path_base_gbuf_depth_valid[slot] && g_context->ddirty <= 0 && g_context->pdirty > 0 &&
 	                                memcmp(&scene_camera->vp, &render_path_base_gbuf_depth_vp[slot], sizeof(mat4_t)) == 0;
-	gpu_pipeline_t *equal_pipe = reuse_depth ? render_path_base_get_gbuf_equal_pipe(orig_pipe) : NULL;
+	gpu_pipeline_t   *equal_pipe  = reuse_depth ? render_path_base_get_gbuf_equal_pipe(orig_pipe) : NULL;
 	if (equal_pipe == NULL) {
 		reuse_depth = false;
 	}

@@ -169,18 +169,18 @@ static void render_path_paint_draw_object(mesh_object_t *o) {
 }
 
 static bool render_path_paint_aabb_in_brush(mat4_t world, f32 x0, f32 y0, f32 z0, f32 x1, f32 y1, f32 z1, f32 bx0, f32 by0, f32 bx1, f32 by1, f32 r) {
-	f32 cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f, cz = (z0 + z1) * 0.5f;
-	f32 hx = (x1 - x0) * 0.5f, hy = (y1 - y0) * 0.5f, hz = (z1 - z0) * 0.5f;
-	f32 wcx = world.m[0] * cx + world.m[4] * cy + world.m[8] * cz + world.m[12];
-	f32 wcy = world.m[1] * cx + world.m[5] * cy + world.m[9] * cz + world.m[13];
-	f32 wcz = world.m[2] * cx + world.m[6] * cy + world.m[10] * cz + world.m[14];
-	f32 whx = fabsf(world.m[0]) * hx + fabsf(world.m[4]) * hy + fabsf(world.m[8]) * hz + r;
-	f32 why = fabsf(world.m[1]) * hx + fabsf(world.m[5]) * hy + fabsf(world.m[9]) * hz + r;
-	f32 whz = fabsf(world.m[2]) * hx + fabsf(world.m[6]) * hy + fabsf(world.m[10]) * hz + r;
-	f32 ex[2] = {wcx - whx, wcx + whx};
-	f32 ey[2] = {wcy - why, wcy + why};
-	f32 ez[2] = {wcz - whz, wcz + whz};
-	f32 sx0 = 1e30f, sy0 = 1e30f, sx1 = -1e30f, sy1 = -1e30f;
+	f32    cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f, cz = (z0 + z1) * 0.5f;
+	f32    hx = (x1 - x0) * 0.5f, hy = (y1 - y0) * 0.5f, hz = (z1 - z0) * 0.5f;
+	f32    wcx   = world.m[0] * cx + world.m[4] * cy + world.m[8] * cz + world.m[12];
+	f32    wcy   = world.m[1] * cx + world.m[5] * cy + world.m[9] * cz + world.m[13];
+	f32    wcz   = world.m[2] * cx + world.m[6] * cy + world.m[10] * cz + world.m[14];
+	f32    whx   = fabsf(world.m[0]) * hx + fabsf(world.m[4]) * hy + fabsf(world.m[8]) * hz + r;
+	f32    why   = fabsf(world.m[1]) * hx + fabsf(world.m[5]) * hy + fabsf(world.m[9]) * hz + r;
+	f32    whz   = fabsf(world.m[2]) * hx + fabsf(world.m[6]) * hy + fabsf(world.m[10]) * hz + r;
+	f32    ex[2] = {wcx - whx, wcx + whx};
+	f32    ey[2] = {wcy - why, wcy + why};
+	f32    ez[2] = {wcz - whz, wcz + whz};
+	f32    sx0 = 1e30f, sy0 = 1e30f, sx1 = -1e30f, sy1 = -1e30f;
 	mat4_t vp = scene_camera->vp;
 	for (i32 i = 0; i < 8; ++i) {
 		f32 x = ex[i & 1], y = ey[(i >> 1) & 1], z = ez[(i >> 2) & 1];
@@ -191,10 +191,14 @@ static bool render_path_paint_aabb_in_brush(mat4_t world, f32 x0, f32 y0, f32 z0
 		f32 inv_w = 0.5f / cw;
 		f32 sx    = (vp.m[0] * x + vp.m[4] * y + vp.m[8] * z + vp.m[12]) * inv_w + 0.5f;
 		f32 sy    = -(vp.m[1] * x + vp.m[5] * y + vp.m[9] * z + vp.m[13]) * inv_w + 0.5f;
-		if (sx < sx0) sx0 = sx;
-		if (sy < sy0) sy0 = sy;
-		if (sx > sx1) sx1 = sx;
-		if (sy > sy1) sy1 = sy;
+		if (sx < sx0)
+			sx0 = sx;
+		if (sy < sy0)
+			sy0 = sy;
+		if (sx > sx1)
+			sx1 = sx;
+		if (sy > sy1)
+			sy1 = sy;
 	}
 	return sx1 >= bx0 && sx0 <= bx1 && sy1 >= by0 && sy0 <= by1;
 }

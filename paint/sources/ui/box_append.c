@@ -169,7 +169,7 @@ void box_append_show(char *path) {
 		return;
 	}
 
-	box_append_path = string_copy(path);
+	box_append_path  = string_copy(path);
 	bool      mapped = false;
 	buffer_t *b      = (data_cached_blobs == NULL || any_map_get(data_cached_blobs, path) == NULL) ? iron_file_map(data_resolve_path(path)) : NULL;
 	if (b != NULL) {

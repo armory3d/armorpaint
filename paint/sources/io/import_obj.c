@@ -95,14 +95,14 @@ void import_obj_parse(buffer_t *b, bool replace_existing) {
 					char *iname = parts->buffer[i]->name;
 					char *jname = parts->buffer[j]->name;
 					if (string_equals(iname, jname)) {
-						posa0    = parts->buffer[i]->posa;
-						posa1    = parts->buffer[j]->posa;
-						nora0    = parts->buffer[i]->nora;
-						nora1    = parts->buffer[j]->nora;
-						texa0    = parts->buffer[i]->texa != NULL ? parts->buffer[i]->texa : NULL;
-						texa1    = parts->buffer[j]->texa != NULL ? parts->buffer[j]->texa : NULL;
-						inda0    = parts->buffer[i]->inda;
-						inda1    = parts->buffer[j]->inda;
+						posa0        = parts->buffer[i]->posa;
+						posa1        = parts->buffer[j]->posa;
+						nora0        = parts->buffer[i]->nora;
+						nora1        = parts->buffer[j]->nora;
+						texa0        = parts->buffer[i]->texa != NULL ? parts->buffer[i]->texa : NULL;
+						texa1        = parts->buffer[j]->texa != NULL ? parts->buffer[j]->texa : NULL;
+						inda0        = parts->buffer[i]->inda;
+						inda1        = parts->buffer[j]->inda;
 						size_t voff0 = posa0->length / 4;
 						size_t voff1 = posa1->length / 4;
 						// Repack merged positions
