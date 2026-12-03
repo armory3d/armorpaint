@@ -13,9 +13,11 @@ A
 Acerca de
 Acerca de...
 Absoluto
+
 Añadir
 Añadir animación
 Añadir muestra
+
 Añadir nueva muestra
 Añadir color seleccionado a muestras
 Todo
@@ -178,6 +180,7 @@ Eliminar material
 Eliminar grupo de nodos
 Eliminar muestra
 Eliminar no usadas
+
 Delta
 Profundidad
 Rechazar por profundidad
@@ -471,6 +474,7 @@ Nueva muestra
 Nuevo Tema
 Nueva máscara blanca
 Siguiente
+
 No
 Sin respuesta
 Nodo
@@ -566,6 +570,7 @@ Preajustes
 Controles de presión
 Anterior
 Carpeta anterior
+
 Procesando...
 Proyectar
 Proyecto guardado

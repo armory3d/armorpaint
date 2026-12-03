@@ -13,9 +13,11 @@ A
 Tentang
 Tentang...
 Mutlak
+
 Tambah
 Tambah Animasi
 Tambah Contoh Warna
+
 Tambah contoh warna baru
 Tambah warna yang dipilih ke contoh warna
 Semua
@@ -178,6 +180,7 @@ Hapus Material
 Hapus Grup Node
 Hapus Contoh Warna
 Hapus yang Tidak Terpakai
+
 Delta
 Kedalaman
 Tolak Kedalaman
@@ -471,6 +474,7 @@ Contoh Warna Baru
 Tema Baru
 Masker Putih Baru
 Berikutnya
+
 Tidak
 Tidak ada respons
 Node
@@ -566,6 +570,7 @@ Preset
 Kontrol Tekanan
 Sebelumnya
 Folder sebelumnya
+
 Memproses...
 Proyek
 Proyek disimpan

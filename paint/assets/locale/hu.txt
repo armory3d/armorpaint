@@ -13,9 +13,11 @@ A
 Névjegy
 Névjegy...
 Abszolút
+
 Hozzáadás
 Animáció hozzáadása
 Színminta hozzáadása
+
 Új színminta hozzáadása
 Kiválasztott szín hozzáadása a mintákhoz
 Összes
@@ -178,6 +180,7 @@ Anyag törlése
 Csomópont csoport törlése
 Színminta törlése
 Nem használtak törlése
+
 Delta
 Mélység
 Mélység elvetése
@@ -471,6 +474,7 @@ Neurális
 Új téma
 Új fehér maszk
 Következő
+
 Nem
 Nincs válasz
 Csomópont
@@ -566,6 +570,7 @@ Előbeállítások
 Nyomás érzékenység
 Előző
 Előző mappa
+
 Feldolgozás...
 Vetítés (Project)
 Projekt elmentve
