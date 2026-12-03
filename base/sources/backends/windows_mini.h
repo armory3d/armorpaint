@@ -31,6 +31,7 @@ typedef WCHAR      *LPWSTR;
 typedef void       *PVOID;
 typedef long        LONG;
 typedef LONG       *PLONG;
+typedef __int64     LONGLONG;
 typedef CONST void *LPCVOID;
 
 #define GENERIC_READ  (0x80000000L)
@@ -99,6 +100,7 @@ WINBASEAPI BOOL WINAPI   UnmapViewOfFile(LPCVOID lpBaseAddress);
 WINBASEAPI DWORD WINAPI  GetFileAttributesW(LPCWSTR lpFileName);
 WINBASEAPI BOOL WINAPI   ReadFile(HANDLE hFile, LPVOID lpBuffer, DWORD nNumberOfBytesToRead, LPDWORD lpNumberOfBytesRead, LPOVERLAPPED lpOverlapped);
 WINBASEAPI DWORD WINAPI  SetFilePointer(HANDLE hFile, LONG lDistanceToMove, PLONG lpDistanceToMoveHigh, DWORD dwMoveMethod);
+WINBASEAPI BOOL WINAPI   SetFilePointerEx(HANDLE hFile, LARGE_INTEGER liDistanceToMove, PLARGE_INTEGER lpNewFilePointer, DWORD dwMoveMethod);
 WINBASEAPI BOOL WINAPI   CloseHandle(HANDLE hObject);
 WINBASEAPI BOOL WINAPI   WriteFile(HANDLE hFile, LPCVOID lpBuffer, DWORD nNumberOfBytesToWrite, LPDWORD lpNumberOfBytesWritten, LPOVERLAPPED lpOverlapped);
 int WINAPI               MessageBoxW(HWND hWnd, LPCWSTR lpText, LPCWSTR lpCaption, UINT uType);
