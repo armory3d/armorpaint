@@ -845,6 +845,9 @@ slot_layer_t *layers_new_text_layer() {
 
 void layers_create_fill_layer_on_next_frame(void *_) {
 	slot_layer_t *l = layers_new_layer(false, _layers_position, NULL);
+	if (l == NULL) {
+		return;
+	}
 	history_new_layer();
 	l->uv_type = _layers_uv_type;
 	if (!mat4_isnan(_layers_decal_mat)) {
@@ -877,7 +880,7 @@ void layers_create_fill_layer(uv_type_t uv_type, mat4_t decal_mat, i32 position,
 void tab_materials_button_new_on_next_frame(void *_);
 
 void layers_create_filter_on_next_frame(void *_) {
-	if (slot_layer_get_filters(g_context->layer, true) != NULL) {
+	if (slot_layer_get_filters(g_context->layer, true) != NULL || g_project->_->layers->length > layers_max_layers) {
 		return;
 	}
 
@@ -940,14 +943,20 @@ void layers_create_image_mask(asset_t *asset) {
 }
 
 void layers_create_image_layer(asset_t *asset) {
-	history_new_layer();
 	slot_layer_t *m = layers_new_layer(false, -1, NULL);
+	if (m == NULL) {
+		return;
+	}
+	history_new_layer();
 	slot_layer_clear(m, 0x00000000, project_get_image(asset), 1.0, layers_default_rough, 0.0);
 	g_context->layer_preview_dirty = true;
 }
 
 void layers_create_color_layer_on_next_frame(void *_) {
 	slot_layer_t *l = layers_new_layer(false, _layers_position, NULL);
+	if (l == NULL) {
+		return;
+	}
 	history_new_layer();
 	l->uv_type = UV_TYPE_UVMAP;
 	if (_layers_object_mask >= 0 && _layers_object_mask != l->object_mask) {
