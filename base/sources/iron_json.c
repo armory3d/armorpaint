@@ -334,6 +334,12 @@ static inline void store_u32(uint32_t u32) {
 	wi += 4;
 }
 
+static inline void store_size(size_t s) {
+	wi += pad(wi, sizeof(size_t));
+	*(size_t *)(decoded + wi) = s;
+	wi += sizeof(size_t);
+}
+
 static inline void store_f32(float f32) {
 	wi += pad(wi, 4);
 	*(float *)(decoded + wi) = f32;
@@ -366,7 +372,7 @@ static uint32_t jp_traverse(uint32_t cur_wi, bool count_extra) {
 			ti = t.end;
 		}
 		else {
-			jp_extra += PTR_SIZE + 8;
+			jp_extra += PTR_SIZE + 2 * sizeof(size_t); // Header of the array struct: buffer, length, capacity
 			if (t.size > 0) {
 				uint8_t et = toks[ti].type;
 				if (et == JT_OBJ) {
@@ -434,9 +440,9 @@ static void jp_write() {
 		store_ptr(bottom);
 		uint32_t saved_wi = wi;
 		wi                = bottom;
-		store_ptr(bottom + PTR_SIZE + 8);
-		store_u32(t.size);
-		store_u32(0); // Capacity = 0 -> do not free on first realloc
+		store_ptr(bottom + PTR_SIZE + 2 * sizeof(size_t));
+		store_size(t.size);
+		store_size(0); // Capacity = 0 -> do not free on first realloc
 		bottom = wi;
 
 		if (t.size > 0) {
