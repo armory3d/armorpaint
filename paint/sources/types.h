@@ -1158,7 +1158,9 @@ typedef struct ops_skin_view {
 	u16                *joints;
 	f32                *weights;
 	f32                *mats;
-	i32                *parents; // NULL when the blob has no bone section
+	i32                *parents;        // NULL when the blob has no bone section
 	f32                *heads;
 	f32                *tails;
+	char               *bone_names;     // NULL when the blob has no NAME section
+	u32                 bone_names_len;
 } ops_skin_view_t;

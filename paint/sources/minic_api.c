@@ -202,6 +202,7 @@ static float minic_arg_float(minic_val_t *a, int c, int i) {
 #define QT(i) minic_get_quat(minic_arg_ptr(_a, _c, i))
 #define M3(i) minic_get_mat3(minic_arg_ptr(_a, _c, i))
 #define M4(i) minic_get_mat4(minic_arg_ptr(_a, _c, i))
+#define AI(i) (i < _c ? (i32)minic_val_to_d(_a[i]) : 0)
 #define AF(i) minic_arg_float(_a, _c, i)
 #define AP(i) minic_arg_ptr(_a, _c, i)
 
@@ -296,6 +297,8 @@ static float minic_arg_float(minic_val_t *a, int c, int i) {
 	X(V4, script_physics_get_pos, "s:vec4_t(p:object_t o)", script_physics_get_pos((object_t *)AP(0)))                                      \
 	X(V4, script_physics_get_velocity, "s:vec4_t(p:object_t o)", script_physics_get_velocity((object_t *)AP(0)))                            \
 	X(VOID, script_physics_set_rotation, "v(p:object_t o,s:quat_t rot)", script_physics_set_rotation((object_t *)AP(0), QT(1)))             \
+	X(VOID, script_clip_rotate_bone, "v(p:object_t o,i bone,s:vec4_t axis,f angle)", script_clip_rotate_bone((object_t *)AP(0), AI(1), V4(2), AF(3))) \
+	X(M4, script_clip_get_bone_mat, "s:mat4_t(p:object_t o,i bone)", script_clip_get_bone_mat((object_t *)AP(0), AI(1)))                    \
 	X(V4, script_pick_terrain, "s:vec4_t()", script_pick_terrain())                                                                         \
 	X(V4, script_physics_terrain_raycast, "s:vec4_t(s:vec4_t origin,s:vec4_t dir)", script_physics_terrain_raycast(V4(0), V4(1)))           \
 	X(V4, script_physics_box_raycast, "s:vec4_t(s:vec4_t origin,s:vec4_t dir,f max_dist)", script_physics_box_raycast(V4(0), V4(1), AF(2))) \
