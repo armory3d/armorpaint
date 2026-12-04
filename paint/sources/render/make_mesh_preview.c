@@ -38,7 +38,13 @@ node_shader_context_t *make_mesh_preview_run(material_t *data, bool viewport) {
 	f32   sc          = g_context->brush_scale * g_context->brush_nodes_scale;
 	char *brush_scale = f32_to_string(sc);
 	node_shader_add_out(kong, "float2 tex_coord");
-	node_shader_write_attrib_vert(kong, string_tmp("output.tex_coord = input.tex * float(%s);", brush_scale));
+	if (viewport) {
+		node_shader_add_constant(kong, "float tex_unpack", "_tex_unpack");
+		node_shader_write_attrib_vert(kong, string_tmp("output.tex_coord = input.tex * constants.tex_unpack * float(%s);", brush_scale));
+	}
+	else {
+		node_shader_write_attrib_vert(kong, string_tmp("output.tex_coord = input.tex * float(%s);", brush_scale));
+	}
 	node_shader_write_attrib_frag(kong, "float2 tex_coord = input.tex_coord;");
 
 	bool decal                         = g_context->decal_preview;
