@@ -18,9 +18,10 @@
 cbuffer constant_buffer {
 	float4   eye; // xyz, frame
 	float4x4 inv_vp;
-	float4   params; // envstr, envangle, uvscale, env sampling enabled in bit 0 | grain geometries as a bit per geometry above
-	float4   params2; // volume geometries as a bit per geometry, volume count, their geometry indices 5 bits each | matid flag in bit 20, dof
-	float4   fog; // linear rgb, density (0 = disabled)
+	float4   params0; // envstr, envangle, uvscale, env sampling enabled in bit 0 | grain geometries as a bit per geometry above
+	float4   params1; // volume geometries as a bit per geometry, volume count, their geometry indices 5 bits each | matid flag in bit 20, dof
+	float4   params2; // fog: linear rgb, density (0 = disabled)
+	float4   params3; // focus distance (0 = no focus)
 };
 
 bvh     scene;
@@ -389,20 +390,10 @@ float rnd(uint2 pixel_coord, int sample_index, int dim, sampler_cache cache, int
 #ifdef _DOF
 float4 lens_focus() {
 	float3 fwd = camera_ray_direction(float2(0.0, 0.0), constant_buffer.eye.xyz);
-	if (constant_buffer.params2.w == 0.0) {
+	if (constant_buffer.params1.w == 0.0) {
 		return float4(fwd, 0.0);
 	}
-	ray fr;
-	fr.origin    = constant_buffer.eye.xyz;
-	fr.direction = fwd;
-	fr.min       = 0.0001;
-	fr.max       = 100.0;
-	ray_query q;
-	ray_query_trace(q, scene, fr);
-	if (!ray_query_hit(q)) {
-		return float4(fwd, 0.0);
-	}
-	return float4(fwd, ray_query_distance(q));
+	return float4(fwd, constant_buffer.params3.x);
 }
 
 ray camera_ray(uint2 pixel_coord, uint2 dim, int sample_index, sampler_cache cache, int frame, float4 lens) {
@@ -419,7 +410,7 @@ ray camera_ray(uint2 pixel_coord, uint2 dim, int sample_index, sampler_cache cac
 	if (lens.w > 0.0) {
 		float3        focal = r.origin + r.direction * (lens.w / dot(r.direction, lens.xyz));
 		tangent_basis b     = create_basis(lens.xyz);
-		float         lr    = lens.w * constant_buffer.params2.w * sqrt(rnd(pixel_coord, sample_index, DIM_LENS, cache, frame));
+		float         lr    = lens.w * constant_buffer.params1.w * sqrt(rnd(pixel_coord, sample_index, DIM_LENS, cache, frame));
 		float         la    = PI2 * rnd(pixel_coord, sample_index, DIM_LENS + 1, cache, frame);
 		r.origin            = r.origin + b.tangent * (lr * cos(la)) + b.binormal * (lr * sin(la));
 		r.direction         = normalize(focal - r.origin);
@@ -511,7 +502,7 @@ env_sample sample_env(float u1, float u2, float env_angle) {
 }
 
 bool env_sampling() {
-	return (int(constant_buffer.params.w) & 1) != 0;
+	return (int(constant_buffer.params0.w) & 1) != 0;
 }
 
 float env_pdf_uv(float2 uv, float dir_z) {
@@ -804,7 +795,7 @@ bool grain_geometry(uint g) {
 	if (g > uint(21)) {
 		return false;
 	}
-	return ((int(constant_buffer.params.w) >> (int(g) + 1)) & 1) != 0;
+	return ((int(constant_buffer.params0.w) >> (int(g) + 1)) & 1) != 0;
 }
 
 // Mineral mix around the material color: mostly quartz and feldspar tones, some white, iron stained and dark grains
@@ -842,14 +833,14 @@ bool volume_geometry(uint g) {
 	if (g > uint(23)) {
 		return false;
 	}
-	return ((int(constant_buffer.params2.x) >> int(g)) & 1) != 0;
+	return ((int(constant_buffer.params1.x) >> int(g)) & 1) != 0;
 }
 
 // Geometry of a volume, its texture 1 holds the record of the volume, a texel per row:
 // grid corner xyz, cell size | cells xyz | transmittance per unit of distance rgb, scattering | box around the gas min xyz,
 // flame glow per unit of distance | box max xyz
 uint vol_geometry(int v) {
-	return (uint(constant_buffer.params2.z) >> uint(v * 5)) & uint(31);
+	return (uint(constant_buffer.params1.z) >> uint(v * 5)) & uint(31);
 }
 
 float4 vol_record(uint g, int row) {
@@ -892,7 +883,7 @@ volume_path volume_march(float3 o, float3 d, float seg, float tau_target, float 
 	}
 	float3 inv    = float3(1.0, 1.0, 1.0) / dd;
 	float3 toward = step(float3(0.0, 0.0, 0.0), dd); // Far side of a block per axis
-	int    count  = int(constant_buffer.params2.y);
+	int    count  = int(constant_buffer.params1.y);
 	int    passed = 0;
 	float  tau    = 0.0;
 	for (int n = 0; n < VOLUME_MAX; n += 1) {
@@ -1027,7 +1018,7 @@ float fog_sample_above(float oz, float dz, float a, float b, float sigma0, float
 }
 
 float fog_optical_depth(float3 o, float3 d, float seg) {
-	float sigma0 = constant_buffer.fog.w * FOG_DENSITY_SCALE;
+	float sigma0 = constant_buffer.params2.w * FOG_DENSITY_SCALE;
 	float len    = min(seg, FOG_MAX_DIST);
 	if (sigma0 <= 0.0 || len <= 0.0) {
 		return 0.0;
@@ -1049,7 +1040,7 @@ float fog_optical_depth(float3 o, float3 d, float seg) {
 }
 
 float fog_sample_distance(float3 o, float3 d, float seg, float tau_target) {
-	float sigma0 = constant_buffer.fog.w * FOG_DENSITY_SCALE;
+	float sigma0 = constant_buffer.params2.w * FOG_DENSITY_SCALE;
 	float len    = min(seg, FOG_MAX_DIST);
 	if (sigma0 <= 0.0 || len <= 0.0) {
 		return -1.0;
@@ -1473,7 +1464,7 @@ float3 trace_path(uint2 px, int sample_index, sampler_cache cache, int frame, fl
 
 #ifdef _FOG
 		if (fog_t >= 0.0) {
-			throughput *= min(constant_buffer.fog.rgb, float3(0.95, 0.95, 0.95));
+			throughput *= min(constant_buffer.params2.rgb, float3(0.95, 0.95, 0.95));
 #ifdef _ROULETTE
 			if (scatters >= rr_start) {
 				float rr = roulette(throughput, rnd(px, sample_index, dim_base + DIM_RR, cache, frame));
@@ -2144,27 +2135,27 @@ void raytrace() {
 	int           frame     = int(constant_buffer.eye.w);
 	float3        eye_pos   = constant_buffer.eye.xyz;
 	float2        inv_dim_2 = float2(2.0, 2.0) / float2(dim);
-	float         env_str   = abs(constant_buffer.params.x);
-	float         env_angle = constant_buffer.params.y;
-	float         uv_scale  = constant_buffer.params.z;
-	bool          hide_env  = constant_buffer.params.x < 0.0;
+	float         env_str   = abs(constant_buffer.params0.x);
+	float         env_angle = constant_buffer.params0.y;
+	float         uv_scale  = constant_buffer.params0.z;
+	bool          hide_env  = constant_buffer.params0.x < 0.0;
 #ifdef _ENV_SAMPLING
 	bool          use_env   = env_sampling();
 #else
 	bool          use_env   = false;
 #endif
 #ifdef _VOLUMES
-	bool          has_volumes = constant_buffer.params2.y > 0.0;
+	bool          has_volumes = constant_buffer.params1.y > 0.0;
 #else
 	bool          has_volumes = false;
 #endif
 #ifdef _FOG
-	bool          has_fog = constant_buffer.fog.w > 0.0;
+	bool          has_fog = constant_buffer.params2.w > 0.0;
 #else
 	bool          has_fog = false;
 #endif
 #ifdef _FULL
-	bool          has_matid = ((uint(constant_buffer.params2.z) >> uint(20)) & uint(1)) != uint(0);
+	bool          has_matid = ((uint(constant_buffer.params1.z) >> uint(20)) & uint(1)) != uint(0);
 #else
 	bool          has_matid = false;
 #endif
@@ -2224,7 +2215,7 @@ void raytrace() {
 	}
 #endif
 #ifdef _VOLUMES
-	if (has_volumes || constant_buffer.params2.x != 0.0) {
+	if (has_volumes || constant_buffer.params1.x != 0.0) {
 		split = 1;
 	}
 #endif
@@ -2234,7 +2225,7 @@ void raytrace() {
 	}
 #endif
 #ifdef _GRAINS
-	if ((int(constant_buffer.params.w) >> 1) != 0) {
+	if ((int(constant_buffer.params0.w) >> 1) != 0) {
 		split = 1;
 	}
 #endif
