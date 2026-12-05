@@ -999,6 +999,10 @@ void render_path_raytrace_commands(bool use_live_layer) {
 		g_context->rtdirty = 0;
 	}
 
+	if (!render_path_raytrace_focus_lock && render_path_raytrace_frame == 0) {
+		render_path_raytrace_focus = render_path_base_pick_center_depth();
+	}
+
 	camera_object_t *cam                  = scene_camera;
 	transform_t     *ct                   = cam->base->transform;
 	render_path_raytrace_help_mat         = cam->v;
@@ -1042,6 +1046,7 @@ void render_path_raytrace_commands(bool use_live_layer) {
 	render_path_raytrace_f32a->buffer[29] = powf(color_get_gb(render_path_raytrace_fog_color) / 255.0f, 2.2f);
 	render_path_raytrace_f32a->buffer[30] = powf(color_get_bb(render_path_raytrace_fog_color) / 255.0f, 2.2f);
 	render_path_raytrace_f32a->buffer[31] = render_path_raytrace_fog_density;
+	render_path_raytrace_f32a->buffer[32] = render_path_raytrace_focus;
 
 	if (render_path_base_buf_swapped) {
 		render_path_base_swap_buf("buf");

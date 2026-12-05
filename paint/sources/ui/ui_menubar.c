@@ -628,6 +628,23 @@ void ui_menubar_draw_category_items() {
 			viewport_update_camera_type(g_context->camera_type);
 		}
 
+		if (g_context->viewport_mode == VIEWPORT_MODE_PATH_TRACE && !config_is_raytrace_fast()) {
+			ui_row(f32_array_create_from_raw_tmp((f32[]){12 / 100.0, 88 / 100.0}, 2));
+			ui_check(&render_path_raytrace_focus_lock, "", "");
+			if (ui_item_changed()) {
+				g_context->ddirty = 2;
+			}
+			if (!render_path_raytrace_focus_lock) {
+				render_path_raytrace_focus_pick = true;
+			}
+			g_ui->enabled = render_path_raytrace_focus_lock;
+			ui_slider(&render_path_raytrace_focus, tr("Focus Distance"), 0.0, 10.0, true, 100.0, true, UI_ALIGN_RIGHT, true);
+			g_ui->enabled = true;
+			if (ui_item_changed()) {
+				g_context->ddirty = 2;
+			}
+		}
+
 		ui_menu_separator();
 		ui_menu_align();
 		ui_menu_label(tr("Pivot"), any_map_get(g_keymap, "view_pivot_center"));

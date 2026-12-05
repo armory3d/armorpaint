@@ -578,6 +578,7 @@ void                   render_path_base_draw_taa(char *bufa, char *bufb);
 void                   render_path_base_swap_buf(char *bufb);
 void                   render_path_base_draw_gbuffer();
 mesh_object_t         *render_path_base_pick_object();
+f32                    render_path_base_pick_center_depth();
 shader_context_t      *render_path_base_mesh_scon(i32 layer_pass);
 shader_context_t      *render_path_base_own_scon(mesh_object_t *o);
 void                   render_path_base_draw_meshes(shader_context_t *scon, bool own);

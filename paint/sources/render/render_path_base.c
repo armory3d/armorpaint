@@ -277,6 +277,12 @@ void render_path_base_commands(void (*draw_commands)(void)) {
 
 	render_path_base_begin();
 	render_path_paint_begin();
+	if (render_path_raytrace_focus_pick) {
+		render_path_raytrace_focus_pick = false;
+		if (!render_path_raytrace_focus_lock) {
+			render_path_raytrace_focus = render_path_base_pick_center_depth();
+		}
+	}
 	render_path_base_draw_split(draw_commands);
 	bool path_trace   = render_path_base_path_trace();
 	bool skip_gbuffer = path_trace && render_path_raytrace_frame > 0 && g_context->ddirty <= 0 && g_context->pdirty <= 0 && !g_context->foreground_event &&
@@ -690,24 +696,74 @@ static render_target_t *render_path_base_pick_target(char *name, char *format) {
 	return t;
 }
 
-// Paint object under the mouse, NULL over the background
-// Draws object ids into a single pixel, the projection is cropped to the pixel under the mouse
-mesh_object_t *render_path_base_pick_object() {
-	render_target_t *rt = render_path_base_pick_target("pick_object", "RGBA32");
-	render_path_base_pick_target("pick_object_depth", "D32");
+static gpu_pipeline_t *render_path_base_object_pos_pipe(mesh_data_t *data) {
+	static render_path_base_mesh_pipes_t cache = {0};
+	return render_path_base_mesh_pipe(&cache, data, "object_pos.vert", "object_pos.frag", GPU_TEXTURE_FORMAT_RGBA128, true);
+}
 
+// View projection cropped to the single pixel at normalized device coords nx, ny
+static mat4_t render_path_base_pick_vp(f32 nx, f32 ny) {
 	camera_object_t *cam = scene_camera;
 	f32              w   = sys_w();
 	f32              h   = sys_h();
-	f32              nx  = ((mouse_view_x() + 0.5) / w) * 2.0 - 1.0;
-	f32              ny  = -(((mouse_view_y() + 0.5) / h) * 2.0 - 1.0);
 	mat4_t           p   = mat4_translate(cam->no_jitter_p, -nx, -ny, 0.0);
 	f32             *m   = p.m;
 	for (i32 c = 0; c < 4; ++c) {
 		m[c * 4 + 0] *= w;
 		m[c * 4 + 1] *= h;
 	}
-	mat4_t vp = mat4_mult_mat(cam->v, p);
+	return mat4_mult_mat(cam->v, p);
+}
+
+// Depth along the view direction of the paint object surface at the screen center, 0 over the background
+f32 render_path_base_pick_center_depth() {
+	if (g_project->_->paint_objects->length == 0) {
+		return 0.0;
+	}
+	render_target_t *rt = render_path_base_pick_target("pick_pos", "RGBA128");
+	render_path_base_pick_target("pick_object_depth", "D32");
+	mat4_t vp = render_path_base_pick_vp(0.0, 0.0);
+
+	render_path_set_target("pick_pos", NULL, "pick_object_depth", GPU_CLEAR_COLOR | GPU_CLEAR_DEPTH, 0x00000000, 1.0);
+	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
+		mesh_object_t *o = g_project->_->paint_objects->buffer[i];
+		if (!o->base->visible || o->data->index_array->length == 0) {
+			continue;
+		}
+		gpu_pipeline_t *pipe = render_path_base_object_pos_pipe(o->data);
+		if (pipe == NULL) {
+			continue;
+		}
+		gpu_set_pipeline(pipe);
+		gpu_set_mat4(0, mat4_mult_mat(o->base->transform->world_unpack, vp));
+		gpu_set_mat4(64, o->base->transform->world_unpack);
+		gpu_set_vertex_buffer(o->data->_->vertex_buffer);
+		gpu_set_index_buffer(o->data->_->index_buffer);
+		gpu_draw();
+	}
+	render_path_end();
+
+	buffer_t *pixel = gpu_get_texture_pixels(rt->_image);
+	if (buffer_get_f32(pixel, 12) == 0.0) {
+		return 0.0;
+	}
+	camera_object_t *cam = scene_camera;
+	transform_t     *ct  = cam->base->transform;
+	vec4_t           p   = (vec4_t){buffer_get_f32(pixel, 0), buffer_get_f32(pixel, 4), buffer_get_f32(pixel, 8), 0.0};
+	vec4_t           eye = (vec4_t){transform_world_x(ct), transform_world_y(ct), transform_world_z(ct), 0.0};
+	f32              d   = vec4_dot(vec4_sub(p, eye), camera_object_look_world(cam));
+	return d > 0.0 ? d : 0.0;
+}
+
+// Paint object under the mouse, NULL over the background
+// Draws object ids into a single pixel, the projection is cropped to the pixel under the mouse
+mesh_object_t *render_path_base_pick_object() {
+	render_target_t *rt = render_path_base_pick_target("pick_object", "RGBA32");
+	render_path_base_pick_target("pick_object_depth", "D32");
+
+	f32    nx = ((mouse_view_x() + 0.5) / sys_w()) * 2.0 - 1.0;
+	f32    ny = -(((mouse_view_y() + 0.5) / sys_h()) * 2.0 - 1.0);
+	mat4_t vp = render_path_base_pick_vp(nx, ny);
 
 	render_path_set_target("pick_object", NULL, "pick_object_depth", GPU_CLEAR_COLOR | GPU_CLEAR_DEPTH, 0x00000000, 1.0);
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
