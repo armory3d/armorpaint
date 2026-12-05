@@ -4,9 +4,10 @@
 // It reads tex (screen uv), depth, wposition (world position from depth) and constants.<name>: eye, time, or a float4
 // set with render_pass_set_vec4.
 
-static any_array_t *render_pass_list   = NULL;
-static any_map_t   *render_pass_values = NULL; // Constant link -> vec4_t *
-static i32          render_pass_ids    = 0;
+static any_array_t *render_pass_list        = NULL;
+static any_map_t   *render_pass_values      = NULL; // Constant link -> vec4_t *
+static any_map_t   *render_path_mat4_values = NULL; // Constant link -> mat4_t *
+static i32          render_pass_ids         = 0;
 
 static char *render_pass_builtins[][3] = {
     {"invVP", "float4x4", "_inv_view_proj_matrix"},  {"eye", "float3", "_camera_pos"}, {"eye_look", "float3", "_camera_look"},
@@ -139,13 +140,74 @@ void render_pass_set_vec4(render_pass_t *p, char *name, f32 x, f32 y, f32 z, f32
 	}
 }
 
-// NAN when the link is not a pass constant
+// NAN when the link is not a pass/render_path constant
 vec4_t render_pass_get_vec4(char *link) {
-	if (render_pass_values == NULL || !starts_with(link, "_pass")) {
+	if (render_pass_values == NULL) {
 		return vec4_nan();
 	}
 	vec4_t *v = any_map_get(render_pass_values, link);
-	return v != NULL ? *v : (vec4_t){0.0, 0.0, 0.0, 0.0};
+	if (v != NULL) {
+		return *v;
+	}
+	return starts_with(link, "_pass") ? (vec4_t){0.0, 0.0, 0.0, 0.0} : vec4_nan();
+}
+
+void render_path_set_vec4(char *link, f32 x, f32 y, f32 z, f32 w) {
+	if (render_pass_values == NULL) {
+		render_pass_values = any_map_create();
+	}
+	vec4_t *v = any_map_get(render_pass_values, link);
+	if (v == NULL) {
+		v = calloc(1, sizeof(vec4_t));
+		any_map_set(render_pass_values, string_copy(link), v);
+	}
+	*v = (vec4_t){x, y, z, w};
+}
+
+void render_path_set_mat4(char *link, mat4_t *m) {
+	if (render_path_mat4_values == NULL) {
+		render_path_mat4_values = any_map_create();
+	}
+	mat4_t *v = any_map_get(render_path_mat4_values, link);
+	if (v == NULL) {
+		v = calloc(1, sizeof(mat4_t));
+		any_map_set(render_path_mat4_values, string_copy(link), v);
+	}
+	*v = *m;
+}
+
+mat4_t render_path_get_mat4(char *link) {
+	if (render_path_mat4_values == NULL) {
+		return mat4_nan();
+	}
+	mat4_t *v = any_map_get(render_path_mat4_values, link);
+	return v != NULL ? *v : mat4_nan();
+}
+
+shader_context_t *render_path_create_shader_context() {
+	shader_context_t *scon  = calloc(1, sizeof(shader_context_t));
+	scon->name              = "pass";
+	scon->compare_mode      = "always";
+	scon->cull_mode         = "none";
+	scon->depth_attachment  = "NONE";
+	scon->color_attachments = any_array_create(0);
+	scon->vertex_elements   = any_array_create(0);
+	scon->constants         = any_array_create(0);
+	scon->texture_units     = any_array_create(0);
+	return scon;
+}
+
+void render_path_compile_shader(char *handle, char *kong, shader_context_t *scon) {
+	scon->shader_from_source = true;
+	scon->_                  = calloc(1, sizeof(shader_context_runtime_t));
+	gpu_create_shaders_from_kong(kong, &scon->vertex_shader, &scon->fragment_shader, &scon->_->vertex_shader_size, &scon->_->fragment_shader_size);
+	shader_context_load(scon);
+	cached_shader_context_t *cc = calloc(1, sizeof(cached_shader_context_t));
+	cc->context                 = scon;
+	if (_render_path_cached_shader_contexts == NULL) {
+		_render_path_cached_shader_contexts = any_map_create();
+	}
+	any_map_set(_render_path_cached_shader_contexts, string_copy(handle), cc);
 }
 
 void render_pass_remove(render_pass_t *p) {

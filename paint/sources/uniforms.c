@@ -358,7 +358,7 @@ mat4_t uniforms_ext_mat4_link(object_t *object, shader_data_t *mat, char *link) 
 		return m;
 	}
 
-	return mat4_nan();
+	return render_path_get_mat4(link);
 }
 
 void uniforms_ext_cache_uv_island_map(void *_) {

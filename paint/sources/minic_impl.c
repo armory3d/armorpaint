@@ -220,6 +220,33 @@ void script_notify_on_next_frame(void *fn) {
 	script_next_frame_fn = fn;
 }
 
+static void *script_render_path_fn            = NULL;
+static void (*script_saved_render_path)(void) = NULL;
+
+static void script_on_render_path(void) {
+	if (iron_window_width() == 0 || iron_window_height() == 0) {
+		return;
+	}
+	if (script_render_path_fn != NULL) {
+		minic_call_fn(script_render_path_fn, NULL, 0);
+	}
+}
+
+void script_set_render_path(void *fn) {
+	if (fn != NULL) {
+		if (script_saved_render_path == NULL) {
+			script_saved_render_path = render_path_commands;
+		}
+		script_render_path_fn = fn;
+		render_path_commands  = script_on_render_path;
+	}
+	else if (script_saved_render_path != NULL) {
+		script_render_path_fn    = NULL;
+		render_path_commands     = script_saved_render_path;
+		script_saved_render_path = NULL;
+	}
+}
+
 bool script_is_running(void) {
 	return script_update_fn != NULL || script_next_frame_fn != NULL;
 }
@@ -230,6 +257,7 @@ void script_stop(void) {
 		script_update_fn = NULL;
 	}
 	script_next_frame_fn = NULL;
+	script_set_render_path(NULL);
 }
 
 void *_ui_files_done;
