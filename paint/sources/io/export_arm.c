@@ -464,7 +464,17 @@ buffer_t *export_arm_encode_project(char *path) {
 		}
 	}
 
-	if (g_project->mesh_parents != NULL) {
+	bool has_parents = g_project->mesh_parents != NULL;
+	if (!has_parents) {
+		for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
+			object_t *parent = g_project->_->paint_objects->buffer[i]->base->parent;
+			if (parent != NULL && parent != _scene_root) {
+				has_parents = true;
+				break;
+			}
+		}
+	}
+	if (has_parents) {
 		g_project->mesh_parents = i32_array_create(g_project->_->paint_objects->length);
 		for (i32 i = 0; i < g_project->mesh_parents->length; ++i) {
 			object_t *parent                   = g_project->_->paint_objects->buffer[i]->base->parent;
@@ -496,6 +506,17 @@ buffer_t *export_arm_encode_project(char *path) {
 	g_project->font_assets    = font_files;
 	g_project->sound_assets   = sound_files;
 	g_project->mesh_assets    = mesh_files;
+
+	tab_stages_init();
+	stage_t *stage = tab_stages_get_stage();
+	if (stage != NULL) {
+		for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
+			object_t *o = g_project->_->paint_objects->buffer[i]->base;
+			if (string_array_index_of(stage->objects, o->name) >= 0) {
+				tab_stages_set_hidden(stage, o->name, !o->visible);
+			}
+		}
+	}
 
 	tab_timeline_export(g_project);
 
