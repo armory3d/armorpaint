@@ -168,6 +168,7 @@ void ui_base_update(void *_) {
 		ops_shape_tool_update();
 		ops_text_tool_update();
 		ops_path_tool_update();
+		ops_sculpt_tool_update();
 		ops_layer_check_path_grab();
 		ops_brush_update();
 		ops_layer_update_preview();

@@ -301,6 +301,17 @@ void context_set_layer(slot_layer_t *l) {
 
 void context_select_tool(i32 i) {
 	g_context->tool = i;
+	if (ops_tool_is_sculpt_tool(i) && g_context->paint_object != NULL && g_context->layer != NULL && (ops_uv_uvmap == NULL || !ops_uv_uvmap_cached)) {
+		gpu_texture_t *current = _draw_current;
+		bool           in_use  = gpu_in_use;
+		if (in_use) {
+			draw_end();
+		}
+		ops_uv_cache_uv_map();
+		if (in_use) {
+			draw_begin(current, false, 0);
+		}
+	}
 	make_material_parse_paint_material(true);
 	make_material_parse_mesh_material();
 	g_context->ddirty              = 3;

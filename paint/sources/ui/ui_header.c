@@ -708,6 +708,16 @@ void ui_header_draw_tool_properties() {
 		ui_slider(&ops_path_tool_radius, tr("Radius"), 0.01, 0.5, true, 100.0, true, UI_ALIGN_RIGHT, true);
 	}
 
+	if (ops_tool_is_sculpt_tool(g_context->tool)) {
+		string_array_t *face_mode_combo = any_array_create_from_raw_tmp(
+		    (void *[]){
+		        tr("Quad"),
+		        tr("Triangle"),
+		    },
+		    2);
+		ui_combo(&ops_sculpt_tool_mode, face_mode_combo, tr("Face"), false, UI_ALIGN_LEFT, true);
+	}
+
 	if (g_context->tool == TOOL_TYPE_CURSOR) {
 		mesh_object_t *o = g_context->paint_object != NULL ? g_context->paint_object : context_main_object();
 		if (o != NULL && o->base != NULL && o->base->transform != NULL) {

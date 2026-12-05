@@ -163,6 +163,7 @@ f32                     ops_path_tool_radius      = 0.03;
 f32                     ops_text_tool_size        = 0.5;
 f32                     ops_text_tool_depth       = 0.1;
 f32                     ops_shape_tool_segments[] = {0, 1, 0, 128, 64, 64, 32, 64}; // From TOOL_TYPE_EMPTY to TOOL_TYPE_TORUS
+i32                     ops_sculpt_tool_mode      = 0;                              // 0 = Quad, 1 = Triangle
 string_array_t         *ui_toolbar_tooltip_extras;
 mat4_t                  uniforms_ext_ortho_p;
 i32                     box_projects_tab_index;

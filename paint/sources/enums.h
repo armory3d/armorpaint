@@ -283,8 +283,10 @@ typedef enum {
 	TOOL_TYPE_TEXT_MESH = 21,
 	TOOL_TYPE_PATH      = 22,
 	TOOL_TYPE_CURVE     = 23,
-	TOOL_TYPE_BAKE      = 24, // Hidden, used by Bake Texture node
-	TOOL_TYPE_PLUGIN    = 25, // First tool added by plugins, see plugin_register_tool
+	TOOL_TYPE_SUBDIVIDE = 24, // Sculpt tools only, see ops_tool_is_sculpt_tool
+	TOOL_TYPE_EXTRUDE   = 25,
+	TOOL_TYPE_BAKE      = 26, // Hidden, used by Bake Texture node
+	TOOL_TYPE_PLUGIN    = 27, // First tool added by plugins, see plugin_register_tool
 } tool_type_t;
 
 typedef enum {
@@ -520,8 +522,8 @@ typedef enum {
 	ICON_EMPTY            = 132,
 	ICON_CAPSULE          = 133,
 	ICON_TEXT3D           = 134,
-	ICON_RESERVED3        = 135,
-	ICON_RESERVED4        = 136,
+	ICON_SUBDIVIDE        = 135,
+	ICON_EXTRUDE          = 136,
 	ICON_WORKSPACE        = 137,
 	ICON_UVSPHERE         = 138,
 	ICON_PLANE            = 139,
@@ -597,4 +599,5 @@ typedef enum {
 	HISTORY_ACTION_REPLACE_SWATCHES,
 	HISTORY_ACTION_EDIT_SWATCH,
 	HISTORY_ACTION_OBJECT_TRANSFORM,
+	HISTORY_ACTION_EDIT_MESH,
 } history_action_t;

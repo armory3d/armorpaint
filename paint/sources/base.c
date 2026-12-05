@@ -1089,7 +1089,7 @@ void base_update_tools() {
 	if (g_config->tools == TOOLS_OBJECT) {
 		context_select_tool(TOOL_TYPE_CURSOR);
 	}
-	else if (ops_tool_is_object_tool(g_context->tool)) {
+	else if (ops_tool_is_object_tool(g_context->tool) || (g_config->tools != TOOLS_SCULPT && ops_tool_is_sculpt_tool(g_context->tool))) {
 		context_select_tool(TOOL_TYPE_BRUSH);
 	}
 

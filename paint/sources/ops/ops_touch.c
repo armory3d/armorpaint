@@ -21,7 +21,7 @@ void ops_touch_update() {
 			bool is_pen = pen_only && pen_down("tip");
 			// Mesh picked or placing a shape - disable rotate
 			// Pen painting only - rotate with touch, paint with pen
-			if ((is_mesh && !pen_only) || is_pen || ops_shape_tool_takes_press()) {
+			if ((is_mesh && !pen_only) || is_pen || ops_shape_tool_takes_press() || ops_sculpt_tool_takes_press()) {
 				any_map_set(g_keymap, "action_rotate", "");
 				any_map_set(g_keymap, "action_paint", ops_touch_action_paint_remap);
 			}

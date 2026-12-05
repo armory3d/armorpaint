@@ -30,7 +30,7 @@ void ops_brush_update() {
 		down = false;
 	}
 
-	if (g_context->tool == TOOL_TYPE_SELECT || ops_tool_is_object_tool(g_context->tool)) {
+	if (g_context->tool == TOOL_TYPE_SELECT || ops_tool_is_object_tool(g_context->tool) || ops_tool_is_sculpt_tool(g_context->tool)) {
 		down = false;
 	}
 

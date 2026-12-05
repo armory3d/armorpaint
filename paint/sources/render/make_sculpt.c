@@ -18,7 +18,7 @@ static gpu_texture_t *sculpt_adj_texture0         = NULL;
 static gpu_texture_t *sculpt_adj_texture1         = NULL;
 static f32            sculpt_cloth_drag           = 1.0;
 
-i32 sculpt_object_vertex_offset(mesh_object_t *o) {
+static i32 sculpt_object_vertex_offset_raw(mesh_object_t *o) {
 	i32 offset = 0;
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 		mesh_object_t *p = g_project->_->paint_objects->buffer[i];
@@ -28,6 +28,13 @@ i32 sculpt_object_vertex_offset(mesh_object_t *o) {
 		offset += p->data->vertex_arrays->buffer[0]->values->length / 4;
 	}
 	return -1;
+}
+
+i32 sculpt_object_vertex_offset(mesh_object_t *o) {
+	if (ops_sculpt_tool_is_extruding(o)) {
+		return -1;
+	}
+	return sculpt_object_vertex_offset_raw(o);
 }
 
 i32 sculpt_object_texel_offset(i32 object_index) {
@@ -1502,6 +1509,7 @@ void sculpt_init_meshes() {
 }
 
 void sculpt_init() {
+	ops_sculpt_tool_invalidate_cache();
 	sculpt_init_meshes();
 	sculpt_pack_base();
 
@@ -1616,6 +1624,7 @@ void render_path_sculpt_commands() {
 	if (g_context->pdirty <= 0) {
 		return;
 	}
+	ops_sculpt_tool_invalidate_cache();
 
 	i32   tid             = g_context->layer->id;
 	char *texpaint_sculpt = string_tmp("texpaint_sculpt%s", i32_to_string(tid));
@@ -1919,7 +1928,107 @@ void sculpt_sync_objects() {
 	if (in_use) {
 		draw_begin(current, false, 0);
 	}
+	ops_sculpt_tool_invalidate_cache();
 	make_material_parse_mesh_material();
+}
+
+// Read the current visible sculpted positions of object o into out_pos (3 floats per vertex, normalized [-1, 1] space)
+bool sculpt_read_object_positions(mesh_object_t *o, f32 *out_pos) {
+	if (o == NULL || o->data == NULL || !sculpt_storage_matches_objects()) {
+		return false;
+	}
+	slot_layer_t_array_t *sculpt_layers = any_array_create_from_raw((void *[]){}, 0);
+	for (i32 i = 0; i < g_project->_->layers->length; ++i) {
+		slot_layer_t *l = g_project->_->layers->buffer[i];
+		if (l->texpaint_sculpt != NULL && slot_layer_is_visible(l)) {
+			any_array_push(sculpt_layers, l);
+		}
+	}
+	i32 count = sculpt_layers->length;
+	if (count == 0) {
+		array_delete(sculpt_layers);
+		return false;
+	}
+
+	i32 voff = sculpt_object_vertex_offset_raw(o);
+	if (voff < 0) {
+		array_delete(sculpt_layers);
+		return false;
+	}
+	i32 nv = o->data->vertex_arrays->buffer[0]->values->length / 4;
+	i32 nt = sculpt_texel_count;
+
+	buffer_t  *base_pixels  = gpu_get_texture_pixels(sculpt_layers->buffer[0]->texpaint_sculpt);
+	bool       base_masked  = sculpt_layer_has_visible_masks(sculpt_layers->buffer[0]);
+	buffer_t  *rest_pixels  = NULL;
+	buffer_t **layer_pixels = NULL;
+	f32       *mask0        = NULL;
+	f32      **layer_masks  = NULL;
+	if (count > 1 || base_masked) {
+		render_target_t *rest = any_map_get(render_path_render_targets, "texpaint_sculpt_base");
+		if (rest != NULL) {
+			rest_pixels = gpu_get_texture_pixels(rest->_image);
+		}
+	}
+	if (base_masked && rest_pixels != NULL) {
+		mask0 = malloc(sizeof(f32) * (nt > 0 ? nt : 1));
+		if (!sculpt_layer_mask_texels(sculpt_layers->buffer[0], mask0, nt)) {
+			free(mask0);
+			mask0 = NULL;
+		}
+	}
+	if (count > 1) {
+		layer_pixels = calloc(count, sizeof(buffer_t *));
+		layer_masks  = calloc(count, sizeof(f32 *));
+		for (i32 i = 1; i < count; ++i) {
+			layer_pixels[i] = gpu_get_texture_pixels(sculpt_layers->buffer[i]->texpaint_sculpt);
+			if (sculpt_layer_has_visible_masks(sculpt_layers->buffer[i])) {
+				layer_masks[i] = malloc(sizeof(f32) * (nt > 0 ? nt : 1));
+				if (!sculpt_layer_mask_texels(sculpt_layers->buffer[i], layer_masks[i], nt)) {
+					free(layer_masks[i]);
+					layer_masks[i] = NULL;
+				}
+			}
+		}
+	}
+
+	for (i32 v = 0; v < nv; ++v) {
+		i32 t = sculpt_vertex_texel(voff + v);
+		f32 x = buffer_get_f32(base_pixels, t * 16);
+		f32 y = buffer_get_f32(base_pixels, t * 16 + 4);
+		f32 z = buffer_get_f32(base_pixels, t * 16 + 8);
+		if (mask0 != NULL && rest_pixels != NULL) {
+			f32 rx = buffer_get_f32(rest_pixels, t * 16);
+			f32 ry = buffer_get_f32(rest_pixels, t * 16 + 4);
+			f32 rz = buffer_get_f32(rest_pixels, t * 16 + 8);
+			f32 m  = mask0[t];
+			x      = rx + (x - rx) * m;
+			y      = ry + (y - ry) * m;
+			z      = rz + (z - rz) * m;
+		}
+		if (rest_pixels != NULL) {
+			for (i32 i = 1; i < count; ++i) {
+				f32 m = layer_masks[i] != NULL ? layer_masks[i][t] : 1.0f;
+				x += (buffer_get_f32(layer_pixels[i], t * 16) - buffer_get_f32(rest_pixels, t * 16)) * m;
+				y += (buffer_get_f32(layer_pixels[i], t * 16 + 4) - buffer_get_f32(rest_pixels, t * 16 + 4)) * m;
+				z += (buffer_get_f32(layer_pixels[i], t * 16 + 8) - buffer_get_f32(rest_pixels, t * 16 + 8)) * m;
+			}
+		}
+		out_pos[v * 3]     = x;
+		out_pos[v * 3 + 1] = y;
+		out_pos[v * 3 + 2] = z;
+	}
+
+	free(mask0);
+	if (count > 1) {
+		for (i32 i = 1; i < count; ++i) {
+			free(layer_masks[i]);
+		}
+		free(layer_masks);
+		free(layer_pixels);
+	}
+	array_delete(sculpt_layers);
+	return true;
 }
 
 // Shift an absolute sculpt state by the applied delta, then bring it to the new mesh scale

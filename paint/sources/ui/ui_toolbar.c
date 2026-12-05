@@ -27,7 +27,7 @@ bool ui_toolbar_tool_visible(i32 tool) {
 	if (g_config->tools == TOOLS_OBJECT) {
 		return tool == TOOL_TYPE_CURSOR || ops_tool_is_object_tool(tool);
 	}
-	return !ops_tool_is_object_tool(tool);
+	return !ops_tool_is_object_tool(tool) && !ops_tool_is_sculpt_tool(tool);
 }
 
 static i32 ui_toolbar_item_count() {
@@ -84,7 +84,8 @@ static bool _ui_toolbar_right_click = false;
 void ui_toolbar_update() {
 	if (mouse_started("right")) {
 		_ui_toolbar_right_click = context_is_floating_toolbar() && context_in_paint_area() && !g_config->touch_ui && !base_player && !ui_menu_show &&
-		                          !ui_box_show && !g_ui->is_typing && g_context->tool != TOOL_TYPE_PATH && g_context->tool != TOOL_TYPE_CURVE;
+		                          !ui_box_show && !g_ui->is_typing && g_context->tool != TOOL_TYPE_PATH && g_context->tool != TOOL_TYPE_CURVE &&
+		                          !ops_sculpt_tool_is_extruding(NULL);
 	}
 	else if (mouse_down("right") && mouse_moved) {
 		_ui_toolbar_right_click = false;
@@ -201,7 +202,9 @@ void ui_toolbar_draw_tool(i32 tool, gpu_texture_t *img, i32 icon_accent) {
 	i32  tile_y  = math_floor(tool / 12.0);
 	i32  tile_x  = tile_y % 2 == 0 ? tool % 12 : (11 - (tool % 12));
 	i32  _y      = g_ui->_y;
-	i32  tile_i  = ops_tool_is_object_tool(tool) ? ui_toolbar_object_tool_icons[tool - TOOL_TYPE_EMPTY] : tile_y * 12 + tile_x;
+	i32  tile_i  = ops_tool_is_object_tool(tool)   ? ui_toolbar_object_tool_icons[tool - TOOL_TYPE_EMPTY]
+	               : ops_tool_is_sculpt_tool(tool) ? ICON_SUBDIVIDE + (tool - TOOL_TYPE_SUBDIVIDE)
+	                                               : tile_y * 12 + tile_x;
 	if (tool >= TOOL_TYPE_PLUGIN) {
 		tile_i = plugin_tool_get(tool)->icon;
 	}
@@ -233,7 +236,7 @@ void ui_toolbar_draw_tool(i32 tool, gpu_texture_t *img, i32 icon_accent) {
 		}
 		char *key = any_map_get(g_keymap, key_name);
 		// Object tools have no shortcuts, the text one shares its name with the paint tool
-		if (key != NULL && !string_equals(key, "") && !ops_tool_is_object_tool(tool)) {
+		if (key != NULL && !string_equals(key, "") && !ops_tool_is_object_tool(tool) && !ops_tool_is_sculpt_tool(tool)) {
 			tooltip = string_tmp("%s (%s)", tooltip, key);
 		}
 		char *extra = ui_toolbar_tooltip_extras->buffer[tool];

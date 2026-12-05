@@ -1081,8 +1081,8 @@ bool render_path_paint_paint_enabled() {
 		return false;
 	}
 
-	if (g_context->tool >= TOOL_TYPE_PLUGIN) {
-		return false; // Plugin tools handle the strokes themselves
+	if (g_context->tool >= TOOL_TYPE_PLUGIN || ops_tool_is_sculpt_tool(g_context->tool)) {
+		return false; // Plugin and sculpt face tools handle input themselves
 	}
 
 	if (g_context->tool == TOOL_TYPE_BAKE) {

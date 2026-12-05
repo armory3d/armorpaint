@@ -114,5 +114,6 @@ void ops_cursor_render(void *_) {
 	render_gizmo_render_rect();
 	ops_shape_tool_render();
 	ops_text_tool_render();
+	ops_sculpt_tool_render();
 	draw_end();
 }

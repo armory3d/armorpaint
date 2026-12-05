@@ -83,6 +83,8 @@ char *history_action_to_string(history_action_t action) {
 		return tr("Edit Swatch");
 	case HISTORY_ACTION_OBJECT_TRANSFORM:
 		return tr("Transform Object");
+	case HISTORY_ACTION_EDIT_MESH:
+		return tr("Edit Mesh");
 	}
 	return tr("Paint");
 }
@@ -95,6 +97,9 @@ void history_undo_invert_mask(history_step_t *step) {
 static void history_step_free(history_step_t *step) {
 	for (i32 i = 0; step->merge_layers != NULL && i < step->merge_layers->length; ++i) {
 		slot_layer_unload(step->merge_layers->buffer[i]);
+	}
+	if (step->mesh_data != NULL && ops_mesh_data_owner(step->mesh_data) < 0 && !nodes_mesh_holds(step->mesh_data)) {
+		ops_mesh_delete_data_uncache(step->mesh_data);
 	}
 	free(step);
 }
@@ -323,6 +328,40 @@ void history_swap_object_transform(history_step_t *step) {
 	ui_header_handle->redraws = 2;
 }
 
+void history_swap_edit_mesh(history_step_t *step) {
+	if (step->object < 0 || step->object >= g_project->_->paint_objects->length || step->mesh_data == NULL) {
+		return;
+	}
+	mesh_object_t *o = g_project->_->paint_objects->buffer[step->object];
+	mesh_data_t   *t = o->data;
+	mesh_object_set_data(o, step->mesh_data);
+	step->mesh_data = t;
+	ops_mesh_sync_scale_world(o->data);
+	ops_mesh_merge(NULL);
+	sculpt_sync_objects();
+	ops_uv_uvmap_cached       = false;
+	ops_uv_trianglemap_cached = false;
+	ops_uv_seammap_cached     = false;
+	ops_uv_dilatemap_cached   = false;
+	if (g_context->draw_wireframe || ops_tool_is_sculpt_tool(g_context->tool)) {
+		gpu_texture_t *current = _draw_current;
+		bool           in_use  = gpu_in_use;
+		if (in_use) {
+			draw_end();
+		}
+		ops_uv_cache_uv_map();
+		if (in_use) {
+			draw_begin(current, false, 0);
+		}
+	}
+	ops_sculpt_tool_invalidate_cache();
+	render_path_raytrace_ready = false;
+	context_select_paint_object(o);
+	g_context->ddirty         = 2;
+	ui_header_handle->redraws = 2;
+	ui_dock_redraw(TAB_AREA_SIDEBAR0);
+}
+
 static node_group_t_array_t *history_groups(history_step_t *step) {
 	return step->canvas_type == CANVAS_TYPE_MESH ? g_project->_->mesh_groups : g_project->_->material_groups;
 }
@@ -537,6 +576,9 @@ void history_undo() {
 		else if (step->action == HISTORY_ACTION_OBJECT_TRANSFORM) {
 			history_swap_object_transform(step);
 		}
+		else if (step->action == HISTORY_ACTION_EDIT_MESH) {
+			history_swap_edit_mesh(step);
+		}
 		else if (step->action == HISTORY_ACTION_DELETE_NODE_GROUP) {
 			node_group_t *ng = calloc(1, sizeof(node_group_t));
 			ng->canvas       = NULL;
@@ -589,6 +631,7 @@ void history_undo() {
 			ui_menubar_menu_handle->redraws = 2;
 		}
 	}
+	ops_sculpt_tool_invalidate_cache();
 	nodes_mesh_request_refresh(); // Layer masks used by mesh nodes
 	base_redraw_status();
 }
@@ -817,6 +860,9 @@ void history_redo() {
 		else if (step->action == HISTORY_ACTION_OBJECT_TRANSFORM) {
 			history_swap_object_transform(step);
 		}
+		else if (step->action == HISTORY_ACTION_EDIT_MESH) {
+			history_swap_edit_mesh(step);
+		}
 		else if (step->action == HISTORY_ACTION_DELETE_NODE_GROUP) {
 			history_swap_canvas(step);
 			array_remove(history_groups(step), history_groups(step)->buffer[step->canvas_group]);
@@ -868,6 +914,7 @@ void history_redo() {
 			ui_menubar_menu_handle->redraws = 2;
 		}
 	}
+	ops_sculpt_tool_invalidate_cache();
 	nodes_mesh_request_refresh(); // Layer masks used by mesh nodes
 	base_redraw_status();
 }
@@ -1199,6 +1246,20 @@ void history_object_transform(mesh_object_t *o, vec4_t loc, quat_t rot, vec4_t s
 	step->object_loc   = loc;
 	step->object_rot   = rot;
 	step->object_scale = scale;
+}
+
+void history_edit_mesh(mesh_object_t *o, mesh_data_t *prev_data, char *name) {
+	if (array_index_of(g_project->_->paint_objects, o) == -1) {
+		return;
+	}
+	mesh_object_t *prev     = g_context->paint_object;
+	g_context->paint_object = o;
+	history_step_t *step    = history_push(HISTORY_ACTION_EDIT_MESH);
+	g_context->paint_object = prev;
+	if (name != NULL) {
+		step->name = name;
+	}
+	step->mesh_data = prev_data;
 }
 
 void history_new_swatch() {

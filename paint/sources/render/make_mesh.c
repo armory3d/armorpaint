@@ -228,7 +228,8 @@ node_shader_context_t *make_mesh_run(material_t *data, i32 layer_pass) {
 			node_shader_write_frag(kong, "float height3 = 0.0;");
 		}
 
-		if (g_context->draw_wireframe) {
+		bool draw_wireframe = g_context->draw_wireframe || ops_tool_is_sculpt_tool(g_context->tool);
+		if (draw_wireframe) {
 			texture_count++;
 			node_shader_add_texture(kong, "texuvmap", "_texuvmap");
 		}
@@ -503,7 +504,7 @@ node_shader_context_t *make_mesh_run(material_t *data, i32 layer_pass) {
 			                                        color_get_gb(c) / 255.0, color_get_bb(c) / 255.0));
 		}
 
-		if (last_pass && g_context->draw_wireframe) {
+		if (last_pass && draw_wireframe) {
 			node_shader_write_frag(kong, string_tmp("float wireframe = sample_lod(texuvmap, sampler_linear, %s, 0.0).a;", tex_coord_layer));
 			node_shader_write_frag(kong, "basecol = basecol * (1.0 - wireframe * 0.25);");
 			node_shader_write_frag(kong, "roughness = max(roughness, wireframe);");

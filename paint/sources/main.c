@@ -224,6 +224,7 @@
 #include "ops/ops_raycast.c"
 #include "ops/ops_render.c"
 #include "ops/ops_rig.c"
+#include "ops/ops_sculpt_tool.c"
 #include "ops/ops_select.c"
 #include "ops/ops_shape_tool.c"
 #include "ops/ops_shortcut.c"
@@ -303,12 +304,12 @@ void _kickstart() {
 
 	ui_toolbar_tool_names = any_array_create_from_raw(
 	    (void *[]){
-	        _tr("Brush"),   _tr("Eraser"), _tr("Fill"),     _tr("Decal"),   _tr("Text"),   _tr("Clone"), _tr("Blur"),  _tr("Particle"),
-	        _tr("ColorID"), _tr("Picker"), _tr("Material"), _tr("Cursor"),  _tr("Select"), _tr("Empty"), _tr("Plane"), _tr("Cube"),
-	        _tr("Sphere"),  _tr("Cone"),   _tr("Cylinder"), _tr("Capsule"), _tr("Torus"),  _tr("Text"),  _tr("Path"),  _tr("Curve"),
-	        _tr("Bake"), // Hidden, used by Bake Texture node
+	        _tr("Brush"),     _tr("Eraser"),  _tr("Fill"),     _tr("Decal"),   _tr("Text"),   _tr("Clone"), _tr("Blur"),      _tr("Particle"),
+	        _tr("ColorID"),   _tr("Picker"),  _tr("Material"), _tr("Cursor"),  _tr("Select"), _tr("Empty"), _tr("Plane"),     _tr("Cube"),
+	        _tr("Sphere"),    _tr("Cone"),    _tr("Cylinder"), _tr("Capsule"), _tr("Torus"),  _tr("Text"),  _tr("Path"),      _tr("Curve"),
+	        _tr("Subdivide"), _tr("Extrude"), _tr("Bake"), // Hidden, used by Bake Texture node
 	    },
-	    25);
+	    27);
 
 	ui_toolbar_tooltip_extras = any_array_create_from_raw(
 	    (void *[]){
@@ -337,8 +338,10 @@ void _kickstart() {
 	        "",
 	        "",
 	        "",
+	        "",
+	        "",
 	    },
-	    25);
+	    27);
 
 	uniforms_ext_ortho_p    = mat4_ortho(-0.5, 0.5, -0.5, 0.5, -0.5, 0.5);
 	import_mesh_importers   = any_map_create();
