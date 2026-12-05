@@ -94,6 +94,10 @@ void project_cleanup() {
 	ops_path_tool_reset();
 	sculpt_reset_objects();
 
+	if (scene_camera != NULL && scene_camera->base->parent != _scene_root) {
+		object_set_parent(scene_camera->base, NULL);
+	}
+
 	if (g_project->_->paint_objects != NULL) {
 		for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 			mesh_object_t *p = g_project->_->paint_objects->buffer[i];
