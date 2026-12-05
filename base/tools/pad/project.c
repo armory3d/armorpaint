@@ -6,6 +6,7 @@
 project_t *main() {
 	flags->name       = "ArmorPad";
 	flags->package    = "org.armorpad";
+	flags->embed      = has_arg("--embed");
 	flags->idle_sleep = true;
 
 	project_t *project = project_create(flags->name);
