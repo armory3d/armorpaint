@@ -609,9 +609,25 @@ void _kickstart() {
 	sys_notify_on_drop_files(pad_drop_files);
 	sys_notify_on_app_state(pad_foreground, NULL, pad_shutdown);
 
-	// armorpad <folder>
-	if (iron_get_arg_count() > 1 && iron_is_directory(iron_get_arg(1))) {
-		pad_open_project(iron_get_arg(1));
+	// armorpad <folder> [file] | armorpad <file>
+	if (iron_get_arg_count() > 1) {
+		char *arg1 = iron_get_arg(1);
+		if (iron_is_directory(arg1)) {
+			pad_open_project(arg1);
+			if (iron_get_arg_count() > 2 && iron_file_exists(iron_get_arg(2))) {
+				editor_open(iron_get_arg(2));
+			}
+		}
+		else if (iron_file_exists(arg1)) {
+			char *parent = pad_parent_dir(arg1);
+			if (parent != NULL) {
+				pad_open_project(parent);
+			}
+			editor_open(arg1);
+		}
+		else {
+			pad_restore_project();
+		}
 	}
 	else {
 		pad_restore_project();
