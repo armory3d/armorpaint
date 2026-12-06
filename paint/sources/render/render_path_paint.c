@@ -145,6 +145,31 @@ bool render_path_paint_mirrored() {
 	return render_path_paint_mirror.x < 0.0 || render_path_paint_mirror.y < 0.0 || render_path_paint_mirror.z < 0.0;
 }
 
+// Decal and text stamps painted in a mirrored pass are reflected along with the mesh, which reads as mirror writing or upside down.
+// With symmetry flip enabled, returns the stamp axes to flip back so the copy lands in the mirrored spot but stays readable and upright.
+vec2_t render_path_paint_decal_mirror(object_t *object) {
+	if (!g_context->sym_flip || !render_path_paint_mirrored()) {
+		return (vec2_t){1.0, 1.0};
+	}
+	// The mesh is mirrored by negating its local scale, reflect the camera up vector the same way in world space
+	mat4_t w      = (object != NULL ? object : g_context->paint_object->base)->transform->world;
+	vec4_t axes[] = {{w.m[0], w.m[1], w.m[2], 0.0}, {w.m[4], w.m[5], w.m[6], 0.0}, {w.m[8], w.m[9], w.m[10], 0.0}};
+	f32    flip[] = {render_path_paint_mirror.x, render_path_paint_mirror.y, render_path_paint_mirror.z};
+	vec4_t up     = camera_object_up_world(scene_camera);
+	vec4_t up_m   = up;
+	i32    count  = 0;
+	for (i32 i = 0; i < 3; ++i) {
+		if (flip[i] < 0.0) {
+			vec4_t a = vec4_norm(axes[i]);
+			up_m     = vec4_sub(up_m, vec4_mult(a, 2.0 * vec4_dot(up_m, a)));
+			count++;
+		}
+	}
+	bool flip_v = vec4_dot(up_m, up) < 0.0;    // Turned upside down, flip it back up
+	bool flip_u = ((count % 2) == 1) != flip_v; // Odd mirror count reverses handedness, one axis has to absorb it
+	return (vec2_t){flip_u ? -1.0 : 1.0, flip_v ? -1.0 : 1.0};
+}
+
 vec4_t render_path_paint_mirror_begin(mesh_object_t *o) {
 	transform_t *t     = o->base->transform;
 	vec4_t       scale = t->scale;

@@ -414,6 +414,7 @@ static slot_layer_t *slot_layer_copy(slot_layer_t *raw) {
 		l->path_curved        = raw->path_curved;
 		l->path_text          = raw->path_text;
 		l->path_material      = raw->path_material;
+		l->path_sym           = raw->path_sym;
 	}
 
 	return l;

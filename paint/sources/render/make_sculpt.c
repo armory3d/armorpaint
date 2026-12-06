@@ -778,6 +778,8 @@ node_shader_context_t *sculpt_make_sculpt_run(material_t *data) {
 
 		node_shader_add_constant(kong, "float brush_scale_x", "_brush_scale_x");
 		node_shader_write_attrib_frag(kong, "uvsp.x *= constants.brush_scale_x;");
+		node_shader_add_constant(kong, "float2 decal_mirror", "_decal_mirror");
+		node_shader_write_attrib_frag(kong, "uvsp *= constants.decal_mirror;"); // Symmetry flip keeps mirrored stamps readable
 		node_shader_write_attrib_frag(kong, "uvsp += float2(0.5, 0.5);");
 		node_shader_write_attrib_frag(kong, "if (uvsp.x < 0.0 || uvsp.y < 0.0 || uvsp.x > 1.0 || uvsp.y > 1.0) { discard; }");
 		node_shader_add_constant(kong, "float brush_scale", "_brush_scale");

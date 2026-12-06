@@ -212,6 +212,7 @@ static void path_paint(f32 px, f32 py, f32 *prev_px, f32 *prev_py, bool sphere_m
 	g_context->last_paint_vec_x = sphere_mode ? px : *prev_px;
 	g_context->last_paint_vec_y = sphere_mode ? py : *prev_py;
 	g_context->pdirty           = 1;
+	render_path_paint_commands_symmetry(); // Mirrored copies, using the layer symmetry set by path_repaint
 	render_path_paint_commands_paint(false);
 	*prev_px = px;
 	*prev_py = py;
@@ -648,6 +649,15 @@ static void path_repaint(slot_layer_t *l) {
 	f32              _last_y      = g_context->last_paint_vec_y;
 	vec4_t           _paint_vec   = g_context->paint_vec;
 	f32              _brush_angle = g_context->brush_angle;
+	bool             _sym_x       = g_context->sym_x;
+	bool             _sym_y       = g_context->sym_y;
+	bool             _sym_z       = g_context->sym_z;
+	bool             _sym_flip    = g_context->sym_flip;
+	// The layer keeps the symmetry it was drawn with, regardless of the current toggles
+	g_context->sym_x              = (l->path_sym & PATH_SYM_X) != 0;
+	g_context->sym_y              = (l->path_sym & PATH_SYM_Y) != 0;
+	g_context->sym_z              = (l->path_sym & PATH_SYM_Z) != 0;
+	g_context->sym_flip           = (l->path_sym & PATH_SYM_FLIP) != 0;
 	g_context->layer              = l;
 	g_context->material           = l->path_material;
 	g_context->tool               = l->path_tool;
@@ -721,6 +731,10 @@ static void path_repaint(slot_layer_t *l) {
 	g_context->last_paint_vec_y = _last_y;
 	g_context->paint_vec        = _paint_vec;
 	g_context->brush_angle      = _brush_angle;
+	g_context->sym_x            = _sym_x;
+	g_context->sym_y            = _sym_y;
+	g_context->sym_z            = _sym_z;
+	g_context->sym_flip         = _sym_flip;
 	make_material_restore_paint_material();
 }
 
@@ -843,6 +857,11 @@ void util_layer_add_path_point(slot_layer_t *l, f32 screen_x, f32 screen_y) {
 	}
 	if (!l->path_text && (i32)g_context->tool != l->path_tool) {
 		return;
+	}
+	if (l->path_points->length == 0) {
+		// The first point fixes the symmetry for the whole layer
+		l->path_sym = (g_context->sym_x ? PATH_SYM_X : 0) | (g_context->sym_y ? PATH_SYM_Y : 0) | (g_context->sym_z ? PATH_SYM_Z : 0) |
+		              (g_context->sym_flip ? PATH_SYM_FLIP : 0);
 	}
 
 	bool _paint2d = g_context->paint2d;

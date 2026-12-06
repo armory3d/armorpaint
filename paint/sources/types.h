@@ -130,6 +130,7 @@ typedef struct slot_layer {
 	bool                  path_curved;
 	bool                  path_text;
 	struct slot_material *path_material;
+	i32                   path_sym; // path_sym_t flags, captured with the first point
 } slot_layer_t;
 
 typedef struct slot_font {
@@ -513,6 +514,7 @@ typedef struct context {
 	bool                        sym_x;
 	bool                        sym_y;
 	bool                        sym_z;
+	bool                        sym_flip; // Mirrored stamps are flipped back to read the right way
 	i32                         fill_type;
 	i32                         blur_type;
 	bool                        paint2d;
@@ -810,6 +812,7 @@ typedef struct layer_data {
 	bool              path_curved;
 	i32               path_material;
 	bool              path_text;
+	i32               path_sym;
 } layer_data_t;
 
 typedef struct timeline_layer_keyframe_data {

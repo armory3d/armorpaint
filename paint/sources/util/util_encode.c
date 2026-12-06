@@ -453,6 +453,8 @@ buffer_t *util_encode_project(project_t *raw) {
 			armpack_encode_i32(raw->layer_datas->buffer[i]->path_material);
 			armpack_encode_string("path_text");
 			armpack_encode_bool(raw->layer_datas->buffer[i]->path_text);
+			armpack_encode_string("path_sym");
+			armpack_encode_i32(raw->layer_datas->buffer[i]->path_sym);
 		}
 	}
 	else {

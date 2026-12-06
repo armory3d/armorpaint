@@ -598,3 +598,11 @@ typedef enum {
 	HISTORY_ACTION_EDIT_SWATCH,
 	HISTORY_ACTION_OBJECT_TRANSFORM,
 } history_action_t;
+
+// Symmetry a path layer was drawn with, kept per layer
+typedef enum {
+	PATH_SYM_X    = 1,
+	PATH_SYM_Y    = 2,
+	PATH_SYM_Z    = 4,
+	PATH_SYM_FLIP = 8,
+} path_sym_t;

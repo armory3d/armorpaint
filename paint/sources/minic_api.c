@@ -685,6 +685,7 @@ void minic_register_builtins() {
 	MINIC_O(path_points, f32_array_t);
 	MINIC_B(path_curved);
 	MINIC_B(path_text);
+	MINIC_I(path_sym);
 	MINIC_O(path_material, slot_material_t);
 	MINIC_O(texpaint_sculpt, gpu_texture_t);
 	MINIC_B(paint_base);
