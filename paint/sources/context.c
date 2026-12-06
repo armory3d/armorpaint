@@ -173,6 +173,7 @@ void context_init() {
 	g_context->sym_x                        = false;
 	g_context->sym_y                        = false;
 	g_context->sym_z                        = false;
+	g_context->sym_flip                     = false;
 	g_context->fill_type                    = FILL_TYPE_OBJECT;
 	g_context->blur_type                    = BLUR_TYPE_BLUR;
 	g_context->paint2d                      = false;

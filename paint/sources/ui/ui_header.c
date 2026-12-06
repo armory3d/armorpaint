@@ -79,6 +79,40 @@ static void ui_header_pressure_toggle(bool *value) {
 	}
 }
 
+// Symmetry flip toggle: a check box labelled with a two-way arrow icon
+static char *ui_header_sym_flip_tooltip() {
+	return tr("Flip mirrored decals and text so they stay readable");
+}
+
+static void ui_header_sym_flip_check() {
+	f32 sc     = UI_SCALE();
+	i32 _w     = g_ui->_w;
+	i32 icon_h = 25 * sc;
+	i32 x      = g_ui->_x;
+	i32 y      = g_ui->_y;
+	g_ui->_w   = math_floor(g_ui->title_offset_x + icon_h + 2 * sc);
+	ui_check(&g_context->sym_flip, "", "");
+	bool hovered = g_ui->is_hovered;
+	i32  x_next  = g_ui->_x;
+	i32  y_next  = g_ui->_y;
+
+	gpu_texture_t *icons     = resource_get("icons05x.k");
+	rect_t        *rect      = resource_tile50(icons, ICON_SCULPT_STRETCH); // Two-way arrow
+	g_ui->_x                 = x + g_ui->title_offset_x - 4 * sc;
+	g_ui->_y                 = y + (g_config->touch_ui ? 2 * sc : 0);
+	g_ui->_w                 = icon_h;
+	g_ui->image_scroll_align = false;
+	ui_sub_image(icons, ui_menu_color_sub(g_theme->LABEL_COL, 0x00333333), icon_h, rect->x / 2.0, rect->y / 2.0, rect->w / 2.0, rect->h / 2.0);
+	g_ui->image_scroll_align = true;
+
+	g_ui->_x = x_next;
+	g_ui->_y = y_next;
+	g_ui->_w = _w;
+	if (hovered) {
+		ui_tooltip(ui_header_sym_flip_tooltip());
+	}
+}
+
 void ui_header_render_ui() {
 	if (g_config->touch_ui) {
 		ui_header_h = ui_header_default_h + 4;
@@ -624,6 +658,7 @@ void ui_header_draw_tool_properties() {
 					char *y  = tr("Y");
 					char *z  = tr("Z");
 					ui_text(string_tmp("%s%s%s", x, y, z), UI_ALIGN_LEFT, 0x00000000);
+					ui_header_sym_flip_check();
 				}
 				else {
 					g_ui->_w = math_floor(60 * sc);
@@ -635,6 +670,7 @@ void ui_header_draw_tool_properties() {
 					sym_changed |= ui_item_changed();
 					ui_check(&g_context->sym_z, tr("Z"), "");
 					sym_changed |= ui_item_changed();
+					ui_header_sym_flip_check();
 				}
 				g_ui->_w = _w;
 			}
@@ -647,6 +683,10 @@ void ui_header_draw_tool_properties() {
 				sym_changed |= ui_item_changed();
 				ui_check(&g_context->sym_z, string_tmp("%s %s", tr("Symmetry"), tr("Z")), "");
 				sym_changed |= ui_item_changed();
+				ui_check(&g_context->sym_flip, string_tmp("%s %s", tr("Symmetry"), tr("Flip")), "");
+				if (g_ui->is_hovered) {
+					ui_tooltip(ui_header_sym_flip_tooltip());
+				}
 			}
 
 			if (sym_changed) {

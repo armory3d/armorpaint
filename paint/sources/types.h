@@ -513,6 +513,7 @@ typedef struct context {
 	bool                        sym_x;
 	bool                        sym_y;
 	bool                        sym_z;
+	bool                        sym_flip; // Mirrored stamps are flipped back to read the right way
 	i32                         fill_type;
 	i32                         blur_type;
 	bool                        paint2d;

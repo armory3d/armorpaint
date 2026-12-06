@@ -201,6 +201,9 @@ vec2_t uniforms_ext_vec2_link(object_t *object, shader_data_t *mat, char *link) 
 		}
 		return (vec2_t){math_cos(-angle), math_sin(-angle)};
 	}
+	else if (string_equals(link, "_decal_mirror")) {
+		return render_path_paint_decal_mirror(object);
+	}
 	return vec2_nan();
 }
 
