@@ -568,6 +568,8 @@ node_shader_context_t *make_paint_run_context(material_t *data, char *context_id
 			node_shader_write_frag(kong, "pa_mask.xy = float2(pa_mask.x * constants.brush_angle.x - pa_mask.y * constants.brush_angle.y, pa_mask.x * "
 			                             "constants.brush_angle.y + pa_mask.y * constants.brush_angle.x);");
 		}
+		node_shader_add_constant(kong, "float2 decal_mirror", "_decal_mirror");
+		node_shader_write_frag(kong, "pa_mask *= constants.decal_mirror;"); // Symmetry flip keeps mirrored masks readable
 		node_shader_write_frag(kong, "pa_mask = pa_mask / constants.brush_radius * 0.5 + 0.5;");
 		node_shader_write_frag(kong, "float4 mask_sample = sample_lod(texbrushmask, sampler_linear, pa_mask, 0.0);");
 		if (g_context->brush_mask_image_is_alpha) {

@@ -81,7 +81,7 @@ static void ui_header_pressure_toggle(bool *value) {
 
 // Symmetry flip toggle: a check box labelled with a two-way arrow icon
 static char *ui_header_sym_flip_tooltip() {
-	return tr("Flip mirrored decals and text so they stay readable");
+	return tr("Flip mirrored decals, text and brush masks so they stay readable");
 }
 
 static void ui_header_sym_flip_check() {
