@@ -1480,6 +1480,7 @@ void import_arm_run_project(char *path) {
 			l->path_tool          = ld->path_tool;
 			l->path_curved        = ld->path_curved;
 			l->path_text          = ld->path_text;
+			l->path_sym           = ld->path_sym;
 		}
 	}
 	import_arm_load_layer_textures(layer_jobs, job_count, max_size);

@@ -391,6 +391,7 @@ buffer_t *export_arm_encode_project(char *path) {
 		d->path_tool          = l->path_tool;
 		d->path_curved        = l->path_curved;
 		d->path_text          = l->path_text;
+		d->path_sym           = l->path_sym;
 		d->path_material      = l->path_material != NULL ? array_index_of(g_project->_->materials, l->path_material) : -1;
 		export_arm_push_layer_job(layer_jobs, &job_count, &max_size, l->texpaint, &d->texpaint);
 		export_arm_push_layer_job(layer_jobs, &job_count, &max_size, l->texpaint_nor, &d->texpaint_nor);

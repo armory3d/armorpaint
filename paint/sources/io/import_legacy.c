@@ -220,6 +220,7 @@ project_t *import_arm_from_map_to_arm(any_map_t *old) {
 			ld->path_curved        = armpack_map_get_i32(old, "path_curved") > 0;
 			ld->path_material      = ld->path_points != NULL ? armpack_map_get_i32(old, "path_material") : -1;
 			ld->path_text          = armpack_map_get_i32(old, "path_text") > 0;
+			ld->path_sym           = armpack_map_get_i32(old, "path_sym");
 			any_array_push(project->layer_datas, ld);
 		}
 	}
@@ -323,9 +324,14 @@ project_t *import_arm_from_map_to_arm(any_map_t *old) {
 	return project;
 }
 
+project_t *import_arm_from_version_24(any_map_t *old) {
+	// Layers gained path_sym, missing keys read as 0 (no symmetry)
+	return import_arm_from_map_to_arm(old);
+}
+
 project_t *import_arm_from_version_23(any_map_t *old) {
 	any_map_set(old, "rigs", NULL);
-	return import_arm_from_map_to_arm(old);
+	return import_arm_from_version_24(old);
 }
 
 project_t *import_arm_from_version_22(any_map_t *old) {
@@ -544,6 +550,7 @@ project_t *import_arm_from_old(buffer_t *b) {
 	    import_arm_from_version_10, import_arm_from_version_11, import_arm_from_version_12, import_arm_from_version_13, import_arm_from_version_14,
 	    import_arm_from_version_15, import_arm_from_version_16, import_arm_from_version_17, import_arm_from_version_18, import_arm_from_version_19,
 	    import_arm_from_version_20, import_arm_from_version_21, import_arm_from_version_22, import_arm_from_version_23,
+	    import_arm_from_version_24,
 	};
 	for (i32 v = sizeof(fns) / sizeof(fns[0]) - 1; v >= 0; --v) {
 		if (import_arm_is_version(b, i32_to_string(v))) {
