@@ -705,7 +705,7 @@ void tab_layers_apply_filter(i32 filter) {
 		ops_mesh_merge(ops_mesh_get_visible());
 	}
 	layers_set_object_mask();
-	ops_uv_uvmap_cached       = false;
+	ops_uv_uvmap_cached        = false;
 	g_context->ddirty          = 2;
 	render_path_raytrace_ready = false;
 }
@@ -952,6 +952,38 @@ void layers_create_image_layer(asset_t *asset) {
 	g_context->layer_preview_dirty = true;
 }
 
+static void layers_clip_to_paint_object(slot_layer_t *l) {
+	gpu_texture_t *current = _draw_current;
+	bool           in_use  = gpu_in_use;
+	if (in_use)
+		draw_end();
+
+	ops_uv_dilatemap_cached = false;
+	ops_uv_cache_dilate_map();
+
+	layers_make_temp_img();
+	draw_begin(layers_temp_image, false, 0);
+	draw_set_pipeline(base_bits == TEXTURE_BITS_BITS8 ? pipes_copy : pipes_copy64);
+	draw_image(l->texpaint, 0, 0);
+	draw_set_pipeline(NULL);
+	draw_end();
+
+	_gpu_begin(l->texpaint, NULL, NULL, GPU_CLEAR_NONE, 0, 0.0);
+	gpu_set_pipeline(pipes_apply_mask);
+	gpu_set_texture(pipes_tex0_mask, layers_temp_image);
+	gpu_set_texture(pipes_texa_mask, ops_uv_dilatemap);
+	gpu_set_float(pipes_opac_apply_mask, 1.0);
+	gpu_set_vertex_buffer(const_data_screen_aligned_vb);
+	gpu_set_index_buffer(const_data_screen_aligned_ib);
+	gpu_draw();
+	gpu_end();
+
+	render_path_paint_dilate(true, false);
+
+	if (in_use)
+		draw_begin(current, false, 0);
+}
+
 void layers_create_color_layer_on_next_frame(void *_) {
 	slot_layer_t *l = layers_new_layer(false, _layers_position, NULL);
 	if (l == NULL) {
@@ -965,6 +997,9 @@ void layers_create_color_layer_on_next_frame(void *_) {
 		make_material_parse_mesh_material();
 	}
 	slot_layer_clear(l, _layers_base_color, NULL, _layers_occlusion, _layers_roughness, _layers_metallic);
+	if (g_context->layer == l && context_object_mask_used()) {
+		layers_clip_to_paint_object(l);
+	}
 }
 
 // object_mask -1 keeps the layer filter
@@ -1595,11 +1630,11 @@ void layers_on_resized_on_next_frame(void *_) {
 
 void layers_on_resized() {
 	sys_notify_on_next_frame(&layers_on_resized_on_next_frame, NULL);
-	ops_uv_uvmap              = NULL;
-	ops_uv_uvmap_cached       = false;
-	ops_uv_trianglemap        = NULL;
-	ops_uv_trianglemap_cached = false;
-	ops_uv_dilatemap_cached   = false;
+	ops_uv_uvmap               = NULL;
+	ops_uv_uvmap_cached        = false;
+	ops_uv_trianglemap         = NULL;
+	ops_uv_trianglemap_cached  = false;
+	ops_uv_dilatemap_cached    = false;
 	render_path_raytrace_ready = false;
 }
 

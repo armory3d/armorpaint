@@ -18,6 +18,7 @@ ui_nodes_t           *ui_nodes_create();
 ui_node_socket_t     *ui_get_socket(ui_node_t_array_t *nodes, i32 id);
 void                  ui_set_font(ui_t *ui, draw_font_t *font);
 gpu_texture_t        *tab_swatches_empty_get();
+gpu_texture_t        *tab_swatches_get_drag_image(swatch_color_t *s, i32 *tint);
 void                  tab_swatches_draw(i32 *htab);
 void                  tab_swatches_accept_swatch_drop(swatch_color_t *swatch);
 slot_brush_t         *slot_brush_create(ui_node_canvas_t *c);

@@ -147,9 +147,8 @@ gpu_texture_t *base_get_drag_image() {
 		return project_get_image(base_drag_asset);
 	}
 	if (base_drag_swatch != NULL) {
-		base_drag_tint = base_drag_swatch->base;
-		base_drag_size = 26;
-		return tab_swatches_empty_get();
+		base_drag_size = 50 * ui_base_asset_scale();
+		return tab_swatches_get_drag_image(base_drag_swatch, &base_drag_tint);
 	}
 	if (base_drag_file != NULL) {
 		if (base_drag_file_icon != NULL) {

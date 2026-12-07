@@ -6,11 +6,26 @@ i32            tab_swatches_drag_pos = -1;
 i32            _tab_swatches_draw_i;
 swatch_color_t tab_swatches_edit_prev;
 
+static i32 _tab_swatches_empty_size   = 64;
+static f32 _tab_swatches_empty_radius = 10.0;
+
+static void tab_swatches_empty_set(i32 size, f32 radius) {
+	if (size == _tab_swatches_empty_size && radius == _tab_swatches_empty_radius) {
+		return;
+	}
+	_tab_swatches_empty_size   = size;
+	_tab_swatches_empty_radius = radius;
+	if (_tab_swatches_empty != NULL) {
+		gpu_delete_texture(_tab_swatches_empty);
+		_tab_swatches_empty = NULL;
+	}
+}
+
 // White rounded rect, tinted with the swatch color
 gpu_texture_t *tab_swatches_empty_get() {
 	if (_tab_swatches_empty == NULL) {
-		i32         size   = 64;
-		f32         radius = 10.0;
+		i32         size   = _tab_swatches_empty_size;
+		f32         radius = _tab_swatches_empty_radius;
 		u8_array_t *b      = u8_array_create(size * size * 4);
 		for (i32 y = 0; y < size; ++y) {
 			for (i32 x = 0; x < size; ++x) {
@@ -130,14 +145,7 @@ static gpu_texture_t *tab_swatches_make_sphere(swatch_color_t *s) {
 	return image;
 }
 
-static gpu_texture_t *tab_swatches_sphere_get(i32 i, swatch_color_t *s) {
-	if (i >= _tab_swatches_sphere_count) {
-		i32 count             = math_max(i + 1, _tab_swatches_sphere_count * 2);
-		_tab_swatches_spheres = realloc(_tab_swatches_spheres, sizeof(tab_swatches_sphere_t) * count);
-		memset(_tab_swatches_spheres + _tab_swatches_sphere_count, 0, sizeof(tab_swatches_sphere_t) * (count - _tab_swatches_sphere_count));
-		_tab_swatches_sphere_count = count;
-	}
-	tab_swatches_sphere_t *e = &_tab_swatches_spheres[i];
+static gpu_texture_t *tab_swatches_sphere_update(tab_swatches_sphere_t *e, swatch_color_t *s) {
 	if (e->image == NULL || e->base != s->base || e->roughness != s->roughness || e->metallic != s->metallic) {
 		if (e->image != NULL) {
 			gpu_delete_texture(e->image);
@@ -148,6 +156,27 @@ static gpu_texture_t *tab_swatches_sphere_get(i32 i, swatch_color_t *s) {
 		e->image     = tab_swatches_make_sphere(s);
 	}
 	return e->image;
+}
+
+static gpu_texture_t *tab_swatches_sphere_get(i32 i, swatch_color_t *s) {
+	if (i >= _tab_swatches_sphere_count) {
+		i32 count             = math_max(i + 1, _tab_swatches_sphere_count * 2);
+		_tab_swatches_spheres = realloc(_tab_swatches_spheres, sizeof(tab_swatches_sphere_t) * count);
+		memset(_tab_swatches_spheres + _tab_swatches_sphere_count, 0, sizeof(tab_swatches_sphere_t) * (count - _tab_swatches_sphere_count));
+		_tab_swatches_sphere_count = count;
+	}
+	return tab_swatches_sphere_update(&_tab_swatches_spheres[i], s);
+}
+
+gpu_texture_t *tab_swatches_get_drag_image(swatch_color_t *s, i32 *tint) {
+	if (_tab_swatches_display == SWATCH_DISPLAY_3D) {
+		// Own cache entry, the dragged swatch may come from the color picker and not be in the list
+		static tab_swatches_sphere_t drag_sphere = {0};
+		*tint                                    = 0xffffffff;
+		return tab_swatches_sphere_update(&drag_sphere, s);
+	}
+	*tint = s->base;
+	return tab_swatches_empty_get();
 }
 
 void tab_swatches_delete_swatch(swatch_color_t *swatch) {
@@ -337,13 +366,25 @@ void tab_swatches_draw(i32 *htab) {
 		ui_end_sticky();
 		ui_separator(3, false);
 
-		i32 size  = 26 * ui_base_asset_scale();
+		// Match material preview size in the materials tab
+		f32 a     = ui_base_asset_scale();
+		i32 size  = 50 * a;
 		i32 slotw = math_floor(size * UI_SCALE());
-		i32 num   = math_floor(g_ui->_w / (float)(slotw + 3));
+		i32 num   = math_floor(g_ui->_window_w / (float)math_floor((size + 1) * UI_SCALE() + g_config->window_scale * 2));
 		if (num == 0) {
 			return;
 		}
+
+		// Round the 2D swatch corners like the inner edge of the selection highlight drawn by ui_rect_round
+		f32 hl_strength = 2 * UI_SCALE();
+		i32 hl_radius   = (i32)(4.0 * UI_SCALE() + hl_strength / 2.0 + 0.5);
+		i32 hl_width    = (i32)(hl_strength + 0.5);
+		tab_swatches_empty_set(slotw, math_max(hl_radius - hl_width, 1));
+
 		bool drag_pos_set = false;
+
+		// Columns split the row width evenly, use the same gap between rows
+		i32 gap = math_max(math_floor(g_ui->_w / (float)num - slotw + 0.5), 0); // Whole pixels keep rows crisp
 
 		f32 uix = 0.0;
 		f32 uiy = 0.0;
@@ -354,9 +395,9 @@ void tab_swatches_draw(i32 *htab) {
 			}
 			ui_row(ar);
 
-			g_ui->_x += 2;
+			g_ui->_x += 2 * UI_SCALE();
 			if (row > 0) {
-				g_ui->_y += 6;
+				g_ui->_y += gap;
 			}
 
 			for (i32 j = 0; j < num; ++j) {
@@ -367,9 +408,7 @@ void tab_swatches_draw(i32 *htab) {
 				}
 
 				if (g_context->swatch == g_project->swatches->buffer[i]) {
-					i32 w = size + 6;
-					draw_set_color(g_theme->HIGHLIGHT_COL);
-					ui_draw_rect(true, false, g_ui->_x - 2 * UI_SCALE(), g_ui->_y - 2 * UI_SCALE() - 1, w * UI_SCALE(), w * UI_SCALE());
+					ui_rect_round(-1, -1, size + 2, size + 2, g_theme->HIGHLIGHT_COL, 2 * UI_SCALE());
 					draw_set_color(0xffffffff);
 				}
 
@@ -381,9 +420,12 @@ void tab_swatches_draw(i32 *htab) {
 					ui_fill(-1, -2, 2, size + 6, g_theme->HIGHLIGHT_COL);
 				}
 
-				swatch_color_t *swatch = g_project->swatches->buffer[i];
-				ui_state_t      state  = _tab_swatches_display == SWATCH_DISPLAY_3D ? ui_image(tab_swatches_sphere_get(i, swatch), 0xffffffff, slotw)
-				                                                                    : ui_image(tab_swatches_empty_get(), swatch->base, slotw);
+				// Draw at _x without the scrollbar alignment offset, so the image lines up with the highlight
+				swatch_color_t *swatch   = g_project->swatches->buffer[i];
+				g_ui->image_scroll_align = false;
+				ui_state_t state         = _tab_swatches_display == SWATCH_DISPLAY_3D ? ui_image(tab_swatches_sphere_get(i, swatch), 0xffffffff, slotw)
+				                                                                      : ui_image(tab_swatches_empty_get(), swatch->base, slotw);
+				g_ui->image_scroll_align = true;
 
 				if (state == UI_STATE_STARTED) {
 					g_context->swatch         = g_project->swatches->buffer[i];
