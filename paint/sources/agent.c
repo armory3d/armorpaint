@@ -435,15 +435,16 @@ static string_array_t *agent_gemini_args(char *dir, char *prompt) {
 	        "text",
 	        "--mode",
 	        "accept-edits",
+	        "--sandbox",
 	        "--add-dir",
 	        dir, // Pick up AGENTS.md and the armorpaint plugin
 	        "--add-dir",
 	        agent_project_dir(),
 	        "--settings",
-	        "{\"permissions\":{\"allow\":[\"mcp(armorpaint_armorpaint/*)\"]}}",
+	        "{\"toolPermission\":\"proceed-in-sandbox\",\"permissions\":{\"allow\":[\"mcp(armorpaint_armorpaint/*)\"]}}",
 	        NULL,
 	    },
-	    14);
+	    15);
 	return argv;
 }
 
