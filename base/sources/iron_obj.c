@@ -9,10 +9,14 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if defined(__x86_64__) || defined(_M_X64)
+#if defined(_M_X64)
 #include <emmintrin.h>
 static inline void obj_pool_pause(void) {
 	_mm_pause();
+}
+#elif defined(__x86_64__)
+static inline void obj_pool_pause(void) {
+	__asm__ __volatile__("pause");
 }
 #elif defined(__aarch64__)
 static inline void obj_pool_pause(void) {
