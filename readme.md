@@ -4,6 +4,7 @@ armory
 
 3D Graphics Creation Tools
 
-[/armorpaint](https://github.com/armory3d/armory/tree/main/paint) - 3D PBR texture painting
-[/armorblend](https://github.com/armory3d/armory/tree/main/blend) - Blender add-on
+- [/paint](https://github.com/armory3d/armory/tree/main/paint) - 3D PBR texture painting
+- [/blend](https://github.com/armory3d/armory/tree/main/blend) - Blender add-on
+- [legacy](https://github.com/armory3d/armory_legacy) - Legacy Armory3D Engine
 
