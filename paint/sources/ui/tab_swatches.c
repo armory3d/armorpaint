@@ -192,7 +192,7 @@ static void tab_swatches_create_material_on_next_frame(void *swatch) {
 }
 
 static void tab_swatches_apply_picked_color_on_next_frame(void *_) {
-	tab_materials_apply_picked_color(g_context->picked_color);
+	tab_materials_apply_picked_color(g_context->picked_color, tab_swatches_pbr);
 }
 
 void tab_swatches_draw_menu() {
@@ -219,9 +219,9 @@ void tab_swatches_draw_menu() {
 	}
 	else if (ui_menu_button(tr("Create Color Layer"), "", ICON_LAYERS)) {
 		i32 color = g_project->swatches->buffer[i]->base;
-		color     = color_set_ab(color, g_project->swatches->buffer[i]->opacity * 255);
+		color     = color_set_ab(color, tab_swatches_pbr ? g_project->swatches->buffer[i]->opacity * 255 : 255);
 		layers_create_color_layer(color, g_project->swatches->buffer[i]->occlusion, g_project->swatches->buffer[i]->roughness,
-		                          g_project->swatches->buffer[i]->metallic, -1, -1);
+		                          g_project->swatches->buffer[i]->metallic, -1, -1, !tab_swatches_pbr);
 	}
 }
 
@@ -231,8 +231,13 @@ void tab_swatches_draw_color_picker_callback(swatch_color_t *color) {
 		return;
 	}
 	history_edit_swatch(i, g_project->swatches->buffer[i]);
-	g_project->swatches->buffer[i] = project_clone_swatch(color);
-	g_context->swatch              = g_project->swatches->buffer[i];
+	if (tab_swatches_pbr) {
+		g_project->swatches->buffer[i] = project_clone_swatch(color);
+	}
+	else {
+		g_project->swatches->buffer[i]->base = color->base;
+	}
+	g_context->swatch = g_project->swatches->buffer[i];
 }
 
 void tab_swatches_draw_color_picker() {
@@ -253,22 +258,29 @@ void tab_swatches_draw_edit_menu() {
 	ui_color_wheel((u32 *)&g_context->swatch->base, &tab_swatches_color_state, false, -1, 11 * g_theme->ELEMENT_H * UI_SCALE(), true,
 	               &tab_swatches_draw_color_picker, NULL);
 
-	ui_slider(&g_context->swatch->opacity, "Opacity", 0, 1, true, 100.0, true, UI_ALIGN_RIGHT, true);
-	g_context->swatch->opacity = math_max(0.0, math_min(1.0, g_context->swatch->opacity));
+	if (tab_swatches_pbr) {
+		ui_slider(&g_context->swatch->opacity, "Opacity", 0, 1, true, 100.0, true, UI_ALIGN_RIGHT, true);
+		g_context->swatch->opacity = math_max(0.0, math_min(1.0, g_context->swatch->opacity));
 
-	if (g_config->tools != TOOLS_SCULPT) {
-		ui_slider(&g_context->swatch->occlusion, "Occlusion", 0, 1, true, 100.0, true, UI_ALIGN_RIGHT, true);
-		ui_slider(&g_context->swatch->roughness, "Roughness", 0, 1, true, 100.0, true, UI_ALIGN_RIGHT, true);
-		ui_slider(&g_context->swatch->metallic, "Metallic", 0, 1, true, 100.0, true, UI_ALIGN_RIGHT, true);
-		ui_slider(&g_context->swatch->height, "Height", 0, 1, true, 100.0, true, UI_ALIGN_RIGHT, true);
+		if (g_config->tools != TOOLS_SCULPT) {
+			ui_slider(&g_context->swatch->occlusion, "Occlusion", 0, 1, true, 100.0, true, UI_ALIGN_RIGHT, true);
+			ui_slider(&g_context->swatch->roughness, "Roughness", 0, 1, true, 100.0, true, UI_ALIGN_RIGHT, true);
+			ui_slider(&g_context->swatch->metallic, "Metallic", 0, 1, true, 100.0, true, UI_ALIGN_RIGHT, true);
+			ui_slider(&g_context->swatch->height, "Height", 0, 1, true, 100.0, true, UI_ALIGN_RIGHT, true);
+		}
 	}
 
 	if (g_ui->changed || g_ui->is_typing) {
 		ui_menu_keep_open = true;
 	}
 	if (g_ui->input_released) {
-		g_context->swatch         = g_context->swatch; // Trigger material preview update
-		g_context->picked_color   = ops_clone_swatch_color(g_context->swatch);
+		g_context->swatch = g_context->swatch; // Trigger material preview update
+		if (tab_swatches_pbr) {
+			g_context->picked_color = ops_clone_swatch_color(g_context->swatch);
+		}
+		else {
+			g_context->picked_color->base = g_context->swatch->base;
+		}
 		ui_header_handle->redraws = 2;
 		sys_notify_on_next_frame(&tab_swatches_apply_picked_color_on_next_frame, NULL);
 	}
@@ -317,6 +329,12 @@ void tab_swatches_draw_edit() {
 	    },
 	    2);
 	ui_inline_radio((int *)&_tab_swatches_display, display_items, UI_ALIGN_LEFT);
+	if (g_ui->changed) {
+		ui_menu_keep_open = true;
+	}
+
+	g_ui->changed = false;
+	ui_check(&tab_swatches_pbr, tr("PBR"), "");
 	if (g_ui->changed) {
 		ui_menu_keep_open = true;
 	}
@@ -428,11 +446,16 @@ void tab_swatches_draw(i32 *htab) {
 				g_ui->image_scroll_align = true;
 
 				if (state == UI_STATE_STARTED) {
-					g_context->swatch         = g_project->swatches->buffer[i];
-					base_drag_off_x           = -(mouse_x - uix - g_ui->_window_x);
-					base_drag_off_y           = -(mouse_y - uiy - g_ui->_window_y + 1);
-					base_drag_swatch          = g_context->swatch;
-					g_context->picked_color   = ops_clone_swatch_color(g_context->swatch);
+					g_context->swatch = g_project->swatches->buffer[i];
+					base_drag_off_x   = -(mouse_x - uix - g_ui->_window_x);
+					base_drag_off_y   = -(mouse_y - uiy - g_ui->_window_y + 1);
+					base_drag_swatch  = g_context->swatch;
+					if (tab_swatches_pbr) {
+						g_context->picked_color = ops_clone_swatch_color(g_context->swatch);
+					}
+					else {
+						g_context->picked_color->base = g_context->swatch->base;
+					}
 					ui_header_handle->redraws = 2;
 					sys_notify_on_next_frame(&tab_swatches_apply_picked_color_on_next_frame, NULL);
 				}

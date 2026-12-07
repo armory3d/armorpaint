@@ -328,18 +328,21 @@ void base_update(void *_) {
 				tab_materials_accept_swatch_drop(base_drag_swatch);
 			}
 			else if (context_in_3d_view()) {
-				i32 color = base_drag_swatch->base;
-				color     = color_set_ab(color, base_drag_swatch->opacity * 255);
+				bool base_only = !tab_swatches_pbr && array_index_of(g_project->swatches, base_drag_swatch) != -1;
+				i32  color     = base_drag_swatch->base;
+				color          = color_set_ab(color, base_only ? 255 : base_drag_swatch->opacity * 255);
 				// Dropped onto a mesh of a multi mesh project, fill only that mesh
 				mesh_object_t *o           = base_drop_object();
 				i32            object_mask = o != NULL ? array_index_of(g_project->_->paint_objects, o) + 1 : -1;
-				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, -1, object_mask);
+				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, -1, object_mask,
+				                          base_only);
 			}
 			else if (context_in_layers() && tab_layers_can_drop_new_layer(g_context->drag_dest)) {
-				i32 color = base_drag_swatch->base;
-				color     = color_set_ab(color, base_drag_swatch->opacity * 255);
-				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, g_context->drag_dest,
-				                          -1);
+				bool base_only = !tab_swatches_pbr && array_index_of(g_project->swatches, base_drag_swatch) != -1;
+				i32  color     = base_drag_swatch->base;
+				color          = color_set_ab(color, base_only ? 255 : base_drag_swatch->opacity * 255);
+				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, g_context->drag_dest, -1,
+				                          base_only);
 			}
 
 			base_drag_swatch = NULL;

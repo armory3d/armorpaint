@@ -656,7 +656,7 @@ void render_path_paint_commands_paint(bool dilation) {
 			}
 
 			if (g_context->tool == TOOL_TYPE_PICKER && g_context->color_picker_callback == NULL && !g_context->picker_select_material) {
-				tab_materials_apply_picked_color(g_context->picked_color);
+				tab_materials_apply_picked_color(g_context->picked_color, true);
 			}
 
 			// Update fill layers which are using materials containing a PICKER node

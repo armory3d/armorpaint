@@ -177,6 +177,7 @@ slot_layer_t_array_t   *history_undo_layers = NULL;
 char                   *tab_scripts_text    = "";
 i32                     tab_scripts_line; // Active line of the script text area
 bool                    tab_scripts_minimap_dirty = true;
+bool                    tab_swatches_pbr          = false;
 extern int              tab_stages_selected;
 extern bool             tab_timeline_playing;
 extern i32              tab_timeline_selected_frame;
