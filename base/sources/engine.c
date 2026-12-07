@@ -2616,11 +2616,12 @@ void render_path_render_frame(void) {
 	if (!render_path_ready()) {
 		return;
 	}
-	if (_render_path_last_w > 0 && (_render_path_last_w != sys_w() || _render_path_last_h != sys_h())) {
+	bool resized        = _render_path_last_w > 0 && (_render_path_last_w != sys_w() || _render_path_last_h != sys_h());
+	_render_path_last_w = sys_w();
+	_render_path_last_h = sys_h();
+	if (resized) {
 		render_path_resize();
 	}
-	_render_path_last_w          = sys_w();
-	_render_path_last_h          = sys_h();
 	_render_path_frame_time      = sys_time() - _render_path_last_frame_time;
 	_render_path_last_frame_time = sys_time();
 	render_path_current_w        = sys_w();
@@ -2771,10 +2772,12 @@ render_target_t *render_path_create_render_target(render_target_t *t) {
 }
 
 gpu_texture_t *render_path_create_image(render_target_t *t) {
-	i32 width  = t->width == 0 ? sys_w() : t->width;
-	i32 height = t->height == 0 ? sys_h() : t->height;
-	width      = (i32)math_floor(width * t->scale);
-	height     = (i32)math_floor(height * t->scale);
+	i32 screen_w = _render_path_last_w > 0 ? _render_path_last_w : sys_w();
+	i32 screen_h = _render_path_last_w > 0 ? _render_path_last_h : sys_h();
+	i32 width    = t->width == 0 ? screen_w : t->width;
+	i32 height   = t->height == 0 ? screen_h : t->height;
+	width        = (i32)math_floor(width * t->scale);
+	height       = (i32)math_floor(height * t->scale);
 	if (width < 1) {
 		width = 1;
 	}
