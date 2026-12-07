@@ -140,6 +140,7 @@ void render_path_base_init() {
 }
 
 void render_path_base_apply_config() {
+	gpu_use_linear_sampling(g_config->texture_filter);
 	if (render_path_base_super_sample != g_config->rp_supersample) {
 		f32 last                      = render_path_base_super_sample;
 		render_path_base_super_sample = g_config->rp_supersample;

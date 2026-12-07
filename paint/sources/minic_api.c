@@ -904,6 +904,12 @@ void minic_register_builtins() {
 	MINIC_F(window_scale);
 	MINIC_F(rp_supersample);
 	MINIC_F(rp_ssao);
+	MINIC_F(rp_bloom);
+	MINIC_F(rp_vignette);
+	MINIC_F(rp_grain);
+	MINIC_F(rp_contrast);
+	MINIC_F(rp_gamma);
+	MINIC_B(texture_filter);
 	MINIC_O(recent_projects, string_array_t);
 	MINIC_O(plugins, string_array_t);
 	MINIC_S(keymap);
