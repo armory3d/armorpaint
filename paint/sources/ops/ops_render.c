@@ -124,7 +124,7 @@ void ops_render_make_default_world() {
 	vec4_t       d  = vec4_norm((vec4_t){-0.43, -0.52, 1.0, 0.0});
 	any_array_t *mips;
 	ops_render_make_env(&ops_render_world_env_params, up, d, ops_render_default_envmap_w, &ops_render_default_radiance, &mips,
-	                     &ops_render_default_radiance_pixels);
+	                    &ops_render_default_radiance_pixels);
 	// Prefiltering conserves the sun energy, a blurred level projects to sh without aliasing
 	buffer_t *b                      = ops_render_make_env_pixels(&ops_render_world_env_params, up, d, 3, 64);
 	scene_world->_->irradiance       = import_envmap_get_spherical_harmonics(b, 64, 32);
@@ -194,12 +194,12 @@ void ops_render_preview_lighting_begin(f32 ambient, f32 key) {
 	ops_render_saved_radiance         = scene_world->_->radiance;
 	ops_render_saved_radiance_mipmaps = scene_world->_->radiance_mipmaps;
 	ops_render_saved_envmap_angle     = g_context->envmap_angle;
-	scene_world->_->irradiance         = irr;
-	scene_world->_->radiance           = env->radiance;
-	scene_world->_->radiance_mipmaps   = env->mips;
-	g_context->envmap_angle            = 0.0;
+	scene_world->_->irradiance        = irr;
+	scene_world->_->radiance          = env->radiance;
+	scene_world->_->radiance_mipmaps  = env->mips;
+	g_context->envmap_angle           = 0.0;
 	ops_render_saved_strength         = scene_world->strength;
-	scene_world->strength              = 2.0;
+	scene_world->strength             = 2.0;
 }
 
 void ops_render_preview_lighting_end() {
@@ -446,6 +446,8 @@ void ops_render_make_brush_preview() {
 	if (in_use)
 		draw_end();
 
+	render_path_base_init_paint_depth();
+
 	g_context->material_preview = true;
 
 	// Prepare layers
@@ -457,8 +459,8 @@ void ops_render_make_brush_preview() {
 	slot_layer_clear(l, 0x00000000, NULL, 1.0, layers_default_rough, 0.0);
 
 	if (g_context->brush->image == NULL) {
-		g_context->brush->image = gpu_create_render_target(ops_render_material_preview_size, ops_render_material_preview_size, GPU_TEXTURE_FORMAT_RGBA32);
-		i32 w_icon              = ui_base_asset_icon_size();
+		g_context->brush->image      = gpu_create_render_target(ops_render_material_preview_size, ops_render_material_preview_size, GPU_TEXTURE_FORMAT_RGBA32);
+		i32 w_icon                   = ui_base_asset_icon_size();
 		g_context->brush->image_icon = gpu_create_render_target(w_icon, w_icon, GPU_TEXTURE_FORMAT_RGBA32);
 	}
 	if (g_context->brush->image_wave == NULL) {
@@ -773,7 +775,7 @@ void ops_render_create_screen_aligned_full_data() {
 	gpu_vertex_buffer_unlock(ops_render_screen_aligned_full_vb);
 
 	ops_render_screen_aligned_full_ib = gpu_create_index_buffer(indices->length);
-	uint32_t *id                       = gpu_index_buffer_lock(ops_render_screen_aligned_full_ib);
+	uint32_t *id                      = gpu_index_buffer_lock(ops_render_screen_aligned_full_ib);
 	for (i32 i = 0; i < indices->length; ++i) {
 		id[i] = indices->buffer[i];
 	}

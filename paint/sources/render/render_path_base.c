@@ -395,6 +395,9 @@ void render_path_base_init_ssao() {
 
 // Depth with translucent surfaces included, read by painting - created once translucency gets enabled and kept
 void render_path_base_init_paint_depth() {
+	if (!g_project->_->translucency || any_map_get(render_path_render_targets, "main_paint") != NULL) {
+		return;
+	}
 	render_target_t *t = render_target_create();
 	t->name            = "main_paint";
 	t->width           = 0;

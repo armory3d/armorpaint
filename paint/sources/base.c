@@ -245,9 +245,7 @@ static void base_draw_console_lines() {
 }
 
 void base_update(void *_) {
-	if (g_project->_->translucency && any_map_get(render_path_render_targets, "main_paint") == NULL) {
-		render_path_base_init_paint_depth();
-	}
+	render_path_base_init_paint_depth();
 
 	if (mouse_movement_x != 0 || mouse_movement_y != 0) {
 		iron_mouse_set_cursor(IRON_CURSOR_ARROW);
