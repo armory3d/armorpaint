@@ -281,8 +281,18 @@ void pipes_init() {
 		pipes_cursor_2d->blend_destination       = GPU_BLEND_INV_SOURCE_ALPHA;
 		pipes_cursor_2d->alpha_blend_source      = GPU_BLEND_ONE;
 		pipes_cursor_2d->alpha_blend_destination = GPU_BLEND_INV_SOURCE_ALPHA;
-		pipes_cursor_2d->color_attachment[0]     = GPU_TEXTURE_FORMAT_FRAMEBUFFER;
 		gpu_pipeline_compile(pipes_cursor_2d);
+
+		pipes_cursor_2d_fb                          = gpu_create_pipeline();
+		pipes_cursor_2d_fb->vertex_shader           = pipes_cursor_2d->vertex_shader;
+		pipes_cursor_2d_fb->fragment_shader         = pipes_cursor_2d->fragment_shader;
+		pipes_cursor_2d_fb->input_layout            = vs;
+		pipes_cursor_2d_fb->blend_source            = GPU_BLEND_SOURCE_ALPHA;
+		pipes_cursor_2d_fb->blend_destination       = GPU_BLEND_INV_SOURCE_ALPHA;
+		pipes_cursor_2d_fb->alpha_blend_source      = GPU_BLEND_ONE;
+		pipes_cursor_2d_fb->alpha_blend_destination = GPU_BLEND_INV_SOURCE_ALPHA;
+		pipes_cursor_2d_fb->color_attachment[0]     = GPU_TEXTURE_FORMAT_FRAMEBUFFER;
+		gpu_pipeline_compile(pipes_cursor_2d_fb);
 		pipes_offset           = 0;
 		pipes_cursor_2d_center = pipes_get_constant_location("float2");
 		pipes_cursor_2d_size   = pipes_get_constant_location("float2");

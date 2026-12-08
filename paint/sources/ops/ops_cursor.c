@@ -8,7 +8,7 @@ static f32 ops_cursor_radius_2d(f32 radius) {
 void ops_cursor_draw_2d(f32 cx, f32 cy, f32 radius, i32 color) {
 	f32 half = math_min(1.5 * UI_SCALE(), math_max(0.2, radius * 0.06));
 	f32 r    = radius + half + 1.0;
-	draw_set_pipeline(pipes_cursor_2d);
+	draw_set_pipeline(_draw_current == NULL ? pipes_cursor_2d_fb : pipes_cursor_2d);
 	gpu_set_float2(pipes_cursor_2d_center, cx, cy);
 	gpu_set_float2(pipes_cursor_2d_size, _draw_current != NULL ? _draw_current->width : iron_window_width(),
 	               _draw_current != NULL ? _draw_current->height : iron_window_height());
