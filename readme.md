@@ -1,3 +1,4 @@
+![](https://armory3d.com/img/git.jpg)
 
 armory
 ==============
@@ -9,5 +10,3 @@ armory
 ---
 
 - [blend](https://github.com/armory3d/armorblend) - Armory Engine for Blender
-- [legacy](https://github.com/armory3d/armory_legacy) - Legacy Armory Engine
-
