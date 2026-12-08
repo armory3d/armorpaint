@@ -5,7 +5,7 @@
 #include "types.h"
 #include <iron.h>
 
-char *manifest_title           = "ArmorPaint";
+char *manifest_title           = MANIFEST_TITLE;
 char *manifest_version         = "1.2alpha";
 char *manifest_version_project = "24";
 char *manifest_version_config  = "5";
