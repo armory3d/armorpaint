@@ -11,6 +11,7 @@ project_t *main() {
 	add_cfiles(project, "sources/*.c");
 	add_cfiles(project, "tools/kong/dir.c");
 	add_define(project, string("EMBED_H_PATH=\"%s/build/embed.h\"", flags->dirname));
+	add_define(project, string("MANIFEST_TITLE=\"%s\"", flags->name));
 
 	if (platform == PLATFORM_WINDOWS) {
 		add_cfiles(project, "sources/backends/windows_system.*");

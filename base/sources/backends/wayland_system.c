@@ -1356,7 +1356,7 @@ void        iron_gtk_disable_setlocale() {
 bool _save_and_quit_callback_internal() {
 	bool save = false;
 #ifdef WITH_NFD // Has gtk
-	if (strstr(wl.title, "* - ArmorPaint") != NULL && iron_gtk_load()) {
+	if (strstr(wl.title, "* - " MANIFEST_TITLE) != NULL && iron_gtk_load()) {
 		iron_gtk_disable_setlocale();
 		gtk_init(NULL, NULL);
 		GtkWidget *dialog = gtk_message_dialog_new(NULL, GTK_DIALOG_MODAL, GTK_MESSAGE_WARNING, GTK_BUTTONS_YES_NO, "Project has been modified, save changes?");
