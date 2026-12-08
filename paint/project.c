@@ -17,6 +17,7 @@ project_t *main() {
 	flags->export_data_list    = platform == PLATFORM_ANDROID; // .apk contents
 	bool with_tcc              = false;                        // Compile scripts with libtcc
 	bool with_mipmaps          = false;
+	bool is_player             = has_arg("--player");
 
 	if (platform == PLATFORM_WASM) {
 		flags->with_nfd         = false;
@@ -67,6 +68,9 @@ project_t *main() {
 	}
 	if (with_mipmaps) {
 		add_define(project, "WITH_MIPMAPS");
+	}
+	if (is_player) {
+		add_define(project, "IS_PLAYER");
 	}
 	return project;
 }

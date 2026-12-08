@@ -261,7 +261,11 @@ any_map_t            *parser_material_script_links     = NULL;
 bool                  project_scripts_trusted          = true;
 bool                  import_arm_keep_script_trust     = false;
 bool                  parser_material_is_frag          = true;
-bool                  args_player                      = false;
+#ifdef IS_PLAYER
+bool args_player = true;
+#else
+bool args_player = false;
+#endif
 bool                  args_background                  = false;
 bool                  agent_running                    = false;
 i32                   ops_render_material_preview_size = 256;

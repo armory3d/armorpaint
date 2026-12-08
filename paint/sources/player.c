@@ -158,7 +158,7 @@ static bool      player_stopping          = false;
 static i32       player_reload_frames     = 0;
 
 void player_start(void *_) {
-	if (player_in_editor || agent_running) {
+	if (player_in_editor || agent_running || base_player_lock) {
 		return;
 	}
 	char *filepath           = g_project->_->filepath;

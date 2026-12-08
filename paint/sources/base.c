@@ -572,7 +572,9 @@ void base_init() {
 	sys_notify_on_drop_files(&base_on_drop_files);
 	sys_notify_on_app_state(&base_on_foreground, NULL, &base_on_shutdown);
 	iron_set_save_and_quit_callback(base_save_and_quit_callback);
+#ifndef IS_PLAYER
 	agent_init();
+#endif
 
 	g_font = data_get_font("font.ttf");
 
@@ -630,11 +632,6 @@ void base_init() {
 	g_context->camera_pivot    = g_config->camera_pivot;
 	g_context->camera_controls = g_config->camera_controls;
 
-	bool has_projects = g_config->recent_projects->length > 0;
-	if (g_config->splash_screen && has_projects) {
-		box_projects_show();
-	}
-
 	// Startup project
 	char *start_arm = string("%s/start.arm", iron_internal_files_location());
 
@@ -663,6 +660,9 @@ void base_init() {
 		base_resize();
 		make_material_parse_paint_material(true);
 		sys_notify_on_next_frame(&base_init_on_start_arm, NULL);
+	}
+	else if (g_config->splash_screen && g_config->recent_projects->length > 0) {
+		box_projects_show();
 	}
 }
 

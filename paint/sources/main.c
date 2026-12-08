@@ -427,7 +427,7 @@ void _kickstart() {
 	sys_on_y      = base_y;
 
 	iron_set_app_name(manifest_title); // Used to locate external application data folder
-#if defined(IRON_WINDOWS) || defined(IRON_LINUX) || defined(IRON_MACOS)
+#if (defined(IRON_WINDOWS) || defined(IRON_LINUX) || defined(IRON_MACOS)) && !defined(IS_PLAYER)
 	args_mcp();
 #endif
 	config_load();

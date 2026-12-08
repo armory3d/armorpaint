@@ -192,7 +192,7 @@ void ui_base_update(void *_) {
 
 	ops_cursor_render(_);
 
-	if (!ui_base_show && g_config->touch_ui) {
+	if (!ui_base_show && g_config->touch_ui && (!base_player_lock || player_in_editor)) {
 		g_ui->input_enabled = true;
 		ui_begin(g_ui);
 		static ui_window_t window = {0};

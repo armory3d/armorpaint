@@ -1043,7 +1043,7 @@ static bool agent_mcp_pending(void) {
 }
 
 static void agent_listen(void *_) {
-	if (agent_serve_busy || !agent_mcp_pending()) {
+	if (args_player || agent_serve_busy || !agent_mcp_pending()) {
 		return;
 	}
 	char     *request = agent_serve_file("request.txt");
