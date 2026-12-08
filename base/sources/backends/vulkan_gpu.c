@@ -678,19 +678,31 @@ static void create_swapchain() {
 	}
 }
 
+static void wait_for_fence(VkFence fence) {
+	while (vkWaitForFences(device, 1, &fence, VK_TRUE, 16000000) == VK_TIMEOUT) {
+		iron_internal_handle_messages();
+	}
+}
+
 static void acquire_next_image() {
 	bool recreate = surface_destroyed || swapchain_suboptimal;
 	if (!recreate) {
 		if (acquire_fences_pending[gpu_frame_index]) {
-			vkWaitForFences(device, 1, &acquire_fences[gpu_frame_index], VK_TRUE, UINT64_MAX);
+			wait_for_fence(acquire_fences[gpu_frame_index]);
 		}
 		vkResetFences(device, 1, &acquire_fences[gpu_frame_index]);
-		VkResult err = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, framebuffer_available_semaphores[gpu_frame_index], acquire_fences[gpu_frame_index],
-		                                     (uint32_t *)&framebuffer_index);
+		VkResult err;
+		while ((err = vkAcquireNextImageKHR(device, swapchain, 16000000, framebuffer_available_semaphores[gpu_frame_index], acquire_fences[gpu_frame_index],
+		                                    (uint32_t *)&framebuffer_index)) == VK_TIMEOUT) {
+			iron_internal_handle_messages();
+			if (surface_destroyed || swapchain_suboptimal) {
+				break;
+			}
+		}
 		acquire_fences_pending[gpu_frame_index] = err == VK_SUCCESS || err == VK_SUBOPTIMAL_KHR;
-		surface_destroyed                       = err == VK_ERROR_SURFACE_LOST_KHR;
-		swapchain_suboptimal                    = err == VK_SUBOPTIMAL_KHR;
-		recreate                                = surface_destroyed || err == VK_ERROR_OUT_OF_DATE_KHR;
+		surface_destroyed                       = surface_destroyed || err == VK_ERROR_SURFACE_LOST_KHR;
+		swapchain_suboptimal                    = swapchain_suboptimal || err == VK_SUBOPTIMAL_KHR;
+		recreate                                = surface_destroyed || err == VK_ERROR_OUT_OF_DATE_KHR || (err == VK_TIMEOUT && swapchain_suboptimal);
 	}
 	if (recreate) {
 		swapchain_suboptimal     = false;
@@ -1233,7 +1245,7 @@ void gpu_execute_and_wait() {
 
 	wait_for_framebuffer(&submit_info);
 	vkQueueSubmit(queue, 1, &submit_info, fences[gpu_frame_index]);
-	vkWaitForFences(device, 1, &fences[gpu_frame_index], VK_TRUE, UINT64_MAX);
+	wait_for_fence(fences[gpu_frame_index]);
 
 	vkResetCommandBuffer(command_buffer, 0);
 	VkCommandBufferBeginInfo begin_info = {
@@ -1284,18 +1296,19 @@ void gpu_present_internal() {
 	}
 
 	if (buffers_to_destroy_count > 0 || gpu_cleanup_pending()) {
+		wait_for_fence(fences[gpu_frame_index]);
 		vkQueueWaitIdle(queue);
 	}
 
 	if (window_vsync && acquire_fences_pending[gpu_frame_index]) {
-		vkWaitForFences(device, 1, &acquire_fences[gpu_frame_index], VK_TRUE, UINT64_MAX);
+		wait_for_fence(acquire_fences[gpu_frame_index]);
 		acquire_fences_pending[gpu_frame_index] = false;
 	}
 
 	gpu_frame_index = (gpu_frame_index + 1) % GPU_FRAMES_IN_FLIGHT;
 	command_buffer  = command_buffers[gpu_frame_index];
 	if (fences_pending[gpu_frame_index]) {
-		vkWaitForFences(device, 1, &fences[gpu_frame_index], VK_TRUE, UINT64_MAX);
+		wait_for_fence(fences[gpu_frame_index]);
 		fences_pending[gpu_frame_index] = false;
 	}
 	compute_frame_reset();
