@@ -275,6 +275,9 @@
 #ifdef WITH_PLUGINS
 void plugins_init();
 #endif
+#ifdef IS_EDITOR
+void editor_init();
+#endif
 
 void _kickstart() {
 	_render_path_cached_shader_contexts = any_map_create();
@@ -426,6 +429,9 @@ void _kickstart() {
 	sys_on_x      = base_x;
 	sys_on_y      = base_y;
 
+#ifdef IS_EDITOR
+	editor_init();
+#endif
 	iron_set_app_name(manifest_title); // Used to locate external application data folder
 #if (defined(IRON_WINDOWS) || defined(IRON_LINUX) || defined(IRON_MACOS)) && !defined(IS_PLAYER)
 	args_mcp();

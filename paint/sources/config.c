@@ -296,8 +296,11 @@ config_t *config_create_default() {
 	c->experimental  = false;
 	c->neural_res    = 512;
 	c->console_model = CONSOLE_MODEL_QWEN;
-	c->tools         = TOOLS_PAINT;
+	c->tools               = TOOLS_PAINT;
 	c->node_value_decimals = 0;
+	if (config_on_create_default != NULL) {
+		config_on_create_default(c);
+	}
 	return c;
 }
 
@@ -516,7 +519,7 @@ iron_window_options_t *config_get_options() {
 void config_restore() {
 	config_loaded = false;
 	config_init();
-	ui_dock_reset();
+	ui_dock_load();
 	translator_load_translations(g_config->locale);
 	config_apply();
 	config_load_theme(g_config->theme, true);
