@@ -702,11 +702,13 @@ static void create_window(iron_window_options_t *options) {
 	windows[0].handle = window;
 	windows[0].view   = view;
 
-	[window makeKeyAndOrderFront:nil];
+	if (options->visible) {
+		[window makeKeyAndOrderFront:nil];
 
-	if (options->mode == IRON_WINDOW_MODE_FULLSCREEN) {
-		[window toggleFullScreen:nil];
-		windows[0].fullscreen = true;
+		if (options->mode == IRON_WINDOW_MODE_FULLSCREEN) {
+			[window toggleFullScreen:nil];
+			windows[0].fullscreen = true;
+		}
 	}
 }
 
@@ -756,10 +758,15 @@ void iron_init(iron_window_options_t *win) {
 		opened_files = [[NSMutableArray alloc] init];
 		[myapp setDelegate:delegate];
 		[[NSUserDefaults standardUserDefaults] registerDefaults:@{@"NSTreatUnknownArgumentsAsOpen" : @"NO"}];
+		if (!win->visible) {
+			NSApp.activationPolicy = NSApplicationActivationPolicyProhibited;
+		}
 		[myapp finishLaunching];
-		[[NSRunningApplication currentApplication] activateWithOptions:(NSApplicationActivateAllWindows | NSApplicationActivateIgnoringOtherApps)];
-		NSApp.activationPolicy = NSApplicationActivationPolicyRegular;
-		add_menubar();
+		if (win->visible) {
+			[[NSRunningApplication currentApplication] activateWithOptions:(NSApplicationActivateAllWindows | NSApplicationActivateIgnoringOtherApps)];
+			NSApp.activationPolicy = NSApplicationActivationPolicyRegular;
+			add_menubar();
+		}
 
 #ifdef WITH_GAMEPAD
 		hidManager = (struct HIDManager *)malloc(sizeof(struct HIDManager));
@@ -920,8 +927,12 @@ void iron_window_resize(int width, int height) {}
 void iron_window_move(int x, int y) {}
 void iron_window_change_mode(iron_window_mode_t mode) {}
 void iron_window_destroy() {}
-void iron_window_show() {}
-void iron_window_hide() {}
+void iron_window_show() {
+	[windows[0].handle makeKeyAndOrderFront:nil];
+}
+void iron_window_hide() {
+	[windows[0].handle orderOut:nil];
+}
 void iron_window_create(iron_window_options_t *win) {}
 
 void iron_window_set_title(const char *title) {
