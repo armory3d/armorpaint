@@ -34,15 +34,21 @@ void ui_files_release_keys() {
 }
 
 void ui_files_show(char *filters, bool is_save, bool open_multiple, void (*files_done)(char *)) {
+	if (!g_config->native_file_dialog) {
+		ui_files_dialog_show(filters, is_save, files_done);
+		return;
+	}
+
 	if (is_save) {
 #ifdef IRON_WASM
 		char *default_path = ui_files_filename != NULL ? ui_files_filename : ""; // Suggested file name
 #else
 		char *default_path = "";
 #endif
-		ui_files_path = string_copy(iron_save_dialog(filters, default_path));
-		if (ui_files_path != NULL) {
-			char *sep2 = string("%s%s", PATH_SEP, PATH_SEP);
+		char *save_path = iron_save_dialog(filters, default_path);
+		if (save_path != NULL) {
+			ui_files_path = string_copy(save_path);
+			char *sep2    = string("%s%s", PATH_SEP, PATH_SEP);
 			while (string_index_of(ui_files_path, sep2) >= 0) {
 				ui_files_path = string_copy(string_replace_all(ui_files_path, sep2, PATH_SEP));
 			}
@@ -50,6 +56,9 @@ void ui_files_show(char *filters, bool is_save, bool open_multiple, void (*files
 			ui_files_filename = string_copy(substring(ui_files_path, string_last_index_of(ui_files_path, PATH_SEP) + 1, string_length(ui_files_path)));
 			ui_files_path     = string_copy(substring(ui_files_path, 0, string_last_index_of(ui_files_path, PATH_SEP)));
 			files_done(ui_files_path);
+		}
+		else if (iron_file_dialog_failed()) {
+			ui_files_dialog_show(filters, is_save, files_done);
 		}
 	}
 	else {
@@ -66,6 +75,9 @@ void ui_files_show(char *filters, bool is_save, bool open_multiple, void (*files
 				ui_files_filename = string_copy(substring(path, string_last_index_of(path, PATH_SEP) + 1, string_length(path)));
 				files_done(path);
 			}
+		}
+		else if (iron_file_dialog_failed()) {
+			ui_files_dialog_show(filters, is_save, files_done);
 		}
 	}
 

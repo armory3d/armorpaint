@@ -198,6 +198,7 @@
 #include "ui/ui_box.c"
 #include "ui/ui_dock.c"
 #include "ui/ui_files.c"
+#include "ui/ui_files_dialog.c"
 #include "ui/ui_header.c"
 #include "ui/ui_menu.c"
 #include "ui/ui_menubar.c"
