@@ -1159,9 +1159,6 @@ struct surface_frame {
 	float  alpha2;
 	float  lambda_v;
 	float3 emission;
-#ifdef _TRANSLUCENCY
-	float3 weight;
-#endif
 	int    kind; // 0 = miss, 1 = opaque, 2 = emission, 3 = fallback (special material)
 };
 
@@ -1181,9 +1178,6 @@ surface_frame eval_primary_hit(float3 ro, float3 rd, float uv_scale, float env_s
 	sf.alpha2          = 0.0625;
 	sf.lambda_v        = 0.0;
 	sf.emission        = float3(0.0, 0.0, 0.0);
-#ifdef _TRANSLUCENCY
-	sf.weight          = float3(1.0, 1.0, 1.0);
-#endif
 	sf.kind            = 0;
 
 	ray_query q;
@@ -1265,19 +1259,9 @@ surface_frame eval_primary_hit(float3 ro, float3 rd, float uv_scale, float env_s
 	bool medium_surface = false;
 #endif
 
-#ifdef _TRANSLUCENCY
-	if (!medium_surface && !ray_query_front_face(q)) {
-		sf.weight = pow(max(texcolor, 0.001), ray_t * tex0.a);
-	}
-#endif
-
 #ifdef _EMISSION
 	if (matid == 1) {
-#ifdef _TRANSLUCENCY
-		sf.emission = sf.weight * texcolor * 100.0;
-#else
 		sf.emission = texcolor * 100.0;
-#endif
 		sf.kind     = 2;
 		return sf;
 	}
@@ -1361,6 +1345,9 @@ float3 trace_path(uint2 px, int sample_index, sampler_cache cache, int frame, fl
 	int    medium_depth = 0;
 	float  medium_sigma = 0.0;
 	float3 medium_color = float3(1.0, 1.0, 1.0);
+#endif
+#ifdef _TRANSLUCENCY
+	int    translucent_depth = 0;
 #endif
 #ifdef _GRAINS
 	bool   in_grains     = false;
@@ -1744,7 +1731,7 @@ float3 trace_path(uint2 px, int sample_index, sampler_cache cache, int frame, fl
 #endif
 
 #ifdef _TRANSLUCENCY
-			if (!medium_surface && !ray_query_front_face(q)) {
+			if (!medium_surface && tex0.a < 1.0 && back_face && translucent_depth > 0) {
 				throughput *= pow(max(texcolor, 0.001), ray_t * tex0.a);
 			}
 #endif
@@ -1867,6 +1854,12 @@ float3 trace_path(uint2 px, int sample_index, sampler_cache cache, int frame, fl
 
 #ifdef _TRANSLUCENCY
 		if (tex0.a < 1.0 && rnd(px, sample_index, dim_base + DIM_SELECT, cache, frame) > tex0.a) {
+			if (!back_face) {
+				translucent_depth += 1;
+			}
+			else if (translucent_depth > 0) {
+				translucent_depth -= 1;
+			}
 			tangent_basis sbasis = create_basis(rd);
 			float3        sdir   = cos_weighted_direction(sbasis.tangent, sbasis.binormal, rd, rnd(px, sample_index, dim_base + DIM_DIR, cache, frame),
 			                                              rnd(px, sample_index, dim_base + DIM_DIR + 1, cache, frame));
@@ -2074,12 +2067,8 @@ float3 shade_primary_subpaths(surface_frame sf, uint2 px, int base_sub_index, in
 	float3 accum    = float3(0.0, 0.0, 0.0);
 	float3 p_origin = sf.hit + sf.ng * 0.0001;
 	float3 v_local  = float3(dot(sf.wo, sf.tangent), dot(sf.wo, sf.binormal), sf.ndotv);
-	float  inv_spec = 1.0 / sf.specular_chance;
-#ifdef _TRANSLUCENCY
-	float3 diff_thru = sf.weight * (sf.diffuse_weight / (1.0 - sf.specular_chance));
-#else
+	float  inv_spec  = 1.0 / sf.specular_chance;
 	float3 diff_thru = sf.diffuse_weight / (1.0 - sf.specular_chance);
-#endif
 
 	for (int sub = 0; sub < count; sub += 1) {
 		int sample_index = base_sub_index + sub;
@@ -2095,11 +2084,7 @@ float3 shade_primary_subpaths(surface_frame sf, uint2 px, int base_sub_index, in
 				if (max(max(f_cos.r, f_cos.g), f_cos.b) > 0.0) {
 					if (!occluded(p_origin, wl)) {
 						float3 env_col = env_radiance_uv(light.uv, env_str);
-#ifdef _TRANSLUCENCY
-						accum += clamp(sf.weight * f_cos * env_col * (mis_weight(pdf_light, eval.w) / pdf_light), 0.0, 8.0);
-#else
 						accum += clamp(f_cos * env_col * (mis_weight(pdf_light, eval.w) / pdf_light), 0.0, 8.0);
-#endif
 					}
 				}
 			}
@@ -2130,11 +2115,7 @@ float3 shade_primary_subpaths(surface_frame sf, uint2 px, int base_sub_index, in
 			next_ndotl       = l_local.z;
 			float lambda_l   = smith_lambda(l_local.z, sf.alpha2);
 			float g2_over_g1 = (1.0 + sf.lambda_v) / (1.0 + sf.lambda_v + lambda_l);
-#ifdef _TRANSLUCENCY
-			throughput       = sf.weight * f_schlick(sf.f0, max(dot(v_local, h_local), 0.0)) * (g2_over_g1 * inv_spec);
-#else
 			throughput       = f_schlick(sf.f0, max(dot(v_local, h_local), 0.0)) * (g2_over_g1 * inv_spec);
-#endif
 		}
 		else {
 			rd         = cos_weighted_direction(sf.tangent, sf.binormal, sf.n, u1, u2);
