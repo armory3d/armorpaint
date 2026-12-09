@@ -26,10 +26,10 @@ void ui_box_render() {
 		ui_box_hwnd->redraws = 2;
 	}
 
+	bool released = g_ui->input_released;
 	if (!ui_menu_show) {
 		bool in_use    = g_ui->combo_selected_id != 0;
 		bool is_escape = g_ui->is_escape_down;
-		bool released  = g_ui->input_released;
 		if (released && ui_box_ignore_release) {
 			ui_box_ignore_release = false;
 			released              = false;
@@ -76,9 +76,22 @@ void ui_box_render() {
 	i32 top           = math_floor(apph / 2.0 - mh / 2.0);
 	ui_box_hwnd->text = string_copy(ui_box_title);
 
+	f32  close_pad      = 3 * UI_SCALE();
+	f32  close_size     = UI_HEADER_DRAG_H() - close_pad * 2;
+	bool close_enabled  = ui_box_draggable && !ui_menu_show && g_ui->combo_selected_id == 0;
+	f32  close_x        = left + ui_box_hwnd->drag_x + mw - close_size - close_pad;
+	f32  close_y        = top + ui_box_hwnd->drag_y + close_pad;
+	bool _input_started = g_ui->input_started;
+	if (close_enabled && g_ui->input_started && g_ui->input_x >= close_x && g_ui->input_x < close_x + close_size && g_ui->input_y >= close_y &&
+	    g_ui->input_y < close_y + close_size) {
+		g_ui->input_started = false; // Prevent window drag on close button click
+	}
+
 	if (ui_box_commands == NULL) {
 		ui_begin(g_ui);
-		if (ui_window(ui_box_hwnd, left, top, mw, mh, ui_box_draggable)) {
+		bool redraw         = ui_window(ui_box_hwnd, left, top, mw, mh, ui_box_draggable);
+		g_ui->input_started = _input_started;
+		if (redraw) {
 			g_ui->_y += 10;
 			if (ui_box_copyable) {
 				static i32   text_line  = 0;
@@ -134,12 +147,41 @@ void ui_box_render() {
 	else {
 		ui_begin(g_ui);
 		g_ui->input_enabled = !ui_menu_show && g_ui->combo_selected_id == 0;
-		if (ui_window(ui_box_hwnd, left, top, mw, mh, ui_box_draggable)) {
+		bool redraw         = ui_window(ui_box_hwnd, left, top, mw, mh, ui_box_draggable);
+		g_ui->input_started = _input_started;
+		if (redraw) {
 			g_ui->_y += 10;
 			ui_box_commands();
 		}
 		g_ui->input_enabled = true;
 		ui_end();
+	}
+
+	if (ui_box_show && ui_box_draggable) {
+		close_x         = g_ui->_window_x + mw - close_size - close_pad;
+		close_y         = g_ui->_window_y + close_pad;
+		bool hover      = close_enabled && g_ui->drag_handle == NULL && g_ui->input_x >= close_x && g_ui->input_x < close_x + close_size &&
+		                  g_ui->input_y >= close_y && g_ui->input_y < close_y + close_size;
+		bool started_in = g_ui->input_started_x >= close_x && g_ui->input_started_x < close_x + close_size && g_ui->input_started_y >= close_y &&
+		                  g_ui->input_started_y < close_y + close_size;
+		bool pushed     = hover && g_ui->input_down && started_in;
+
+		draw_begin(NULL, false, 0);
+		if (hover || pushed) {
+			draw_set_color(pushed ? g_theme->PRESSED_COL : g_theme->HOVER_COL);
+			ui_draw_rect(true, false, close_x, close_y, close_size, close_size);
+		}
+		gpu_texture_t *icons  = resource_get("icons05x.k");
+		rect_t        *rect   = resource_tile50(icons, ICON_CLOSE);
+		f32            icon_s = 25 * UI_SCALE();
+		draw_set_color(hover ? g_theme->TEXT_COL : g_theme->LABEL_COL);
+		draw_scaled_sub_image(icons, rect->x / 2.0, rect->y / 2.0, rect->w / 2.0, rect->h / 2.0, close_x + (close_size - icon_s) / 2.0,
+		                      close_y + (close_size - icon_s) / 2.0, icon_s, icon_s);
+		draw_end();
+
+		if (hover && released && started_in) {
+			ui_box_hide();
+		}
 	}
 
 	ui_box_draws++;
