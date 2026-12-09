@@ -1288,13 +1288,38 @@ buffer_t *rig_export() {
 	return b;
 }
 
-// Posed bones of all rigs in world space as segments of 7 floats: head xyz, tail xyz, flag (0 bone, 1 relation line,
-// 2 selected bone)
+static bool rig_has_ancestor(object_t *o, object_t *ancestor) {
+	for (object_t *p = o; p != NULL; p = p->parent) {
+		if (p == ancestor) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool rig_should_draw(rig_t *r) {
+	mesh_object_t *ro = rig_obj(r);
+	if (ro == NULL || !ro->base->visible || context_object_deselected()) {
+		return false;
+	}
+	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
+		mesh_object_t *o = g_project->_->paint_objects->buffer[i];
+		if ((o == g_context->paint_object || tab_meshes_is_selected(o)) && rig_has_ancestor(o->base, ro->base)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// Posed bones of visible selected rigs in world space as segments of 7 floats: head xyz, tail xyz, flag (0 bone, 1 relation
+// line, 2 selected bone)
 f32 *rig_bones_draw(i32 *count) {
 	*count    = 0;
 	i32 total = 0;
 	for (i32 i = 0; i < rig_nrigs; ++i) {
-		total += rig_list[i]->nbones;
+		if (rig_should_draw(rig_list[i])) {
+			total += rig_list[i]->nbones;
+		}
 	}
 	if (total == 0) {
 		return NULL;
@@ -1303,7 +1328,10 @@ f32 *rig_bones_draw(i32 *count) {
 	i32  n   = 0;
 	for (i32 ri = 0; ri < rig_nrigs; ++ri) {
 		rig_t *r = rig_list[ri];
-		f32    rs[12];
+		if (!rig_should_draw(r)) {
+			continue;
+		}
+		f32 rs[12];
 		rig_update_world(r);
 		rig_space(r, rs);
 		for (i32 j = 0; j < r->nbones; ++j) {

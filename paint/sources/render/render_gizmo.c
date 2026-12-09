@@ -294,23 +294,21 @@ static void render_gizmo_draw_bones(f32 *bones, i32 count, mat4_t m) {
 }
 
 void render_gizmo_render_bones() {
-	if (g_context->tool != TOOL_TYPE_CURSOR || base_player || g_context->paint2d ||
+	if (g_context->tool != TOOL_TYPE_CURSOR || base_player || g_context->paint2d || context_object_deselected() ||
 	    keymap_shortcut(any_map_get(g_keymap, "stencil_hide"), SHORTCUT_TYPE_DOWN)) {
 		return;
 	}
 	draw_scissor(base_x(), base_y(), base_w(), base_h());
 	mat4_t vp = mat4_mult_mat(scene_camera->v, scene_camera->no_jitter_p);
-	if (!context_object_deselected()) {
-		for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
-			mesh_object_t *o = g_project->_->paint_objects->buffer[i];
-			if (o->data->_->skin_blob == NULL || !o->base->visible || (o != g_context->paint_object && !tab_meshes_is_selected(o)) || rig_mesh_bound(o)) {
-				continue;
-			}
-			i32  count = 0;
-			f32 *bones = ops_skin_bones(o->data->_->skin_blob, math_max(o->data->_->skin_frame, 0), &count);
-			render_gizmo_draw_bones(bones, count, mat4_mult_mat(o->base->transform->world_unpack, vp));
-			free(bones);
+	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
+		mesh_object_t *o = g_project->_->paint_objects->buffer[i];
+		if (o->data->_->skin_blob == NULL || !o->base->visible || (o != g_context->paint_object && !tab_meshes_is_selected(o)) || rig_mesh_bound(o)) {
+			continue;
 		}
+		i32  count = 0;
+		f32 *bones = ops_skin_bones(o->data->_->skin_blob, math_max(o->data->_->skin_frame, 0), &count);
+		render_gizmo_draw_bones(bones, count, mat4_mult_mat(o->base->transform->world_unpack, vp));
+		free(bones);
 	}
 	// Project rig
 	i32  count = 0;
