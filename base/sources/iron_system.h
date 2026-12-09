@@ -345,6 +345,7 @@ void        iron_internal_gamepad_trigger_button(int gamepad, int button, float 
 i32             iron_sys_command(char *cmd);
 string_array_t *iron_open_dialog(char *filter_list, char *default_path, bool open_multiple);
 char           *iron_save_dialog(char *filter_list, char *default_path);
+bool            iron_file_dialog_failed(void);
 #ifdef IRON_WASM
 char *iron_folder_dialog(char *name);
 #endif

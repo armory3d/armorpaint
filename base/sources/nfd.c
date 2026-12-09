@@ -137,361 +137,533 @@ int NFDi_IsFilterSegmentChar(char ch) {
 
 #ifdef IRON_LINUX
 
-#include "nfd_gtk.h"
+#include <dlfcn.h>
+#include <unistd.h>
 
-const char INIT_FAIL_MSG[] = "gtk_init_check failed to initilaize GTK+";
-const char LOAD_FAIL_MSG[] = "Failed to load GTK+ 3";
+typedef uint32_t              dbus_uint32_t;
+typedef uint32_t              dbus_bool_t;
+typedef struct DBusConnection DBusConnection;
+typedef struct DBusMessage    DBusMessage;
 
-void iron_gtk_disable_setlocale();
+typedef struct {
+	const char  *name;
+	const char  *message;
+	unsigned int dummy1 : 1;
+	unsigned int dummy2 : 1;
+	unsigned int dummy3 : 1;
+	unsigned int dummy4 : 1;
+	unsigned int dummy5 : 1;
+	void        *padding1;
+} DBusError;
 
-static void AddTypeToFilterName(const char *typebuf, char *filterName, size_t bufsize) {
-	const char SEP[] = ", ";
+typedef struct {
+	void         *dummy1;
+	void         *dummy2;
+	dbus_uint32_t dummy3;
+	int           dummy4;
+	int           dummy5;
+	int           dummy6;
+	int           dummy7;
+	int           dummy8;
+	int           dummy9;
+	int           dummy10;
+	int           dummy11;
+	int           pad1;
+	void         *pad2;
+	void         *pad3;
+} DBusMessageIter;
 
-	size_t len = strlen(filterName);
-	if (len != 0) {
-		strncat(filterName, SEP, bufsize - len - 1);
-		len += strlen(SEP);
+#define DBUS_BUS_SESSION      0
+#define DBUS_TYPE_BYTE        ((int)'y')
+#define DBUS_TYPE_BOOLEAN     ((int)'b')
+#define DBUS_TYPE_UINT32      ((int)'u')
+#define DBUS_TYPE_STRING      ((int)'s')
+#define DBUS_TYPE_OBJECT_PATH ((int)'o')
+#define DBUS_TYPE_ARRAY       ((int)'a')
+#define DBUS_TYPE_VARIANT     ((int)'v')
+#define DBUS_TYPE_STRUCT      ((int)'r')
+#define DBUS_TYPE_DICT_ENTRY  ((int)'e')
+
+static void (*p_dbus_error_init)(DBusError *);
+static dbus_bool_t (*p_dbus_error_is_set)(const DBusError *);
+static void (*p_dbus_error_free)(DBusError *);
+static DBusConnection *(*p_dbus_bus_get_private)(int, DBusError *);
+static void (*p_dbus_bus_add_match)(DBusConnection *, const char *, DBusError *);
+static DBusMessage *(*p_dbus_connection_send_with_reply_and_block)(DBusConnection *, DBusMessage *, int, DBusError *);
+static dbus_bool_t (*p_dbus_connection_read_write)(DBusConnection *, int);
+static DBusMessage *(*p_dbus_connection_pop_message)(DBusConnection *);
+static void (*p_dbus_connection_close)(DBusConnection *);
+static void (*p_dbus_connection_unref)(DBusConnection *);
+static DBusMessage *(*p_dbus_message_new_method_call)(const char *, const char *, const char *, const char *);
+static dbus_bool_t (*p_dbus_message_is_signal)(DBusMessage *, const char *, const char *);
+static const char *(*p_dbus_message_get_path)(DBusMessage *);
+static void (*p_dbus_message_unref)(DBusMessage *);
+static dbus_bool_t (*p_dbus_message_iter_init)(DBusMessage *, DBusMessageIter *);
+static void (*p_dbus_message_iter_init_append)(DBusMessage *, DBusMessageIter *);
+static int (*p_dbus_message_iter_get_arg_type)(DBusMessageIter *);
+static void (*p_dbus_message_iter_recurse)(DBusMessageIter *, DBusMessageIter *);
+static void (*p_dbus_message_iter_get_basic)(DBusMessageIter *, void *);
+static dbus_bool_t (*p_dbus_message_iter_next)(DBusMessageIter *);
+static dbus_bool_t (*p_dbus_message_iter_append_basic)(DBusMessageIter *, int, const void *);
+static dbus_bool_t (*p_dbus_message_iter_append_fixed_array)(DBusMessageIter *, int, const void *, int);
+static dbus_bool_t (*p_dbus_message_iter_open_container)(DBusMessageIter *, int, const char *, DBusMessageIter *);
+static dbus_bool_t (*p_dbus_message_iter_close_container)(DBusMessageIter *, DBusMessageIter *);
+
+static bool nfd_dbus_load(void) {
+	static int loaded = 0; // 0 - not tried, 1 - ok, -1 - failed
+	if (loaded != 0) {
+		return loaded == 1;
+	}
+	loaded    = -1;
+	void *lib = dlopen("libdbus-1.so.3", RTLD_NOW | RTLD_LOCAL);
+	if (lib == NULL) {
+		return false;
+	}
+#define LOAD_DBUS_SYM(fn)                              \
+	*(void **)(&p_##fn) = dlsym(lib, #fn);             \
+	if (p_##fn == NULL) {                              \
+		return false;                                  \
+	}
+	LOAD_DBUS_SYM(dbus_error_init)
+	LOAD_DBUS_SYM(dbus_error_is_set)
+	LOAD_DBUS_SYM(dbus_error_free)
+	LOAD_DBUS_SYM(dbus_bus_get_private)
+	LOAD_DBUS_SYM(dbus_bus_add_match)
+	LOAD_DBUS_SYM(dbus_connection_send_with_reply_and_block)
+	LOAD_DBUS_SYM(dbus_connection_read_write)
+	LOAD_DBUS_SYM(dbus_connection_pop_message)
+	LOAD_DBUS_SYM(dbus_connection_close)
+	LOAD_DBUS_SYM(dbus_connection_unref)
+	LOAD_DBUS_SYM(dbus_message_new_method_call)
+	LOAD_DBUS_SYM(dbus_message_is_signal)
+	LOAD_DBUS_SYM(dbus_message_get_path)
+	LOAD_DBUS_SYM(dbus_message_unref)
+	LOAD_DBUS_SYM(dbus_message_iter_init)
+	LOAD_DBUS_SYM(dbus_message_iter_init_append)
+	LOAD_DBUS_SYM(dbus_message_iter_get_arg_type)
+	LOAD_DBUS_SYM(dbus_message_iter_recurse)
+	LOAD_DBUS_SYM(dbus_message_iter_get_basic)
+	LOAD_DBUS_SYM(dbus_message_iter_next)
+	LOAD_DBUS_SYM(dbus_message_iter_append_basic)
+	LOAD_DBUS_SYM(dbus_message_iter_append_fixed_array)
+	LOAD_DBUS_SYM(dbus_message_iter_open_container)
+	LOAD_DBUS_SYM(dbus_message_iter_close_container)
+#undef LOAD_DBUS_SYM
+	loaded = 1;
+	return true;
+}
+
+static void portal_opt_string(DBusMessageIter *dict, const char *key, const char *val) {
+	DBusMessageIter entry, variant;
+	p_dbus_message_iter_open_container(dict, DBUS_TYPE_DICT_ENTRY, NULL, &entry);
+	p_dbus_message_iter_append_basic(&entry, DBUS_TYPE_STRING, &key);
+	p_dbus_message_iter_open_container(&entry, DBUS_TYPE_VARIANT, "s", &variant);
+	p_dbus_message_iter_append_basic(&variant, DBUS_TYPE_STRING, &val);
+	p_dbus_message_iter_close_container(&entry, &variant);
+	p_dbus_message_iter_close_container(dict, &entry);
+}
+
+static void portal_opt_bool(DBusMessageIter *dict, const char *key, dbus_bool_t val) {
+	DBusMessageIter entry, variant;
+	p_dbus_message_iter_open_container(dict, DBUS_TYPE_DICT_ENTRY, NULL, &entry);
+	p_dbus_message_iter_append_basic(&entry, DBUS_TYPE_STRING, &key);
+	p_dbus_message_iter_open_container(&entry, DBUS_TYPE_VARIANT, "b", &variant);
+	p_dbus_message_iter_append_basic(&variant, DBUS_TYPE_BOOLEAN, &val);
+	p_dbus_message_iter_close_container(&entry, &variant);
+	p_dbus_message_iter_close_container(dict, &entry);
+}
+
+static void portal_opt_folder(DBusMessageIter *dict, const char *path) {
+	if (path == NULL || path[0] == '\0') {
+		return;
+	}
+	const char     *key = "current_folder";
+	DBusMessageIter entry, variant, arr;
+	p_dbus_message_iter_open_container(dict, DBUS_TYPE_DICT_ENTRY, NULL, &entry);
+	p_dbus_message_iter_append_basic(&entry, DBUS_TYPE_STRING, &key);
+	p_dbus_message_iter_open_container(&entry, DBUS_TYPE_VARIANT, "ay", &variant);
+	p_dbus_message_iter_open_container(&variant, DBUS_TYPE_ARRAY, "y", &arr);
+	p_dbus_message_iter_append_fixed_array(&arr, DBUS_TYPE_BYTE, &path, (int)strlen(path) + 1);
+	p_dbus_message_iter_close_container(&variant, &arr);
+	p_dbus_message_iter_close_container(&entry, &variant);
+	p_dbus_message_iter_close_container(dict, &entry);
+}
+
+static void portal_append_rule(DBusMessageIter *rules, const char *pattern) {
+	DBusMessageIter rule;
+	dbus_uint32_t   glob_type = 0;
+	p_dbus_message_iter_open_container(rules, DBUS_TYPE_STRUCT, NULL, &rule);
+	p_dbus_message_iter_append_basic(&rule, DBUS_TYPE_UINT32, &glob_type);
+	p_dbus_message_iter_append_basic(&rule, DBUS_TYPE_STRING, &pattern);
+	p_dbus_message_iter_close_container(rules, &rule);
+}
+
+static void portal_opt_filters(DBusMessageIter *dict, const char *filterList) {
+	if (filterList == NULL || filterList[0] == '\0') {
+		return;
 	}
 
-	strncat(filterName, typebuf, bufsize - len - 1);
-}
+	const char     *key = "filters";
+	DBusMessageIter entry, variant, filters;
+	p_dbus_message_iter_open_container(dict, DBUS_TYPE_DICT_ENTRY, NULL, &entry);
+	p_dbus_message_iter_append_basic(&entry, DBUS_TYPE_STRING, &key);
+	p_dbus_message_iter_open_container(&entry, DBUS_TYPE_VARIANT, "a(sa(us))", &variant);
+	p_dbus_message_iter_open_container(&variant, DBUS_TYPE_ARRAY, "(sa(us))", &filters);
 
-static void AddFiltersToDialog(GtkWidget *dialog, const char *filterList) {
-	GtkFileFilter *filter;
-	char           typebuf[NFD_MAX_STRLEN]    = {0};
-	const char    *p_filterList               = filterList;
-	char          *p_typebuf                  = typebuf;
-	char           filterName[NFD_MAX_STRLEN] = {0};
-
-	if (!filterList || strlen(filterList) == 0)
-		return;
-
-	filter = gtk_file_filter_new();
-	while (1) {
-
-		if (NFDi_IsFilterSegmentChar(*p_filterList)) {
-			char typebufWildcard[NFD_MAX_STRLEN];
-			/* add another type to the filter */
-			assert(strlen(typebuf) > 0);
-			assert(strlen(typebuf) < NFD_MAX_STRLEN - 1);
-
-			snprintf(typebufWildcard, NFD_MAX_STRLEN, "*.%s", typebuf);
-			AddTypeToFilterName(typebuf, filterName, NFD_MAX_STRLEN);
-
-			gtk_file_filter_add_pattern(filter, typebufWildcard);
-
-			p_typebuf = typebuf;
-			memset(typebuf, 0, sizeof(char) * NFD_MAX_STRLEN);
+	const char *group = filterList;
+	while (*group != '\0') {
+		const char *group_end = strchr(group, ';');
+		if (group_end == NULL) {
+			group_end = group + strlen(group);
 		}
 
-		if (*p_filterList == ';' || *p_filterList == '\0') {
-			/* end of filter -- add it to the dialog */
+		// Build display name (e.g. "png, jpg")
+		char        name[NFD_MAX_STRLEN] = {0};
+		size_t      name_len             = 0;
+		const char *p                    = group;
+		while (p < group_end) {
+			const char *tok_end = p;
+			while (tok_end < group_end && *tok_end != ',') {
+				++tok_end;
+			}
+			size_t tok_len = (size_t)(tok_end - p);
+			if (tok_len > 0) {
+				if (name_len > 0 && name_len + 2 < sizeof(name)) {
+					name[name_len++] = ',';
+					name[name_len++] = ' ';
+				}
+				if (name_len + tok_len < sizeof(name)) {
+					memcpy(name + name_len, p, tok_len);
+					name_len += tok_len;
+				}
+			}
+			p = (tok_end < group_end) ? tok_end + 1 : group_end;
+		}
+		name[name_len] = '\0';
 
-			gtk_file_filter_set_name(filter, filterName);
-			gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(dialog), filter);
+		if (name_len > 0) {
+			DBusMessageIter fstruct, rules;
+			const char     *name_ptr = name;
+			p_dbus_message_iter_open_container(&filters, DBUS_TYPE_STRUCT, NULL, &fstruct);
+			p_dbus_message_iter_append_basic(&fstruct, DBUS_TYPE_STRING, &name_ptr);
+			p_dbus_message_iter_open_container(&fstruct, DBUS_TYPE_ARRAY, "(us)", &rules);
 
-			filterName[0] = '\0';
+			p = group;
+			while (p < group_end) {
+				const char *tok_end = p;
+				while (tok_end < group_end && *tok_end != ',') {
+					++tok_end;
+				}
+				size_t tok_len = (size_t)(tok_end - p);
+				if (tok_len > 0 && tok_len + 3 < NFD_MAX_STRLEN) {
+					char pat[NFD_MAX_STRLEN];
+					pat[0] = '*';
+					pat[1] = '.';
+					memcpy(pat + 2, p, tok_len);
+					pat[2 + tok_len] = '\0';
+					portal_append_rule(&rules, pat);
+				}
+				p = (tok_end < group_end) ? tok_end + 1 : group_end;
+			}
 
-			if (*p_filterList == '\0')
-				break;
-
-			filter = gtk_file_filter_new();
+			p_dbus_message_iter_close_container(&fstruct, &rules);
+			p_dbus_message_iter_close_container(&filters, &fstruct);
 		}
 
-		if (!NFDi_IsFilterSegmentChar(*p_filterList)) {
-			*p_typebuf = *p_filterList;
-			p_typebuf++;
-		}
-
-		p_filterList++;
+		group = (*group_end == ';') ? group_end + 1 : group_end;
 	}
 
-	/* always append a wildcard option to the end*/
+	// Append wildcard filter
+	{
+		DBusMessageIter fstruct, rules;
+		const char     *all_name = "*.*";
+		p_dbus_message_iter_open_container(&filters, DBUS_TYPE_STRUCT, NULL, &fstruct);
+		p_dbus_message_iter_append_basic(&fstruct, DBUS_TYPE_STRING, &all_name);
+		p_dbus_message_iter_open_container(&fstruct, DBUS_TYPE_ARRAY, "(us)", &rules);
+		portal_append_rule(&rules, "*");
+		p_dbus_message_iter_close_container(&fstruct, &rules);
+		p_dbus_message_iter_close_container(&filters, &fstruct);
+	}
 
-	filter = gtk_file_filter_new();
-	gtk_file_filter_set_name(filter, "*.*");
-	gtk_file_filter_add_pattern(filter, "*");
-	gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(dialog), filter);
+	p_dbus_message_iter_close_container(&variant, &filters);
+	p_dbus_message_iter_close_container(&entry, &variant);
+	p_dbus_message_iter_close_container(dict, &entry);
 }
 
-static void SetDefaultPath(GtkWidget *dialog, const char *defaultPath) {
-	if (!defaultPath || strlen(defaultPath) == 0)
-		return;
-
-	/* GTK+ manual recommends not specifically setting the default path.
-	   We do it anyway in order to be consistent across platforms.
-
-	   If consistency with the native OS is preferred, this is the line
-	   to comment out. -ml */
-	gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(dialog), defaultPath);
+static int hex_val(char c) {
+	if (c >= '0' && c <= '9')
+		return c - '0';
+	if (c >= 'a' && c <= 'f')
+		return c - 'a' + 10;
+	if (c >= 'A' && c <= 'F')
+		return c - 'A' + 10;
+	return -1;
 }
 
-static nfdresult_t AllocPathSet(GSList *fileList, nfdpathset_t *pathSet) {
-	size_t     bufSize = 0;
-	GSList    *node;
-	nfdchar_t *p_buf;
-	size_t     count = 0;
+static size_t portal_uri_to_path(const char *uri, char *dst) {
+	if (strncmp(uri, "file://", 7) == 0) {
+		uri += 7;
+	}
+	size_t n = 0;
+	while (*uri != '\0') {
+		if (uri[0] == '%' && uri[1] != '\0' && uri[2] != '\0') {
+			int hi = hex_val(uri[1]);
+			int lo = hex_val(uri[2]);
+			if (hi >= 0 && lo >= 0) {
+				if (dst != NULL) {
+					dst[n] = (char)((hi << 4) | lo);
+				}
+				n++;
+				uri += 3;
+				continue;
+			}
+		}
+		if (dst != NULL) {
+			dst[n] = *uri;
+		}
+		n++;
+		uri++;
+	}
+	if (dst != NULL) {
+		dst[n] = '\0';
+	}
+	return n;
+}
 
-	assert(fileList);
-	assert(pathSet);
+static nfdresult_t portal_parse_response(DBusMessage *msg, nfdchar_t **outPath, nfdpathset_t *outPaths) {
+	DBusMessageIter iter;
+	if (!p_dbus_message_iter_init(msg, &iter) || p_dbus_message_iter_get_arg_type(&iter) != DBUS_TYPE_UINT32) {
+		return NFD_ERROR;
+	}
+	dbus_uint32_t code = 1;
+	p_dbus_message_iter_get_basic(&iter, &code);
+	if (code != 0) {
+		return NFD_CANCEL;
+	}
 
-	pathSet->count = (size_t)g_slist_length(fileList);
-	assert(pathSet->count > 0);
-
-	pathSet->indices = NFDi_Malloc(sizeof(size_t) * pathSet->count);
-	if (!pathSet->indices) {
+	if (!p_dbus_message_iter_next(&iter) || p_dbus_message_iter_get_arg_type(&iter) != DBUS_TYPE_ARRAY) {
 		return NFD_ERROR;
 	}
 
-	/* count the total space needed for buf */
-	for (node = fileList; node; node = node->next) {
-		assert(node->data);
-		bufSize += strlen((const gchar *)node->data) + 1;
+	DBusMessageIter dict;
+	p_dbus_message_iter_recurse(&iter, &dict);
+	while (p_dbus_message_iter_get_arg_type(&dict) == DBUS_TYPE_DICT_ENTRY) {
+		DBusMessageIter entry;
+		p_dbus_message_iter_recurse(&dict, &entry);
+		const char *key = NULL;
+		p_dbus_message_iter_get_basic(&entry, &key);
+		if (key != NULL && strcmp(key, "uris") == 0 && p_dbus_message_iter_next(&entry) && p_dbus_message_iter_get_arg_type(&entry) == DBUS_TYPE_VARIANT) {
+			DBusMessageIter variant;
+			p_dbus_message_iter_recurse(&entry, &variant);
+			if (p_dbus_message_iter_get_arg_type(&variant) != DBUS_TYPE_ARRAY) {
+				return NFD_ERROR;
+			}
+
+			if (outPath != NULL) {
+				DBusMessageIter uris;
+				p_dbus_message_iter_recurse(&variant, &uris);
+				if (p_dbus_message_iter_get_arg_type(&uris) != DBUS_TYPE_STRING) {
+					return NFD_CANCEL;
+				}
+				const char *uri = NULL;
+				p_dbus_message_iter_get_basic(&uris, &uri);
+				size_t len = portal_uri_to_path(uri, NULL);
+				*outPath   = NFDi_Malloc(len + 1);
+				if (*outPath == NULL) {
+					return NFD_ERROR;
+				}
+				portal_uri_to_path(uri, *outPath);
+				return NFD_OKAY;
+			}
+
+			// Multiple paths: first pass counts and measures total buffer size
+			size_t          count   = 0;
+			size_t          bufSize = 0;
+			DBusMessageIter uris;
+			p_dbus_message_iter_recurse(&variant, &uris);
+			while (p_dbus_message_iter_get_arg_type(&uris) == DBUS_TYPE_STRING) {
+				const char *uri = NULL;
+				p_dbus_message_iter_get_basic(&uris, &uri);
+				bufSize += portal_uri_to_path(uri, NULL) + 1;
+				count++;
+				p_dbus_message_iter_next(&uris);
+			}
+			if (count == 0) {
+				return NFD_CANCEL;
+			}
+
+			outPaths->count   = count;
+			outPaths->indices = NFDi_Malloc(sizeof(size_t) * count);
+			outPaths->buf     = NFDi_Malloc(sizeof(nfdchar_t) * bufSize);
+			if (outPaths->indices == NULL || outPaths->buf == NULL) {
+				if (outPaths->indices != NULL) {
+					NFDi_Free(outPaths->indices);
+				}
+				if (outPaths->buf != NULL) {
+					NFDi_Free(outPaths->buf);
+				}
+				return NFD_ERROR;
+			}
+
+			size_t offset = 0;
+			size_t idx    = 0;
+			p_dbus_message_iter_recurse(&variant, &uris);
+			while (p_dbus_message_iter_get_arg_type(&uris) == DBUS_TYPE_STRING) {
+				const char *uri = NULL;
+				p_dbus_message_iter_get_basic(&uris, &uri);
+				outPaths->indices[idx++] = offset;
+				offset += portal_uri_to_path(uri, outPaths->buf + offset) + 1;
+				p_dbus_message_iter_next(&uris);
+			}
+			return NFD_OKAY;
+		}
+		p_dbus_message_iter_next(&dict);
 	}
-
-	pathSet->buf = NFDi_Malloc(sizeof(nfdchar_t) * bufSize);
-
-	/* fill buf */
-	p_buf = pathSet->buf;
-	for (node = fileList; node; node = node->next) {
-		nfdchar_t *path    = (nfdchar_t *)(node->data);
-		size_t     byteLen = strlen(path) + 1;
-		ptrdiff_t  index;
-
-		memcpy(p_buf, path, byteLen);
-		g_free(node->data);
-
-		index = p_buf - pathSet->buf;
-		assert(index >= 0);
-		pathSet->indices[count] = (size_t)index;
-
-		p_buf += byteLen;
-		++count;
-	}
-
-	g_slist_free(fileList);
-
-	return NFD_OKAY;
+	return NFD_CANCEL;
 }
 
-static void WaitForCleanup(void) {
-	while (gtk_events_pending())
-		gtk_main_iteration();
+static nfdresult_t portal_file_dialog(const char *method, const char *title, const char *filterList, const char *defaultPath, bool multiple, bool directory,
+                                      nfdchar_t **outPath, nfdpathset_t *outPaths) {
+	if (!nfd_dbus_load()) {
+		NFDi_SetError("Failed to load libdbus-1.so.3");
+		return NFD_ERROR;
+	}
+
+	DBusError err;
+	p_dbus_error_init(&err);
+	DBusConnection *conn = p_dbus_bus_get_private(DBUS_BUS_SESSION, &err);
+	if (conn == NULL || p_dbus_error_is_set(&err)) {
+		NFDi_SetError("Failed to connect to D-Bus session bus");
+		p_dbus_error_free(&err);
+		if (conn != NULL) {
+			p_dbus_connection_close(conn);
+			p_dbus_connection_unref(conn);
+		}
+		return NFD_ERROR;
+	}
+
+	p_dbus_bus_add_match(conn, "type='signal',interface='org.freedesktop.portal.Request',member='Response'", &err);
+	if (p_dbus_error_is_set(&err)) {
+		NFDi_SetError("Failed to subscribe to portal response");
+		p_dbus_error_free(&err);
+		p_dbus_connection_close(conn);
+		p_dbus_connection_unref(conn);
+		return NFD_ERROR;
+	}
+
+	DBusMessage *msg = p_dbus_message_new_method_call("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.FileChooser", method);
+	if (msg == NULL) {
+		NFDi_SetError("Failed to create D-Bus message");
+		p_dbus_connection_close(conn);
+		p_dbus_connection_unref(conn);
+		return NFD_ERROR;
+	}
+
+	static unsigned int token_counter = 0;
+	char                token[64];
+	snprintf(token, sizeof(token), "armory_%u_%u", (unsigned int)getpid(), ++token_counter);
+
+	const char     *parent = "";
+	DBusMessageIter args, opts;
+	p_dbus_message_iter_init_append(msg, &args);
+	p_dbus_message_iter_append_basic(&args, DBUS_TYPE_STRING, &parent);
+	p_dbus_message_iter_append_basic(&args, DBUS_TYPE_STRING, &title);
+	p_dbus_message_iter_open_container(&args, DBUS_TYPE_ARRAY, "{sv}", &opts);
+	portal_opt_string(&opts, "handle_token", token);
+	portal_opt_bool(&opts, "modal", 1);
+	if (multiple) {
+		portal_opt_bool(&opts, "multiple", 1);
+	}
+	if (directory) {
+		portal_opt_bool(&opts, "directory", 1);
+	}
+	portal_opt_folder(&opts, defaultPath);
+	portal_opt_filters(&opts, filterList);
+	p_dbus_message_iter_close_container(&args, &opts);
+
+	DBusMessage *reply = p_dbus_connection_send_with_reply_and_block(conn, msg, -1, &err);
+	p_dbus_message_unref(msg);
+	if (reply == NULL || p_dbus_error_is_set(&err)) {
+		NFDi_SetError("xdg-desktop-portal FileChooser call failed");
+		p_dbus_error_free(&err);
+		if (reply != NULL) {
+			p_dbus_message_unref(reply);
+		}
+		p_dbus_connection_close(conn);
+		p_dbus_connection_unref(conn);
+		return NFD_ERROR;
+	}
+
+	char            request_path[512] = {0};
+	DBusMessageIter reply_iter;
+	if (p_dbus_message_iter_init(reply, &reply_iter) && p_dbus_message_iter_get_arg_type(&reply_iter) == DBUS_TYPE_OBJECT_PATH) {
+		const char *path = NULL;
+		p_dbus_message_iter_get_basic(&reply_iter, &path);
+		if (path != NULL) {
+			NFDi_SafeStrncpy(request_path, path, sizeof(request_path));
+		}
+	}
+	p_dbus_message_unref(reply);
+
+	if (request_path[0] == '\0') {
+		NFDi_SetError("Portal did not return a request handle");
+		p_dbus_connection_close(conn);
+		p_dbus_connection_unref(conn);
+		return NFD_ERROR;
+	}
+
+	nfdresult_t result = NFD_ERROR;
+	bool        done   = false;
+	while (!done && p_dbus_connection_read_write(conn, -1)) {
+		DBusMessage *incoming;
+		while ((incoming = p_dbus_connection_pop_message(conn)) != NULL) {
+			if (p_dbus_message_is_signal(incoming, "org.freedesktop.portal.Request", "Response")) {
+				const char *sig_path = p_dbus_message_get_path(incoming);
+				if (sig_path != NULL && strcmp(sig_path, request_path) == 0) {
+					result = portal_parse_response(incoming, outPath, outPaths);
+					done   = true;
+				}
+			}
+			p_dbus_message_unref(incoming);
+			if (done) {
+				break;
+			}
+		}
+	}
+
+	p_dbus_connection_close(conn);
+	p_dbus_connection_unref(conn);
+	return result;
 }
 
 /* public */
 
 nfdresult_t NFD_OpenDialog(const nfdchar_t *filterList, const nfdchar_t *defaultPath, nfdchar_t **outPath) {
-	GtkWidget  *dialog;
-	nfdresult_t result;
-
-	if (!iron_gtk_load()) {
-		NFDi_SetError(LOAD_FAIL_MSG);
-		return NFD_ERROR;
-	}
-	iron_gtk_disable_setlocale();
-	if (!gtk_init_check(NULL, NULL)) {
-		NFDi_SetError(INIT_FAIL_MSG);
-		return NFD_ERROR;
-	}
-
-	dialog = gtk_file_chooser_dialog_new("Open File", NULL, GTK_FILE_CHOOSER_ACTION_OPEN, "_Cancel", GTK_RESPONSE_CANCEL, "_Open", GTK_RESPONSE_ACCEPT, NULL);
-
-	/* Build the filter list */
-	AddFiltersToDialog(dialog, filterList);
-
-	/* Set the default path */
-	SetDefaultPath(dialog, defaultPath);
-
-	result = NFD_CANCEL;
-	if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
-		char *filename;
-
-		filename = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
-
-		{
-			size_t len = strlen(filename);
-			*outPath   = NFDi_Malloc(len + 1);
-			memcpy(*outPath, filename, len + 1);
-			if (!*outPath) {
-				g_free(filename);
-				gtk_widget_destroy(dialog);
-				return NFD_ERROR;
-			}
-		}
-		g_free(filename);
-
-		result = NFD_OKAY;
-	}
-
-	WaitForCleanup();
-	gtk_widget_destroy(dialog);
-	WaitForCleanup();
-
-	return result;
+	return portal_file_dialog("OpenFile", "Open File", filterList, defaultPath, false, false, outPath, NULL);
 }
 
 nfdresult_t NFD_OpenDialogMultiple(const nfdchar_t *filterList, const nfdchar_t *defaultPath, nfdpathset_t *outPaths) {
-	GtkWidget  *dialog;
-	nfdresult_t result;
-
-	if (!iron_gtk_load()) {
-		NFDi_SetError(LOAD_FAIL_MSG);
-		return NFD_ERROR;
-	}
-	iron_gtk_disable_setlocale();
-	if (!gtk_init_check(NULL, NULL)) {
-		NFDi_SetError(INIT_FAIL_MSG);
-		return NFD_ERROR;
-	}
-
-	dialog = gtk_file_chooser_dialog_new("Open Files", NULL, GTK_FILE_CHOOSER_ACTION_OPEN, "_Cancel", GTK_RESPONSE_CANCEL, "_Open", GTK_RESPONSE_ACCEPT, NULL);
-	gtk_file_chooser_set_select_multiple(GTK_FILE_CHOOSER(dialog), TRUE);
-
-	/* Build the filter list */
-	AddFiltersToDialog(dialog, filterList);
-
-	/* Set the default path */
-	SetDefaultPath(dialog, defaultPath);
-
-	result = NFD_CANCEL;
-	if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
-		GSList *fileList = gtk_file_chooser_get_filenames(GTK_FILE_CHOOSER(dialog));
-		if (AllocPathSet(fileList, outPaths) == NFD_ERROR) {
-			gtk_widget_destroy(dialog);
-			return NFD_ERROR;
-		}
-
-		result = NFD_OKAY;
-	}
-
-	WaitForCleanup();
-	gtk_widget_destroy(dialog);
-	WaitForCleanup();
-
-	return result;
+	return portal_file_dialog("OpenFile", "Open Files", filterList, defaultPath, true, false, NULL, outPaths);
 }
 
 nfdresult_t NFD_SaveDialog(const nfdchar_t *filterList, const nfdchar_t *defaultPath, nfdchar_t **outPath) {
-	GtkWidget  *dialog;
-	nfdresult_t result;
-
-	if (!iron_gtk_load()) {
-		NFDi_SetError(LOAD_FAIL_MSG);
-		return NFD_ERROR;
-	}
-	iron_gtk_disable_setlocale();
-	if (!gtk_init_check(NULL, NULL)) {
-		NFDi_SetError(INIT_FAIL_MSG);
-		return NFD_ERROR;
-	}
-
-	dialog = gtk_file_chooser_dialog_new("Save File", NULL, GTK_FILE_CHOOSER_ACTION_SAVE, "_Cancel", GTK_RESPONSE_CANCEL, "_Save", GTK_RESPONSE_ACCEPT, NULL);
-	gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(dialog), TRUE);
-
-	/* Build the filter list */
-	AddFiltersToDialog(dialog, filterList);
-
-	/* Set the default path */
-	SetDefaultPath(dialog, defaultPath);
-
-	result = NFD_CANCEL;
-	if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
-		char *filename;
-		filename = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
-
-		{
-			size_t len = strlen(filename);
-			*outPath   = NFDi_Malloc(len + 1);
-			memcpy(*outPath, filename, len + 1);
-			if (!*outPath) {
-				g_free(filename);
-				gtk_widget_destroy(dialog);
-				return NFD_ERROR;
-			}
-		}
-		g_free(filename);
-
-		result = NFD_OKAY;
-	}
-
-	WaitForCleanup();
-	gtk_widget_destroy(dialog);
-	WaitForCleanup();
-
-	return result;
+	return portal_file_dialog("SaveFile", "Save File", filterList, defaultPath, false, false, outPath, NULL);
 }
 
 nfdresult_t NFD_PickFolder(const nfdchar_t *defaultPath, nfdchar_t **outPath) {
-	GtkWidget  *dialog;
-	nfdresult_t result;
-
-	if (!iron_gtk_load()) {
-		NFDi_SetError(LOAD_FAIL_MSG);
-		return NFD_ERROR;
-	}
-	iron_gtk_disable_setlocale();
-	if (!gtk_init_check(NULL, NULL)) {
-		NFDi_SetError(INIT_FAIL_MSG);
-		return NFD_ERROR;
-	}
-
-	dialog = gtk_file_chooser_dialog_new("Select folder", NULL, GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER, "_Cancel", GTK_RESPONSE_CANCEL, "_Select",
-	                                     GTK_RESPONSE_ACCEPT, NULL);
-	gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(dialog), TRUE);
-
-	/* Set the default path */
-	SetDefaultPath(dialog, defaultPath);
-
-	result = NFD_CANCEL;
-	if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
-		char *filename;
-		filename = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
-
-		{
-			size_t len = strlen(filename);
-			*outPath   = NFDi_Malloc(len + 1);
-			memcpy(*outPath, filename, len + 1);
-			if (!*outPath) {
-				g_free(filename);
-				gtk_widget_destroy(dialog);
-				return NFD_ERROR;
-			}
-		}
-		g_free(filename);
-
-		result = NFD_OKAY;
-	}
-
-	WaitForCleanup();
-	gtk_widget_destroy(dialog);
-	WaitForCleanup();
-
-	return result;
+	return portal_file_dialog("OpenFile", "Select Folder", NULL, defaultPath, false, true, outPath, NULL);
 }
 
 #endif
 
 #ifdef IRON_WINDOWS
 
-#ifdef __MINGW32__
-// Explicitly setting NTDDI version, this is necessary for the MinGW compiler
-#define NTDDI_VERSION NTDDI_VISTA
-#define _WIN32_WINNT  _WIN32_WINNT_VISTA
-#endif
-
-#define _CRTDBG_MAP_ALLOC
-#include <crtdbg.h>
-#include <stdlib.h>
-
 /* only locally define UNICODE in this compilation unit */
 #ifndef UNICODE
 #define UNICODE
 #endif
 
-#include <assert.h>
 #include <shobjidl.h>
-#include <stdio.h>
 #include <wchar.h>
 #include <windows.h>
 
@@ -607,12 +779,6 @@ static nfdresult_t AddFiltersToDialog(IFileDialog *fileOpenDialog, const char *f
 	for (p_filterList = filterList; *p_filterList; ++p_filterList) {
 		if (*p_filterList == ';')
 			++filterCount;
-	}
-
-	assert(filterCount);
-	if (!filterCount) {
-		NFDi_SetError("Error parsing filters.");
-		return NFD_ERROR;
 	}
 
 	/* filterCount plus 1 because we hardcode the *.* wildcard after the while loop */
