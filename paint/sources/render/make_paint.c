@@ -478,8 +478,8 @@ node_shader_context_t *make_paint_run_context(material_t *data, char *context_id
 		if (!make_material_height_used && !make_paint_is_zero_constant(height)) {
 			make_material_height_used = true;
 		}
-		make_material_emis_used = parse_float(emis) != 0.0;
-		make_material_subs_used = parse_float(subs) != 0.0;
+		make_material_emis_used = !make_paint_is_zero_constant(emis);
+		make_material_subs_used = !make_paint_is_zero_constant(subs);
 	}
 
 	if (g_context->brush_mask_image != NULL && g_context->tool == TOOL_TYPE_DECAL) {

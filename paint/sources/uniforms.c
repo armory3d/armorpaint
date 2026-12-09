@@ -545,6 +545,14 @@ gpu_texture_t *uniforms_ext_tex_link(object_t *object, shader_data_t *mat, char 
 			return rt->_image;
 		}
 	}
+	if (string_equals(link, "_texocean_shade")) {
+		gpu_texture_t *t = sim_world_ocean_shade(object != NULL ? object->uid : -1);
+		if (t != NULL) {
+			return t;
+		}
+		render_target_t *rt = any_map_get(render_path_render_targets, "empty_black");
+		return rt->_image;
+	}
 	if (string_equals(link, "_camera_texture")) {
 		render_target_t *rt = any_map_get(render_path_render_targets, "last");
 		return rt->_image;

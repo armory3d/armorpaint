@@ -278,6 +278,26 @@ static void fracture_step(mesh_fracture_t *fr, f32 dt, physics_sim_t *grid) {
 			s[8] += (u.y - s[8]) * k;
 			s[9] += (u.z - s[9]) * k;
 		}
+		physics_ocean_t *ocean = physics_get_ocean();
+		vec4_t           odisp, ovel;
+		if (ocean != NULL && physics_ocean_sample(ocean, p.x, p.y, &odisp, &ovel)) {
+			f32 surf  = ocean->base_z + odisp.z;
+			f32 r     = fmaxf(fr->rad[b], 0.02f);
+			f32 sub   = fminf(fmaxf((surf - (p.z - r)) / (2.0f * r), 0.0f), 1.0f);
+			if (sub > 0.0f) {
+				f32 k = 1.0f - expf(-3.5f * sub * dt);
+				s[7] += (ovel.x - s[7]) * k;
+				s[8] += (ovel.y - s[8]) * k;
+				s[9] += (ovel.z - s[9]) * k;
+				// Upward buoyancy proportional to water density vs fracture density
+				f32 buoy = -g.z * sub * (ocean->buoyancy / 2.5f) * dt;
+				s[9] += buoy;
+				f32 ad = expf(-2.5f * sub * dt);
+				s[10] *= ad;
+				s[11] *= ad;
+				s[12] *= ad;
+			}
+		}
 	}
 
 	// Contacts with the world, speculative within a substep
@@ -890,6 +910,24 @@ i32 mesh_fracture_obstacles(mesh_fracture_t *fr, f32 *out) {
 		}
 	}
 	return fr->gs[fr->np];
+}
+
+void mesh_fracture_ocean_bodies(mesh_fracture_t *fr, physics_ocean_t *ocean) {
+	if (fr == NULL || ocean == NULL) {
+		return;
+	}
+	for (i32 b = 0; b < fr->np; b++) {
+		if (!fracture_dynamic(fr, b)) {
+			continue;
+		}
+		f32   *s   = fr->st + b * FRACTURE_BS;
+		f32    rad = fmaxf(fr->rad[b] * 0.7f, 0.03f);
+		vec4_t pos = {s[0], s[1], s[2], 1.0f};
+		vec4_t hlf = {rad, rad, rad, 0.0f};
+		quat_t rot = {s[3], s[4], s[5], s[6]};
+		vec4_t vel = {s[7], s[8], s[9], 0.0f};
+		physics_ocean_add_body(ocean, pos, hlf, rot, vel, 0);
+	}
 }
 
 // Pushes a small sphere out of the chunks, no push back

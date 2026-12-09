@@ -8,6 +8,7 @@
 #define SIM_CLOTH     2
 #define SIM_FRACTURE  3
 #define SIM_FIRE      4
+#define SIM_OCEAN     5
 
 #define SIM_SPARK_MAX    4096
 #define SIM_SPARK_FLOATS 8 // xyz, velocity, age, life
@@ -20,6 +21,8 @@ typedef struct {
 	i32              gas;
 	i32              emit_frames;
 	physics_cloth_t *cloth;
+	physics_ocean_t *ocean;
+	i32              ocean_shown_frame;
 	i32             *particle; // Per vertex
 	i32              vertex_count;
 	mesh_fracture_t *fracture;
@@ -82,6 +85,7 @@ static bool sim_node_type(char *type, i32 *out) {
 	       : string_equals(type, "MESH_CLOTH")    ? SIM_CLOTH
 	       : string_equals(type, "MESH_FRACTURE") ? SIM_FRACTURE
 	       : string_equals(type, "MESH_FIRE")     ? SIM_FIRE
+	       : string_equals(type, "MESH_OCEAN")    ? SIM_OCEAN
 	                                              : -1;
 	return *out >= 0;
 }
@@ -171,6 +175,7 @@ static void sim_world_clear() {
 	free(sim_frames);
 	for (i32 i = 0; i < sim_part_count; ++i) {
 		physics_cloth_destroy(sim_parts[i].cloth);
+		physics_ocean_destroy(sim_parts[i].ocean);
 		free(sim_parts[i].particle);
 		mesh_fracture_destroy(sim_parts[i].fracture);
 		free(sim_parts[i].cells);
@@ -239,6 +244,13 @@ static void sim_cache_frame() {
 		if (c != NULL) {
 			f->part[i] = malloc(sizeof(f32) * 3 * c->count + 1);
 			memcpy(f->part[i], c->pos, sizeof(f32) * 3 * c->count);
+		}
+		if (sim_parts[i].ocean != NULL) {
+			physics_ocean_t *oc = sim_parts[i].ocean;
+			i32              wn = oc->wake_res * oc->wake_res;
+			i16             *wk = malloc(sizeof(i16) * 2 * wn + 1);
+			physics_ocean_get_wake(oc, wk);
+			f->part[i] = (f32 *)wk;
 		}
 		if (fr != NULL) {
 			f->part[i] = malloc(sizeof(f32) * FRACTURE_PS * fr->np);
@@ -470,7 +482,7 @@ static void sim_world_reset() {
 			sim_parts                 = realloc(sim_parts, sizeof(sim_part_t) * (sim_part_count + 1));
 			sim_parts[sim_part_count] = (sim_part_t){.uid = slot->uid, .node_id = node->id, .type = type, .gas = -1};
 			sim_part_count++;
-			if (type == SIM_CLOTH || type == SIM_FRACTURE) {
+			if (type == SIM_CLOTH || type == SIM_FRACTURE || type == SIM_OCEAN) {
 				continue;
 			}
 			f32         mn[3], mx[3];
@@ -545,6 +557,30 @@ static void sim_world_reset() {
 		if (g->index_count > 0) {
 			if (p->type == SIM_CLOTH) {
 				sim_add_cloth(p, g, math_max(0.0, math_min(1.0, nodes_mesh_value(node, 1))));
+			}
+			else if (p->type == SIM_OCEAN) {
+				f32 sx = fmaxf(mx[0] - mn[0], 0.1f);
+				f32 sy = fmaxf(mx[1] - mn[1], 0.1f);
+				f32 bz = (mn[2] + mx[2]) * 0.5f;
+				i32 res = (i32)math_floor(nodes_mesh_value(node, 1) + 0.5f);
+				physics_ocean_t *oc = physics_ocean_create(res, mn[0], mn[1], sx, sy, bz);
+				f32 scale           = fmaxf(nodes_mesh_value(node, 2), 0.1f);
+				f32 angle           = nodes_mesh_value(node, 5) * math_pi() / 180.0f;
+				oc->patch_size      = fmaxf(sx, sy) / scale;
+				oc->amplitude       = fmaxf(nodes_mesh_value(node, 3), 0.0f);
+				oc->wind_speed      = fmaxf(nodes_mesh_value(node, 4), 0.1f);
+				oc->wind_dir_x      = cosf(angle);
+				oc->wind_dir_y      = sinf(angle);
+				oc->choppiness      = fmaxf(nodes_mesh_value(node, 6), 0.0f);
+				oc->alignment       = fmaxf(nodes_mesh_value(node, 7), 0.5f);
+				oc->foam_scale      = fmaxf(nodes_mesh_value(node, 8), 0.0f);
+				oc->buoyancy        = fmaxf(nodes_mesh_value(node, 9), 0.0f);
+				oc->seed            = (u32)math_max(0, math_floor(nodes_mesh_value(node, 10)));
+				physics_ocean_reset_bodies(oc);
+				physics_ocean_step(oc, 0.0f, 0.0f);
+				p->ocean             = oc;
+				p->ocean_shown_frame = 0;
+				physics_set_ocean(oc);
 			}
 			else if (p->type == SIM_FRACTURE) {
 				p->fracture = mesh_fracture_create(g, node);
@@ -663,6 +699,22 @@ static void sim_world_step() {
 	i32 frame = sim_frame_count;
 	tab_timeline_pose_meshes((f32)frame);
 
+	// Step ocean(s) first so floating bodies & wakes interact at this frame
+	for (i32 i = 0; i < sim_part_count; ++i) {
+		if (sim_parts[i].ocean != NULL) {
+			physics_ocean_t *oc = sim_parts[i].ocean;
+			physics_ocean_reset_bodies(oc);
+			for (i32 j = 0; j < sim_part_count; ++j) {
+				if (sim_parts[j].fracture != NULL) {
+					mesh_fracture_ocean_bodies(sim_parts[j].fracture, oc);
+				}
+			}
+			physics_ocean_step(oc, dt, (f32)frame * dt);
+			sim_parts[i].ocean_shown_frame = frame;
+			physics_set_ocean(oc);
+		}
+	}
+
 	physics_world_step(dt);
 	for (i32 i = 0; i < sim_part_count; ++i) {
 		if (sim_parts[i].fracture != NULL) {
@@ -736,12 +788,25 @@ static void sim_world_show(i32 frame) {
 		}
 		g_context->ddirty = 2;
 	}
+	f32  dt        = 1.0f / (f32)math_max(1, tab_timeline_get_frame_rate());
+	bool any_ocean = false;
 	for (i32 i = 0; i < sim_part_count; ++i) {
+		if (sim_parts[i].ocean != NULL) {
+			any_ocean = true;
+			if (sim_parts[i].ocean_shown_frame != frame) {
+				physics_ocean_show(sim_parts[i].ocean, (f32)frame * dt, (const i16 *)f->part[i]);
+				sim_parts[i].ocean_shown_frame = frame;
+			}
+		}
 		mesh_object_t *mo   = nodes_mesh_object(sim_parts[i].uid);
 		mesh_nodes_t  *slot = mo != NULL ? nodes_mesh_get(mo, false) : NULL;
 		if (slot != NULL) {
 			slot->dirty = true;
 		}
+	}
+	if (any_ocean) {
+		g_context->rtdirty = 1;
+		g_context->ddirty  = 2;
 	}
 	nodes_mesh_request_refresh();
 	sim_shown = frame;
@@ -953,6 +1018,28 @@ mesh_fracture_t *sim_world_fracture(i32 uid, i32 node_id, f32 **poses) {
 	}
 	*poses = f->part[p - sim_parts];
 	return p->fracture;
+}
+
+// NULL when not simulated yet
+physics_ocean_t *sim_world_ocean(i32 uid, i32 node_id) {
+	sim_part_t *p = sim_part(uid, node_id);
+	return p != NULL ? p->ocean : NULL;
+}
+
+// High-res GPU ocean shade texture (detail normal, foam, crest) for an object, or the first active ocean
+gpu_texture_t *sim_world_ocean_shade(i32 uid) {
+	physics_ocean_t *fallback = NULL;
+	for (i32 i = 0; i < sim_part_count; ++i) {
+		if (sim_parts[i].ocean != NULL) {
+			if (sim_parts[i].uid == uid) {
+				return physics_ocean_shade_texture(sim_parts[i].ocean);
+			}
+			if (fallback == NULL) {
+				fallback = sim_parts[i].ocean;
+			}
+		}
+	}
+	return fallback != NULL ? physics_ocean_shade_texture(fallback) : NULL;
 }
 
 static vec4_t *sim_export_loc = NULL;

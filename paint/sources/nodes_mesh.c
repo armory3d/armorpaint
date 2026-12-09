@@ -92,6 +92,7 @@ void nodes_mesh_init() {
 	mesh_fracture_node_init();
 	mesh_smoke_node_init();
 	mesh_fire_node_init();
+	mesh_ocean_node_init();
 	mesh_script_node_init();
 
 	nodes_mesh_combine = any_array_create(0);
@@ -885,20 +886,24 @@ static void nodes_mesh_set_data(mesh_object_t *o, mesh_data_t *data, bool unwrap
 		ops_mesh_merge(NULL);
 	}
 
-	char          *uid_key = i32_to_string(o->base->uid);
-	gpu_texture_t *preview = tab_meshes_preview_map != NULL ? any_map_get(tab_meshes_preview_map, uid_key) : NULL;
-	if (preview != NULL) {
-		gpu_delete_texture(preview);
-		map_delete(tab_meshes_preview_map, uid_key);
+	if (!tab_timeline_playing) {
+		char          *uid_key = i32_to_string(o->base->uid);
+		gpu_texture_t *preview = tab_meshes_preview_map != NULL ? any_map_get(tab_meshes_preview_map, uid_key) : NULL;
+		if (preview != NULL) {
+			gpu_delete_texture(preview);
+			map_delete(tab_meshes_preview_map, uid_key);
+		}
 	}
 
-	ops_uv_uvmap_cached       = false;
-	ops_uv_trianglemap_cached = false;
-	ops_uv_seammap_cached     = false;
-	ops_uv_dilatemap_cached   = false;
+	ops_uv_uvmap_cached        = false;
+	ops_uv_trianglemap_cached  = false;
+	ops_uv_seammap_cached      = false;
+	ops_uv_dilatemap_cached    = false;
 	render_path_raytrace_ready = false;
 	g_context->ddirty          = 2;
-	ui_dock_redraw(TAB_AREA_SIDEBAR0);
+	if (!tab_timeline_playing) {
+		ui_dock_redraw(TAB_AREA_SIDEBAR0);
+	}
 }
 
 void nodes_mesh_update(mesh_object_t *o, bool force) {
