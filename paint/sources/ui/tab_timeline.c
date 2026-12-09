@@ -1776,7 +1776,12 @@ void tab_timeline_update() {
 	if (tab_timeline_capturing && (!tab_timeline_playing || !viewport_recording)) {
 		tab_timeline_capture_end();
 	}
+	static bool was_playing = false;
 	if (!tab_timeline_playing) {
+		if (was_playing) {
+			was_playing = false;
+			ui_dock_redraw(TAB_AREA_SIDEBAR0);
+		}
 		project_reskin_pending();
 		if (tab_timeline_mesh_refresh_pending) {
 			tab_timeline_mesh_refresh_pending = false;
@@ -1787,6 +1792,7 @@ void tab_timeline_update() {
 		nodes_mesh_refresh(); // Meshes made from skinned meshes
 		return;
 	}
+	was_playing = true;
 	iron_delay_idle_sleep();
 
 	// Keep nested clips continuous when the main timeline wraps

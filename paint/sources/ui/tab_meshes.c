@@ -1306,7 +1306,7 @@ void tab_meshes_draw_new() {
 }
 
 void tab_meshes_make_preview(mesh_object_t *o) {
-	if (array_index_of((any_array_t *)g_project->_->paint_objects, o) < 0) {
+	if (tab_timeline_playing || array_index_of((any_array_t *)g_project->_->paint_objects, o) < 0) {
 		return;
 	}
 	if (tab_meshes_preview_map == NULL) {
@@ -1536,7 +1536,9 @@ void tab_meshes_draw_mesh_slot(mesh_object_t *o, i32 i) {
 	else {
 		rect_t *rect = resource_tile50(icons, ICON_CUBE);
 		ui_sub_image(icons, g_theme->BUTTON_COL, icon_h, rect->x, rect->y, rect->w, rect->h);
-		sys_notify_on_next_frame(tab_meshes_make_preview, o);
+		if (!tab_timeline_playing) {
+			sys_notify_on_next_frame(tab_meshes_make_preview, o);
+		}
 	}
 
 	// Material override
