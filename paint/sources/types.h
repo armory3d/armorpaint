@@ -233,6 +233,7 @@ typedef struct config {
 	bool                 large_asset_previews;
 	bool                 tooltips;
 	i32                  node_value_decimals;
+	bool                 native_file_dialog;
 } config_t;
 
 typedef struct slot_material {

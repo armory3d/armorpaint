@@ -141,6 +141,7 @@ void config_save() {
 	json_encode_bool("large_asset_previews", g_config->large_asset_previews);
 	json_encode_bool("tooltips", g_config->tooltips);
 	json_encode_i32("node_value_decimals", g_config->node_value_decimals);
+	json_encode_bool("native_file_dialog", g_config->native_file_dialog);
 	char *config_json = json_encode_end();
 
 	buffer_t *buffer = sys_string_to_buffer(config_json);
@@ -298,6 +299,7 @@ config_t *config_create_default() {
 	c->console_model = CONSOLE_MODEL_QWEN;
 	c->tools               = TOOLS_PAINT;
 	c->node_value_decimals = 0;
+	c->native_file_dialog  = true;
 	if (config_on_create_default != NULL) {
 		config_on_create_default(c);
 	}
@@ -405,13 +407,20 @@ config_t *config_from_map_to_config(any_map_t *old) {
 	c->large_asset_previews  = armpack_map_get_i32(old, "large_asset_previews") > 0;
 	c->tooltips              = armpack_map_get_i32(old, "tooltips") > 0;
 	c->node_value_decimals   = armpack_map_get_i32(old, "node_value_decimals");
+	c->native_file_dialog    = armpack_map_get_i32(old, "native_file_dialog") > 0;
 	return c;
+}
+
+config_t *config_from_version_5(any_map_t *old) {
+	config_t *def = config_create_default();
+	armpack_map_set_i32(old, "native_file_dialog", def->native_file_dialog);
+	return config_from_map_to_config(old);
 }
 
 config_t *config_from_version_4(any_map_t *old) {
 	config_t *def = config_create_default();
 	armpack_map_set_i32(old, "node_value_decimals", def->node_value_decimals);
-	return config_from_map_to_config(old);
+	return config_from_version_5(old);
 }
 
 config_t *config_from_version_3(any_map_t *old) {
@@ -455,6 +464,7 @@ config_t *config_from_old(char *s) {
 	    config_from_version_2,
 	    config_from_version_3,
 	    config_from_version_4,
+	    config_from_version_5,
 	};
 	for (i32 v = sizeof(fns) / sizeof(fns[0]) - 1; v >= 0; --v) {
 		if (config_is_version(s, i32_to_string(v + 1))) {
