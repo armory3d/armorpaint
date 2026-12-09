@@ -232,6 +232,18 @@ void physics_cloth_step(physics_cloth_t *c, float dt, physics_sim_t *grid) {
 				v[1] += (u.y - v[1]) * k;
 				v[2] += (u.z - v[2]) * k;
 			}
+			physics_ocean_t *ocean = physics_get_ocean();
+			vec4_t           odisp, ovel;
+			if (ocean != NULL && physics_ocean_sample(ocean, p[0], p[1], &odisp, &ovel)) {
+				float depth = ocean->base_z + odisp.z - p[2];
+				if (depth > 0.0f) {
+					float sub = fminf(depth / fmaxf(c->thickness * 4.0f, 0.05f), 1.0f);
+					float k   = fminf(CLOTH_SOAK * sdt, 1.0f) * sub;
+					v[0] += (ovel.x - v[0]) * k;
+					v[1] += (ovel.y - v[1]) * k;
+					v[2] += (ovel.z - v[2]) * k - g.z * sub * 1.15f * sdt;
+				}
+			}
 			for (int a = 0; a < 3; a++) {
 				p[a] += v[a] * sdt;
 			}

@@ -176,3 +176,64 @@ typedef struct physics_cloth {
 physics_cloth_t *physics_cloth_create(float *pos, int count, unsigned int *ind, int index_count);
 void             physics_cloth_destroy(physics_cloth_t *c);
 void             physics_cloth_step(physics_cloth_t *c, float dt, struct physics_sim *grid);
+
+// iron_physics_ocean.c
+#define PHYSICS_OCEAN_MAX_BODIES 64
+
+typedef struct physics_ocean {
+	int   res;      // FFT & shade texture resolution (64, 128, 256)
+	int   wake_res; // Interactive wake PDE resolution (128)
+	int   phys_res; // CPU readback resolution for mesh & buoyancy (min(res, 128))
+	float min_x;
+	float min_y;
+	float size_x;
+	float size_y;
+	float base_z;
+
+	float    patch_size;
+	float    wind_speed;
+	float    wind_dir_x;
+	float    wind_dir_y;
+	float    amplitude;
+	float    choppiness;
+	float    alignment;
+	float    damping;
+	float    foam_scale;
+	float    wake_strength;
+	float    buoyancy; // Water density in Armory mass/volume units
+	float    shore_depth;
+	unsigned seed;
+
+	float  time;
+	float  last_dt;
+	float *disp;      // phys_res * phys_res * 4: Dx, Dy, Dz+eta, vz+veta
+	float *prev_disp; // Previous frame Dx, Dy for horizontal orbital velocity
+	float *depth;     // wake_res * wake_res static depth below base_z
+	int    has_depth;
+	int    collider_version;
+	int    h0_dirty;
+	int    wake_cur;
+
+	float body_rows[PHYSICS_OCEAN_MAX_BODIES * 16]; // 4 RGBA128 rows per body
+	int   body_count;
+
+	void *gpu;
+	int   failed;
+} physics_ocean_t;
+
+struct gpu_texture;
+
+physics_ocean_t    *physics_ocean_create(int res, float min_x, float min_y, float size_x, float size_y, float base_z);
+void                physics_ocean_destroy(physics_ocean_t *o);
+void                physics_ocean_reset_bodies(physics_ocean_t *o);
+void                physics_ocean_add_body(physics_ocean_t *o, vec4_t pos, vec4_t half, quat_t rot, vec4_t vel, int is_box);
+void                physics_ocean_step(physics_ocean_t *o, float dt, float time);
+void                physics_ocean_get_wake(physics_ocean_t *o, int16_t *out_eta_foam);
+void                physics_ocean_show(physics_ocean_t *o, float time, const int16_t *wake_eta_foam);
+int                 physics_ocean_sample(physics_ocean_t *o, float x, float y, vec4_t *disp, vec4_t *vel);
+struct gpu_texture *physics_ocean_shade_texture(physics_ocean_t *o);
+
+void             physics_set_ocean(physics_ocean_t *o);
+physics_ocean_t *physics_get_ocean(void);
+int              physics_collect_ocean_bodies(float *out_rows, int max_bodies);
+int              physics_static_depth(float x, float y, float base_z, float *out_depth);

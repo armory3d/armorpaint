@@ -179,6 +179,12 @@ project_t *main() {
 	if (flags->with_physics) {
 		add_define(project, "WITH_PHYSICS");
 		add_shader(project, "shaders/compute/gpu_sim.shader", "gpu_sim", graphics == GRAPHICS_WEBGPU ? "_QUEUE_AHEAD" : "");
+		add_shader(project, "shaders/compute/gpu_ocean.shader", "ocean_h0", "_H0");
+		add_shader(project, "shaders/compute/gpu_ocean.shader", "ocean_spectrum", "_SPECTRUM");
+		add_shader(project, "shaders/compute/gpu_ocean.shader", "ocean_fft", "_FFT");
+		add_shader(project, "shaders/compute/gpu_ocean.shader", "ocean_wake", "_WAKE");
+		add_shader(project, "shaders/compute/gpu_ocean.shader", "ocean_pack", "_PACK");
+		add_shader(project, "shaders/compute/gpu_ocean.shader", "ocean_phys", "_PHYS");
 	}
 
 	if (flags->with_raytrace) {
@@ -272,17 +278,7 @@ project_t *main() {
 	if (flags->with_nfd && (platform == PLATFORM_WINDOWS || platform == PLATFORM_LINUX || platform == PLATFORM_MACOS)) {
 		add_define(project, "WITH_NFD");
 		if (platform == PLATFORM_LINUX) {
-			add_include_dir(project, "/usr/include/gtk-3.0");
-			add_include_dir(project, "/usr/include/glib-2.0");
-			add_include_dir(project, "/usr/lib/x86_64-linux-gnu/glib-2.0/include");
-			add_include_dir(project, "/usr/include/pango-1.0");
-			add_include_dir(project, "/usr/include/cairo");
-			add_include_dir(project, "/usr/include/gdk-pixbuf-2.0");
-			add_include_dir(project, "/usr/include/atk-1.0");
-			add_include_dir(project, "/usr/lib64/glib-2.0/include");
-			add_include_dir(project, "/usr/lib/glib-2.0/include");
-			add_include_dir(project, "/usr/include/harfbuzz");
-			add_lib(project, "dl"); // gtk-3 is loaded at runtime, see nfd_gtk.h
+			add_lib(project, "dl");
 		}
 		else if (platform == PLATFORM_MACOS) {
 			add_cfiles(project, "sources/nfd.m");
