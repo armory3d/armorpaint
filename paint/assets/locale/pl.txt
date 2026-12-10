@@ -13,9 +13,11 @@ A
 O programie
 O...
 Bezwględna
+
 Dodaj
 Dodaj animację
 Dodaj próbkę
+
 Dodaj nową próbkę
 Dodaj wybrany kolor do próbek
 Wszystkie
@@ -178,6 +180,7 @@ Usuń materiał
 Usuń grupę węzłów
 Usuń próbkę koloru
 Usuń nieużywane
+
 Delta
 Głębia
 Odrzucenie głębi
@@ -471,6 +474,7 @@ Nowa próbka koloru
 Nowy motyw
 Nowa biała maska
 Następny
+
 Nie
 Brak odpowiedzi
 Węzeł
@@ -566,6 +570,7 @@ Presety
 Kontrola nacisku
 Poprzedni
 Poprzedni folder
+
 Przetwarzanie...
 Projekt
 Projekt zapisany

@@ -13,9 +13,11 @@ A
 About
 About...
 Absolute
+Active stop
 Add
 Add Animation
 Add Swatch
+Add color stop
 Add new swatch
 Add picked color to swatches
 All
@@ -178,6 +180,7 @@ Delete Material
 Delete Node Group
 Delete Swatch
 Delete Unused
+Delete active color stop
 Delta
 Depth
 Depth Reject
@@ -471,6 +474,7 @@ New Swatch
 New Theme
 New White Mask
 Next
+Next stop
 No
 No response
 Node
@@ -566,6 +570,7 @@ Presets
 Pressure controls
 Previous
 Previous folder
+Previous stop
 Processing...
 Project
 Project saved
