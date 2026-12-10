@@ -201,20 +201,36 @@ size_t ops_encode_timeline_meshes_size(timeline_mesh_keyframe_data_t_array_t *da
 	return size;
 }
 
+size_t ops_encode_metas_size(meta_t_array_t *metas) {
+	if (metas == NULL) {
+		return 0;
+	}
+	size_t size = 0;
+	for (i32 i = 0; i < metas->length; ++i) {
+		meta_t *m = metas->buffer[i];
+		size += 128;
+		for (i32 j = 0; m->tags != NULL && j < m->tags->length; ++j) {
+			size += 8 + string_length(m->tags->buffer[j]);
+		}
+		size += 8 * ((m->i32_keys != NULL ? m->i32_keys->length : 0) + (m->i32_values != NULL ? m->i32_values->length : 0));
+	}
+	return size;
+}
+
 buffer_t *ops_encode_project(project_t *raw) {
 	size_t    size    = (size_t)32 * 1024 * 1024 + ops_encode_layer_data_size(raw->layer_datas) + ops_encode_mesh_data_size(raw->mesh_datas) +
 	                    ops_encode_packed_assets_size(raw->packed_assets) + ops_encode_buffers_size(raw->brush_icons) +
 	                    ops_encode_buffers_size(raw->material_icons) + ops_encode_buffers_size(raw->mesh_icons) + ops_encode_buffers_size(raw->mesh_skins) +
 	                    ops_encode_f32_arrays_size(raw->mesh_transforms) + ops_encode_f32_arrays_size(raw->mesh_paths) +
 	                    ops_encode_timeline_layers_size(raw->timeline_layers) + ops_encode_timeline_meshes_size(raw->timeline_meshes) +
-	                    (raw->rigs != NULL ? ((buffer_t *)raw->rigs)->length : 0);
+	                    (raw->rigs != NULL ? ((buffer_t *)raw->rigs)->length : 0) + ops_encode_metas_size(raw->metas);
 	buffer_t *encoded = malloc(sizeof(buffer_t));
 	encoded->buffer   = malloc(size);
 	encoded->length   = size;
 	encoded->capacity = size;
 
 	armpack_encode_start(encoded->buffer);
-	armpack_encode_map(47);
+	armpack_encode_map(48);
 
 	armpack_encode_string("version");
 	armpack_encode_string(raw->version);
@@ -636,6 +652,28 @@ buffer_t *ops_encode_project(project_t *raw) {
 	armpack_encode_string("rigs");
 	if (raw->rigs != NULL) {
 		armpack_encode_array_u8(raw->rigs);
+	}
+	else {
+		armpack_encode_null();
+	}
+
+	armpack_encode_string("metas");
+	if (raw->metas != NULL) {
+		armpack_encode_array(raw->metas->length);
+		for (i32 i = 0; i < raw->metas->length; ++i) {
+			// Every field in declaration order: armpack sizes an array of maps from its first element
+			armpack_encode_map(5);
+			armpack_encode_string("category");
+			armpack_encode_i32(raw->metas->buffer[i]->category);
+			armpack_encode_string("index");
+			armpack_encode_i32(raw->metas->buffer[i]->index);
+			armpack_encode_string("tags");
+			armpack_encode_array_string(raw->metas->buffer[i]->tags);
+			armpack_encode_string("i32_keys");
+			armpack_encode_array_i32(raw->metas->buffer[i]->i32_keys);
+			armpack_encode_string("i32_values");
+			armpack_encode_array_i32(raw->metas->buffer[i]->i32_values);
+		}
 	}
 	else {
 		armpack_encode_null();
