@@ -209,6 +209,8 @@
 #include "ui/ui_view2d.c"
 
 #include "ops/edit_uvmap.c"
+#include "ops/ops_asset_selection.c"
+#include "ops/ops_asset_tray.c"
 #include "ops/ops_brush.c"
 #include "ops/ops_clone.c"
 #include "ops/ops_csg.c"
